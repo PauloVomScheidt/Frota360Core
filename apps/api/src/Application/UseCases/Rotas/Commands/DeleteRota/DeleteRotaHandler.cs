@@ -16,19 +16,19 @@ namespace Frota360.Application.UseCases.Rotas.Commands.DeleteRota
         {
             try
             {
-                logger.LogInformation("Iniciando remoção da rota Id {Id}", command.Id);
+                LogIniciandoRemocaoDaRotaId(logger, command.Id);
 
                 var rota = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (rota is null)
                 {
-                    logger.LogWarning("Tentativa de remover rota inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverRotaInexistente(logger, command.Id);
                     return false;
                 }
 
                 await repository.DeleteAsync(rota);
 
-                logger.LogInformation("Rota removida com sucesso. Id {Id}", command.Id);
+                LogRotaRemovidaComSucesso(logger, command.Id);
 
                 // Excluir rota é hoje o único jeito de desfazer um encerramento errado
                 // (a API não expõe o caminho inverso) — vale registrar com o percurso inteiro.
@@ -39,9 +39,25 @@ namespace Frota360.Application.UseCases.Rotas.Commands.DeleteRota
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao remover rota Id {Id}", command.Id);
+                LogErroAoRemoverRotaId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDaRotaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção da rota Id {Id}");
+        private static void LogIniciandoRemocaoDaRotaId(ILogger logger, int id) => _logIniciandoRemocaoDaRotaId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverRotaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover rota inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverRotaInexistente(ILogger logger, int id) => _logTentativaDeRemoverRotaInexistente(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logRotaRemovidaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Rota removida com sucesso. Id {Id}");
+        private static void LogRotaRemovidaComSucesso(ILogger logger, int id) => _logRotaRemovidaComSucesso(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverRotaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover rota Id {Id}");
+        private static void LogErroAoRemoverRotaId(ILogger logger, Exception ex, int id) => _logErroAoRemoverRotaId(logger, id, ex);
     }
 }

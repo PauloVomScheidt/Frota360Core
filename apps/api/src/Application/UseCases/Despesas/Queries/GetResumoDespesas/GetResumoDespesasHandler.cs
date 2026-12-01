@@ -17,16 +17,14 @@ namespace Frota360.Application.UseCases.Despesas.Queries.GetResumoDespesas
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Resumindo despesas | Veículo {VeiculoId} | Tipo {TipoId} | De {De} | Até {Ate}",
-                f.VeiculoId, f.TipoDespesaId, f.De, f.Ate);
+            LogResumindoDespesas(logger, f.VeiculoId, f.TipoDespesaId, f.De, f.Ate);
 
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
 
             var resumo = await repository.ResumirAsync(currentUser.EmpresaId, GetAllDespesasHandler.Filtro(f));
 
-            logger.LogInformation("Resumo: {Quantidade} despesas somando {ValorTotal}",
-                resumo.Quantidade, resumo.ValorTotal);
+            LogResumo(logger, resumo.Quantidade, resumo.ValorTotal);
 
             return new ResumoDespesasResponse
             {
@@ -34,5 +32,13 @@ namespace Frota360.Application.UseCases.Despesas.Queries.GetResumoDespesas
                 ValorTotal = resumo.ValorTotal
             };
         }
+
+        private static readonly Action<ILogger, int?, int?, DateTime?, DateTime?, Exception?> _logResumindoDespesas =
+            LoggerMessage.Define<int?, int?, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo despesas | Veículo {VeiculoId} | Tipo {TipoId} | De {De} | Até {Ate}");
+        private static void LogResumindoDespesas(ILogger logger, int? veiculoId, int? tipoId, DateTime? de, DateTime? ate) => _logResumindoDespesas(logger, veiculoId, tipoId, de, ate, null);
+
+        private static readonly Action<ILogger, int, decimal, Exception?> _logResumo =
+            LoggerMessage.Define<int, decimal>(LogLevel.Information, default, "Resumo: {Quantidade} despesas somando {ValorTotal}");
+        private static void LogResumo(ILogger logger, int quantidade, decimal valorTotal) => _logResumo(logger, quantidade, valorTotal, null);
     }
 }

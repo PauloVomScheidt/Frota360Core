@@ -17,15 +17,14 @@ namespace Frota360.Application.UseCases.Auditoria.Queries.GetLogsAuditoria
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Consultando auditoria | Página {Pagina} | Entidade {Entidade} | Ação {Acao} | Usuário {UsuarioId}",
-                f.Pagina, f.Entidade, f.Acao, f.UsuarioId);
+            LogConsultandoAuditoria(logger, f.Pagina, f.Entidade, f.Acao, f.UsuarioId);
 
             var filtro = new FiltroLogAuditoria(
                 f.Pagina, f.TamanhoPagina, f.Entidade, f.Acao, f.UsuarioId, f.De, f.Ate);
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 
-            logger.LogInformation("Auditoria consultada. {Quantidade} registros na página, {Total} no total", itens.Count(), total);
+            LogAuditoriaConsultada(logger, itens.Count, total);
 
             return new ResultadoPaginado<LogAuditoriaResponse>
             {
@@ -35,5 +34,13 @@ namespace Frota360.Application.UseCases.Auditoria.Queries.GetLogsAuditoria
                 Total = total
             };
         }
+
+        private static readonly Action<ILogger, int, string?, string?, int?, Exception?> _logConsultandoAuditoria =
+            LoggerMessage.Define<int, string?, string?, int?>(LogLevel.Information, default, "Consultando auditoria | Página {Pagina} | Entidade {Entidade} | Ação {Acao} | Usuário {UsuarioId}");
+        private static void LogConsultandoAuditoria(ILogger logger, int pagina, string? entidade, string? acao, int? usuarioId) => _logConsultandoAuditoria(logger, pagina, entidade, acao, usuarioId, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logAuditoriaConsultada =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Auditoria consultada. {Quantidade} registros na página, {Total} no total");
+        private static void LogAuditoriaConsultada(ILogger logger, int quantidade, int total) => _logAuditoriaConsultada(logger, quantidade, total, null);
     }
 }

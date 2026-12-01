@@ -14,8 +14,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoA
         public async Task<AbastecimentoAnteriorResponse?> HandleAsync(
             GetAbastecimentoAnteriorQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando abastecimento anterior | Veículo {VeiculoId} | Odômetro {Odometro}",
-                query.VeiculoId, query.Odometro);
+            LogBuscandoAbastecimentoAnterior(logger, query.VeiculoId, query.Odometro);
 
             // Sem recorte por motorista: a referência é do veículo. O escopo de empresa continua
             // valendo, e a resposta só carrega data e odômetro (ver AbastecimentoAnteriorResponse).
@@ -24,7 +23,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoA
 
             if (anterior is null)
             {
-                logger.LogInformation("Nenhum abastecimento anterior abaixo de {Odometro} km", query.Odometro);
+                LogNenhumAbastecimentoAnteriorAbaixoDeKm(logger, query.Odometro);
                 return null;
             }
 
@@ -34,5 +33,13 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoA
                 Odometro = anterior.Odometro
             };
         }
+
+        private static readonly Action<ILogger, int, int, Exception?> _logBuscandoAbastecimentoAnterior =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Buscando abastecimento anterior | Veículo {VeiculoId} | Odômetro {Odometro}");
+        private static void LogBuscandoAbastecimentoAnterior(ILogger logger, int veiculoId, int odometro) => _logBuscandoAbastecimentoAnterior(logger, veiculoId, odometro, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logNenhumAbastecimentoAnteriorAbaixoDeKm =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Nenhum abastecimento anterior abaixo de {Odometro} km");
+        private static void LogNenhumAbastecimentoAnteriorAbaixoDeKm(ILogger logger, int odometro) => _logNenhumAbastecimentoAnteriorAbaixoDeKm(logger, odometro, null);
     }
 }

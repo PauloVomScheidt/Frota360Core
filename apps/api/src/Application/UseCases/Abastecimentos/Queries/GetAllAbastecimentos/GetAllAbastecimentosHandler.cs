@@ -18,8 +18,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Buscando abastecimentos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}",
-                f.Pagina, f.VeiculoId, f.MotoristaId, f.De, f.Ate);
+            LogBuscandoAbastecimentos(logger, f.Pagina, f.VeiculoId, f.MotoristaId, f.De, f.Ate);
 
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
@@ -28,8 +27,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 
-            logger.LogInformation("Foram encontrados {Quantidade} abastecimentos na página, {Total} no total",
-                itens.Count(), total);
+            LogForamEncontradosAbastecimentosNaPaginaNoTotal(logger, itens.Count, total);
 
             return new ResultadoPaginado<AbastecimentoResponse>
             {
@@ -58,5 +56,13 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
                 currentUser.EhMotorista() ? currentUser.UsuarioId : f.MotoristaId,
                 f.De,
                 f.Ate);
+
+        private static readonly Action<ILogger, int, int?, int?, DateTime?, DateTime?, Exception?> _logBuscandoAbastecimentos =
+            LoggerMessage.Define<int, int?, int?, DateTime?, DateTime?>(LogLevel.Information, default, "Buscando abastecimentos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}");
+        private static void LogBuscandoAbastecimentos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate) => _logBuscandoAbastecimentos(logger, pagina, veiculoId, motoristaId, de, ate, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logForamEncontradosAbastecimentosNaPaginaNoTotal =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Foram encontrados {Quantidade} abastecimentos na página, {Total} no total");
+        private static void LogForamEncontradosAbastecimentosNaPaginaNoTotal(ILogger logger, int quantidade, int total) => _logForamEncontradosAbastecimentosNaPaginaNoTotal(logger, quantidade, total, null);
     }
 }

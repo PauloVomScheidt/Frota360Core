@@ -17,13 +17,13 @@ namespace Frota360.Application.UseCases.Postos.Commands.DeletePosto
         {
             try
             {
-                logger.LogInformation("Iniciando remoção do posto Id {Id}", command.Id);
+                LogIniciandoRemocaoDoPostoId(logger, command.Id);
 
                 var posto = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (posto is null)
                 {
-                    logger.LogWarning("Tentativa de remover posto inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverPostoInexistente(logger, command.Id);
                     return false;
                 }
 
@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.Postos.Commands.DeletePosto
 
                 await repository.DeleteAsync(posto);
 
-                logger.LogInformation("Posto removido com sucesso. Id {Id}", command.Id);
+                LogPostoRemovidoComSucesso(logger, command.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Posto, AcoesAuditoria.Excluiu, command.Id,
                     $"Excluiu o posto \"{posto.Nome}\"");
@@ -44,9 +44,25 @@ namespace Frota360.Application.UseCases.Postos.Commands.DeletePosto
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao remover posto Id {Id}", command.Id);
+                LogErroAoRemoverPostoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDoPostoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção do posto Id {Id}");
+        private static void LogIniciandoRemocaoDoPostoId(ILogger logger, int id) => _logIniciandoRemocaoDoPostoId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverPostoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover posto inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverPostoInexistente(ILogger logger, int id) => _logTentativaDeRemoverPostoInexistente(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logPostoRemovidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Posto removido com sucesso. Id {Id}");
+        private static void LogPostoRemovidoComSucesso(ILogger logger, int id) => _logPostoRemovidoComSucesso(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverPostoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover posto Id {Id}");
+        private static void LogErroAoRemoverPostoId(ILogger logger, Exception ex, int id) => _logErroAoRemoverPostoId(logger, id, ex);
     }
 }

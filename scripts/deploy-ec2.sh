@@ -7,7 +7,7 @@ set -euo pipefail
 versao="${1:?informe o SHA do commit a implantar}"
 cd "$(dirname "$0")/.."
 
-[ -f .env ] || { echo "Falta o .env em $(pwd) - crie a partir do .env.example" >&2; exit 1; }
+[[ -f .env ]] || { echo "Falta o .env em $(pwd) - crie a partir do .env.example" >&2; exit 1; }
 
 compose() { docker compose -f docker-compose.prod.yml "$@"; }
 anterior=$(cat .versao-implantada 2>/dev/null || true)
@@ -22,7 +22,7 @@ fi
 if ! compose up -d --remove-orphans --wait --wait-timeout 300; then
   echo "A versão $versao não ficou saudável." >&2
   compose logs --tail 80 api >&2 || true
-  if [ -n "$anterior" ]; then
+  if [[ -n "$anterior" ]]; then
     echo "Voltando a API para $anterior." >&2
     API_TAG="$anterior" compose up -d --wait --wait-timeout 300 api || true
   fi

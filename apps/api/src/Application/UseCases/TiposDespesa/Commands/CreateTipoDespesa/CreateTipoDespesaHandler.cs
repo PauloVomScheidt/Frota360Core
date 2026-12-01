@@ -21,7 +21,7 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
 
             try
             {
-                logger.LogInformation("Iniciando cadastro do tipo de despesa {Nome}", nome);
+                LogIniciandoCadastroDoTipoDeDespesa(logger, nome);
 
                 // Checagem explícita para devolver mensagem legível em vez do erro do índice único.
                 if (await repository.ExisteNomeAsync(currentUser.EmpresaId, nome))
@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
                     DataInclusao = DateTime.Now
                 });
 
-                logger.LogInformation("Tipo de despesa cadastrado com sucesso. Id {Id} | Nome {Nome}", criado.Id, criado.Nome);
+                LogTipoDeDespesaCadastradoComSucesso(logger, criado.Id, criado.Nome);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoDespesa, AcoesAuditoria.Criou, criado.Id,
                     $"Criou o tipo de despesa \"{criado.Nome}\"");
@@ -44,9 +44,21 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar tipo de despesa {Nome}", nome);
+                LogErroAoCadastrarTipoDeDespesa(logger, ex, nome);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, string, Exception?> _logIniciandoCadastroDoTipoDeDespesa =
+            LoggerMessage.Define<string>(LogLevel.Information, default, "Iniciando cadastro do tipo de despesa {Nome}");
+        private static void LogIniciandoCadastroDoTipoDeDespesa(ILogger logger, string nome) => _logIniciandoCadastroDoTipoDeDespesa(logger, nome, null);
+
+        private static readonly Action<ILogger, int, string, Exception?> _logTipoDeDespesaCadastradoComSucesso =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Tipo de despesa cadastrado com sucesso. Id {Id} | Nome {Nome}");
+        private static void LogTipoDeDespesaCadastradoComSucesso(ILogger logger, int id, string nome) => _logTipoDeDespesaCadastradoComSucesso(logger, id, nome, null);
+
+        private static readonly Action<ILogger, string, Exception?> _logErroAoCadastrarTipoDeDespesa =
+            LoggerMessage.Define<string>(LogLevel.Error, default, "Erro ao cadastrar tipo de despesa {Nome}");
+        private static void LogErroAoCadastrarTipoDeDespesa(ILogger logger, Exception ex, string nome) => _logErroAoCadastrarTipoDeDespesa(logger, nome, ex);
     }
 }

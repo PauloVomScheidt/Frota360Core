@@ -11,13 +11,21 @@ namespace Frota360.Application.UseCases.Motoristas.Queries.GetAllMotoristas
     {
         public async Task<IEnumerable<MotoristaResponse>> HandleAsync(GetAllMotoristasQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando todos os motoristas");
+            LogBuscandoTodosOsMotoristas(logger);
 
             var motoristas = await repository.GetMotoristasByEmpresaAsync(currentUser.EmpresaId);
 
-            logger.LogInformation("Foram encontrados {QuantidadeMotoristas} motoristas", motoristas.Count());
+            LogForamEncontradosMotoristas(logger, motoristas.Count);
 
             return motoristas.Select(m => m.ToMotoristaResponse());
         }
+
+        private static readonly Action<ILogger, Exception?> _logBuscandoTodosOsMotoristas =
+            LoggerMessage.Define(LogLevel.Information, default, "Buscando todos os motoristas");
+        private static void LogBuscandoTodosOsMotoristas(ILogger logger) => _logBuscandoTodosOsMotoristas(logger, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosMotoristas =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {QuantidadeMotoristas} motoristas");
+        private static void LogForamEncontradosMotoristas(ILogger logger, int quantidadeMotoristas) => _logForamEncontradosMotoristas(logger, quantidadeMotoristas, null);
     }
 }

@@ -13,13 +13,21 @@ namespace Frota360.Application.UseCases.Postos.Queries.GetAllPostos
     {
         public async Task<IEnumerable<PostoResponse>> HandleAsync(GetAllPostosQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando postos | Apenas ativos {ApenasAtivos}", query.ApenasAtivos);
+            LogBuscandoPostos(logger, query.ApenasAtivos);
 
             var postos = await repository.GetAllAsync(currentUser.EmpresaId, query.ApenasAtivos);
 
-            logger.LogInformation("Foram encontrados {Quantidade} postos", postos.Count());
+            LogForamEncontradosPostos(logger, postos.Count);
 
             return postos.Select(p => p.ToResponse());
         }
+
+        private static readonly Action<ILogger, bool, Exception?> _logBuscandoPostos =
+            LoggerMessage.Define<bool>(LogLevel.Information, default, "Buscando postos | Apenas ativos {ApenasAtivos}");
+        private static void LogBuscandoPostos(ILogger logger, bool apenasAtivos) => _logBuscandoPostos(logger, apenasAtivos, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosPostos =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {Quantidade} postos");
+        private static void LogForamEncontradosPostos(ILogger logger, int quantidade) => _logForamEncontradosPostos(logger, quantidade, null);
     }
 }

@@ -24,7 +24,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CreateRota
 
             try
             {
-                logger.LogInformation("Iniciando cadastro da rota {Partida} -> {Chegada}", request.EnderecoPartida, request.EnderecoChegada);
+                LogIniciandoCadastroDaRota(logger, request.EnderecoPartida, request.EnderecoChegada);
 
                 // Motorista abre rota só para si: o id é o do próprio login e o do corpo
                 // é ignorado, então nem um cliente adulterado lança rota no nome de outro.
@@ -56,8 +56,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CreateRota
                     veiculo.Quilometragem = request.KmInicial;
                     await veiculoRepository.UpdateAsync(veiculo);
 
-                    logger.LogInformation("Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela abertura da rota",
-                        veiculo.Id, odometroAnterior, request.KmInicial);
+                    LogQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculo.Id, odometroAnterior, request.KmInicial);
                 }
 
                 var rota = new Rota
@@ -86,7 +85,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CreateRota
 
                 var criado = await repository.AddAsync(rota);
 
-                logger.LogInformation("Rota cadastrada com sucesso. Id {Id} | Partida {Partida} | Chegada {Chegada}", criado.Id, criado.EnderecoPartida, criado.EnderecoChegada);
+                LogRotaCadastradaComSucesso(logger, criado.Id, criado.EnderecoPartida, criado.EnderecoChegada);
 
                 // Criação não tem diff, mas o salto de odômetro tem — e é a informação
                 // mais consequente da abertura.
@@ -106,9 +105,25 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CreateRota
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar rota {Partida} -> {Chegada}", request.EnderecoPartida, request.EnderecoChegada);
+                LogErroAoCadastrarRota(logger, ex, request.EnderecoPartida, request.EnderecoChegada);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, string, string, Exception?> _logIniciandoCadastroDaRota =
+            LoggerMessage.Define<string, string>(LogLevel.Information, default, "Iniciando cadastro da rota {Partida} -> {Chegada}");
+        private static void LogIniciandoCadastroDaRota(ILogger logger, string partida, string chegada) => _logIniciandoCadastroDaRota(logger, partida, chegada, null);
+
+        private static readonly Action<ILogger, int, int?, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPela =
+            LoggerMessage.Define<int, int?, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela abertura da rota");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int? anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, atual, null);
+
+        private static readonly Action<ILogger, int, string, string, Exception?> _logRotaCadastradaComSucesso =
+            LoggerMessage.Define<int, string, string>(LogLevel.Information, default, "Rota cadastrada com sucesso. Id {Id} | Partida {Partida} | Chegada {Chegada}");
+        private static void LogRotaCadastradaComSucesso(ILogger logger, int id, string partida, string chegada) => _logRotaCadastradaComSucesso(logger, id, partida, chegada, null);
+
+        private static readonly Action<ILogger, string, string, Exception?> _logErroAoCadastrarRota =
+            LoggerMessage.Define<string, string>(LogLevel.Error, default, "Erro ao cadastrar rota {Partida} -> {Chegada}");
+        private static void LogErroAoCadastrarRota(ILogger logger, Exception ex, string partida, string chegada) => _logErroAoCadastrarRota(logger, partida, chegada, ex);
     }
 }

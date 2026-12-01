@@ -17,16 +17,14 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
         {
             var request = query.Data;
 
-            logger.LogInformation("Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}",
-                request.Pagina, request.VeiculoId, request.MotoristaId, request.Origem, request.De, request.Ate);
+            LogConsultandoCustos(logger, request.Pagina, request.VeiculoId, request.MotoristaId, request.Origem, request.De, request.Ate);
 
             try
             {
                 var (itens, total) = await repository.ConsultarAsync(
                     currentUser.EmpresaId, request.ParaFiltro(), request.Pagina, request.TamanhoPagina);
 
-                logger.LogInformation("Custos consultados. {Quantidade} lançamentos na página, {Total} no total",
-                    itens.Count(), total);
+                LogCustosConsultados(logger, itens.Count, total);
 
                 return new ResultadoPaginado<LancamentoCustoResponse>
                 {
@@ -38,9 +36,21 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao consultar custos");
+                LogErroAoConsultarCustos(logger, ex);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, int, int?, int?, string?, DateTime?, DateTime?, Exception?> _logConsultandoCustos =
+            LoggerMessage.Define<int, int?, int?, string?, DateTime?, DateTime?>(LogLevel.Information, default, "Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
+        private static void LogConsultandoCustos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, string? origem, DateTime? de, DateTime? ate) => _logConsultandoCustos(logger, pagina, veiculoId, motoristaId, origem, de, ate, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logCustosConsultados =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Custos consultados. {Quantidade} lançamentos na página, {Total} no total");
+        private static void LogCustosConsultados(ILogger logger, int quantidade, int total) => _logCustosConsultados(logger, quantidade, total, null);
+
+        private static readonly Action<ILogger, Exception?> _logErroAoConsultarCustos =
+            LoggerMessage.Define(LogLevel.Error, default, "Erro ao consultar custos");
+        private static void LogErroAoConsultarCustos(ILogger logger, Exception ex) => _logErroAoConsultarCustos(logger, ex);
     }
 }

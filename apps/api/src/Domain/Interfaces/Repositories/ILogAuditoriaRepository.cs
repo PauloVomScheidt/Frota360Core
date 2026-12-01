@@ -15,6 +15,6 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// Página da trilha da empresa, mais recente primeiro, com o total que satisfaz o
         /// filtro (ignorando a paginação) para o rodapé da tela.
         /// </summary>
-        Task<(IEnumerable<LogAuditoria> Itens, int Total)> ConsultarAsync(int empresaId, FiltroLogAuditoria filtro);
+        Task<(IReadOnlyList<LogAuditoria> Itens, int Total)> ConsultarAsync(int empresaId, FiltroLogAuditoria filtro);
     }
 }

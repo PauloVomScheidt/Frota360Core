@@ -15,7 +15,7 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas
         public async Task<ResumoRotasResponse> HandleAsync(
             GetResumoRotasQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Resumindo rotas encerradas | De {De} | Até {Ate}", query.De, query.Ate);
+            LogResumindoRotasEncerradas(logger, query.De, query.Ate);
 
             if (query.Ate < query.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
@@ -25,10 +25,17 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas
 
             var resumo = await repository.ResumirEncerradasAsync(currentUser.EmpresaId, query.De, query.Ate, motoristaId);
 
-            logger.LogInformation("Resumo: {Quantidade} rotas encerradas somando {KmTotal} km",
-                resumo.Quantidade, resumo.KmTotal);
+            LogResumo(logger, resumo.Quantidade, resumo.KmTotal);
 
             return new ResumoRotasResponse { Quantidade = resumo.Quantidade, KmTotal = resumo.KmTotal };
         }
+
+        private static readonly Action<ILogger, DateTime, DateTime, Exception?> _logResumindoRotasEncerradas =
+            LoggerMessage.Define<DateTime, DateTime>(LogLevel.Information, default, "Resumindo rotas encerradas | De {De} | Até {Ate}");
+        private static void LogResumindoRotasEncerradas(ILogger logger, DateTime de, DateTime ate) => _logResumindoRotasEncerradas(logger, de, ate, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logResumo =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Resumo: {Quantidade} rotas encerradas somando {KmTotal} km");
+        private static void LogResumo(ILogger logger, int quantidade, int kmTotal) => _logResumo(logger, quantidade, kmTotal, null);
     }
 }

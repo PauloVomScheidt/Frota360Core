@@ -57,7 +57,7 @@ namespace Frota360.Application.Services
 
             await emailService.EnviarAsync(email, "Convite para o Frota360", CorpoDoConvite(role, link));
 
-            logger.LogInformation("Convite criado para {Email} como {Role} na empresa {EmpresaId}", email, role, empresaId);
+            LogConviteCriadoParaComoNaEmpresa(logger, email, role, empresaId);
 
             // O backoffice também passa por aqui, sem sessão (criadoPorUsuarioId nulo): ali
             // não há ator para registrar, e o provisionamento fica só no Serilog.
@@ -83,7 +83,7 @@ namespace Frota360.Application.Services
 
             if (convite is null)
             {
-                logger.LogWarning("Consulta de convite inválido, utilizado ou expirado");
+                LogConsultaDeConviteInvalidoUtilizadoOuExpirado(logger);
                 return null;
             }
 
@@ -102,7 +102,7 @@ namespace Frota360.Application.Services
 
             if (convite is null)
             {
-                logger.LogWarning("Tentativa de aceite de convite inválido, utilizado ou expirado");
+                LogTentativaDeAceiteDeConviteInvalidoUtilizado(logger);
                 return null;
             }
 
@@ -130,8 +130,7 @@ namespace Frota360.Application.Services
             convite.UtilizadoEm = DateTime.Now;
             await conviteRepository.UpdateAsync(convite);
 
-            logger.LogInformation("Convite aceito. Usuário {Id} criado na empresa {EmpresaId} como {Role}",
-                usuario.Id, usuario.EmpresaId, usuario.Role);
+            LogConviteAceito(logger, usuario.Id, usuario.EmpresaId, usuario.Role);
 
             // Único evento da trilha em que o ator é também o objeto — e o único sem sessão:
             // o aceite é anônimo, e o usuário que age acabou de nascer nesta operação.
@@ -183,7 +182,7 @@ namespace Frota360.Application.Services
 
             await conviteRepository.DeleteAsync(convite);
 
-            logger.LogInformation("Convite {Id} cancelado", id);
+            LogConviteCancelado(logger, id);
 
             await auditoria.RegistrarAsync(EntidadesAuditadas.Convite, AcoesAuditoria.Cancelou, id,
                 $"Cancelou o convite de {convite.Email} ({convite.Role})");
@@ -199,5 +198,25 @@ namespace Frota360.Application.Services
             acao: "Criar sua conta (link válido por 7 dias)",
             link: link,
             aviso: "Se você não esperava este convite, ignore este e-mail.");
+
+        private static readonly Action<ILogger, string, string, int, Exception?> _logConviteCriadoParaComoNaEmpresa =
+            LoggerMessage.Define<string, string, int>(LogLevel.Information, default, "Convite criado para {Email} como {Role} na empresa {EmpresaId}");
+        private static void LogConviteCriadoParaComoNaEmpresa(ILogger logger, string email, string role, int empresaId) => _logConviteCriadoParaComoNaEmpresa(logger, email, role, empresaId, null);
+
+        private static readonly Action<ILogger, Exception?> _logConsultaDeConviteInvalidoUtilizadoOuExpirado =
+            LoggerMessage.Define(LogLevel.Warning, default, "Consulta de convite inválido, utilizado ou expirado");
+        private static void LogConsultaDeConviteInvalidoUtilizadoOuExpirado(ILogger logger) => _logConsultaDeConviteInvalidoUtilizadoOuExpirado(logger, null);
+
+        private static readonly Action<ILogger, Exception?> _logTentativaDeAceiteDeConviteInvalidoUtilizado =
+            LoggerMessage.Define(LogLevel.Warning, default, "Tentativa de aceite de convite inválido, utilizado ou expirado");
+        private static void LogTentativaDeAceiteDeConviteInvalidoUtilizado(ILogger logger) => _logTentativaDeAceiteDeConviteInvalidoUtilizado(logger, null);
+
+        private static readonly Action<ILogger, int, int, string, Exception?> _logConviteAceito =
+            LoggerMessage.Define<int, int, string>(LogLevel.Information, default, "Convite aceito. Usuário {Id} criado na empresa {EmpresaId} como {Role}");
+        private static void LogConviteAceito(ILogger logger, int id, int empresaId, string role) => _logConviteAceito(logger, id, empresaId, role, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logConviteCancelado =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Convite {Id} cancelado");
+        private static void LogConviteCancelado(ILogger logger, int id) => _logConviteCancelado(logger, id, null);
     }
 }

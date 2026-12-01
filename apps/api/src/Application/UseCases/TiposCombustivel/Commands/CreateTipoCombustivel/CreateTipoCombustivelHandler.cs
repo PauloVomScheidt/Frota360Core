@@ -21,7 +21,7 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.CreateTipoComb
 
             try
             {
-                logger.LogInformation("Iniciando cadastro do tipo de combustível {Nome}", nome);
+                LogIniciandoCadastroDoTipoDeCombustivel(logger, nome);
 
                 // Checagem explícita para devolver mensagem legível em vez do erro do índice único.
                 if (await repository.ExisteNomeAsync(currentUser.EmpresaId, nome))
@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.CreateTipoComb
                     DataInclusao = DateTime.Now
                 });
 
-                logger.LogInformation("Tipo de combustível cadastrado com sucesso. Id {Id} | Nome {Nome}", criado.Id, criado.Nome);
+                LogTipoDeCombustivelCadastradoComSucesso(logger, criado.Id, criado.Nome);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoCombustivel, AcoesAuditoria.Criou, criado.Id,
                     $"Criou o tipo de combustível \"{criado.Nome}\"");
@@ -44,9 +44,21 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.CreateTipoComb
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar tipo de combustível {Nome}", nome);
+                LogErroAoCadastrarTipoDeCombustivel(logger, ex, nome);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, string, Exception?> _logIniciandoCadastroDoTipoDeCombustivel =
+            LoggerMessage.Define<string>(LogLevel.Information, default, "Iniciando cadastro do tipo de combustível {Nome}");
+        private static void LogIniciandoCadastroDoTipoDeCombustivel(ILogger logger, string nome) => _logIniciandoCadastroDoTipoDeCombustivel(logger, nome, null);
+
+        private static readonly Action<ILogger, int, string, Exception?> _logTipoDeCombustivelCadastradoComSucesso =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Tipo de combustível cadastrado com sucesso. Id {Id} | Nome {Nome}");
+        private static void LogTipoDeCombustivelCadastradoComSucesso(ILogger logger, int id, string nome) => _logTipoDeCombustivelCadastradoComSucesso(logger, id, nome, null);
+
+        private static readonly Action<ILogger, string, Exception?> _logErroAoCadastrarTipoDeCombustivel =
+            LoggerMessage.Define<string>(LogLevel.Error, default, "Erro ao cadastrar tipo de combustível {Nome}");
+        private static void LogErroAoCadastrarTipoDeCombustivel(ILogger logger, Exception ex, string nome) => _logErroAoCadastrarTipoDeCombustivel(logger, nome, ex);
     }
 }

@@ -7,6 +7,7 @@ using Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes;
+using Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Enums;
@@ -473,5 +474,26 @@ namespace Frota360.Tests.UseCases.Manutencoes
             Assert.Equal(RegrasDeManutencao.LimiteUrgentes + 3, resumo.Atrasadas);
             Assert.Equal(RegrasDeManutencao.LimiteUrgentes, resumo.Urgentes.Count());
         }
-}
+
+        [Fact]
+        public async Task GetManutencaoById_QuandoExiste_DeveDevolverOMapeamento()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovaManutencao(7));
+
+            var resultado = await new GetManutencaoByIdHandler(_repository, _currentUser, NullLogger<GetManutencaoByIdHandler>.Instance).HandleAsync(new GetManutencaoByIdQuery(7));
+
+            Assert.NotNull(resultado);
+            Assert.Equal(7, resultado.Id);
+        }
+
+        [Fact]
+        public async Task GetManutencaoById_QuandoNaoExisteNaEmpresa_DeveDevolverNull()
+        {
+            _repository.GetByIdAsync(7, 1).Returns((Manutencao?)null);
+
+            var resultado = await new GetManutencaoByIdHandler(_repository, _currentUser, NullLogger<GetManutencaoByIdHandler>.Instance).HandleAsync(new GetManutencaoByIdQuery(7));
+
+            Assert.Null(resultado);
+        }
+    }
 }

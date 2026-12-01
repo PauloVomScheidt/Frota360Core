@@ -44,12 +44,19 @@ namespace Frota360.Infrastructure.Services
             if (!response.IsSuccessStatusCode)
             {
                 var corpoResposta = await response.Content.ReadAsStringAsync();
-                logger.LogError("Falha ao enviar e-mail via Resend. Status {Status} | Resposta: {Corpo}",
-                    (int)response.StatusCode, corpoResposta);
+                LogFalhaAoEnviarEMailViaResend(logger, (int)response.StatusCode, corpoResposta);
                 throw new InvalidOperationException("Não foi possível enviar o e-mail. Tente novamente mais tarde.");
             }
 
-            logger.LogInformation("E-mail enviado para {Para} | Assunto: {Assunto}", para, assunto);
+            LogEMailEnviadoPara(logger, para, assunto);
         }
+
+        private static readonly Action<ILogger, int, string, Exception?> _logFalhaAoEnviarEMailViaResend =
+            LoggerMessage.Define<int, string>(LogLevel.Error, default, "Falha ao enviar e-mail via Resend. Status {Status} | Resposta: {Corpo}");
+        private static void LogFalhaAoEnviarEMailViaResend(ILogger logger, int status, string corpo) => _logFalhaAoEnviarEMailViaResend(logger, status, corpo, null);
+
+        private static readonly Action<ILogger, string, string, Exception?> _logEMailEnviadoPara =
+            LoggerMessage.Define<string, string>(LogLevel.Information, default, "E-mail enviado para {Para} | Assunto: {Assunto}");
+        private static void LogEMailEnviadoPara(ILogger logger, string para, string assunto) => _logEMailEnviadoPara(logger, para, assunto, null);
     }
 }

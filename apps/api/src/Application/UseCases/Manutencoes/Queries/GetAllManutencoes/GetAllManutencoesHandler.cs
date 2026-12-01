@@ -16,8 +16,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Buscando manutenções | Página {Pagina} | Veículo {VeiculoId} | Status {Status} | De {De} | Até {Ate}",
-                f.Pagina, f.VeiculoId, f.Status, f.De, f.Ate);
+            LogBuscandoManutencoes(logger, f.Pagina, f.VeiculoId, f.Status, f.De, f.Ate);
 
             // Intervalo invertido devolveria lista vazia sem explicar o porquê. O validator do
             // controller já barra isso, mas a regra fica aqui também: o handler é chamado por
@@ -29,8 +28,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 
-            logger.LogInformation("Foram encontradas {Quantidade} manutenções na página, {Total} no total",
-                itens.Count(), total);
+            LogForamEncontradasManutencoesNaPaginaNoTotal(logger, itens.Count, total);
 
             return new ResultadoPaginado<ManutencaoResponse>
             {
@@ -40,5 +38,13 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
                 Total = total
             };
         }
+
+        private static readonly Action<ILogger, int, int?, Frota360.Domain.Enums.StatusManutencao?, DateTime?, DateTime?, Exception?> _logBuscandoManutencoes =
+            LoggerMessage.Define<int, int?, Frota360.Domain.Enums.StatusManutencao?, DateTime?, DateTime?>(LogLevel.Information, default, "Buscando manutenções | Página {Pagina} | Veículo {VeiculoId} | Status {Status} | De {De} | Até {Ate}");
+        private static void LogBuscandoManutencoes(ILogger logger, int pagina, int? veiculoId, Frota360.Domain.Enums.StatusManutencao? status, DateTime? de, DateTime? ate) => _logBuscandoManutencoes(logger, pagina, veiculoId, status, de, ate, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logForamEncontradasManutencoesNaPaginaNoTotal =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Foram encontradas {Quantidade} manutenções na página, {Total} no total");
+        private static void LogForamEncontradasManutencoesNaPaginaNoTotal(ILogger logger, int quantidade, int total) => _logForamEncontradasManutencoesNaPaginaNoTotal(logger, quantidade, total, null);
     }
 }

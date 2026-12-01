@@ -12,7 +12,7 @@ namespace Frota360.IntegrationTests
     [Collection(BancoCollection.Nome)]
     public class SchemaERestricoesTests(BancoFixture fixture)
     {
-        private async Task<Empresa> NovaEmpresaAsync(Frota360DbContext contexto)
+        private static async Task<Empresa> NovaEmpresaAsync(Frota360DbContext contexto)
         {
             var empresa = new Empresa { Nome = Unicos.Texto("Empresa"), DataInclusao = DateTime.Now };
             contexto.Empresas.Add(empresa);

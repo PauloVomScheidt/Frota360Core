@@ -21,13 +21,13 @@ namespace Frota360.Application.UseCases.Rotas.Commands.UpdateRota
         {
             try
             {
-                logger.LogInformation("Iniciando atualização da rota Id {Id}", command.Id);
+                LogIniciandoAtualizacaoDaRotaId(logger, command.Id);
 
                 var rota = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (rota is null)
                 {
-                    logger.LogWarning("Tentativa de atualizar rota inexistente. Id {Id}", command.Id);
+                    LogTentativaDeAtualizarRotaInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -85,7 +85,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.UpdateRota
 
                 var atualizado = await repository.UpdateAsync(rota);
 
-                logger.LogInformation("Rota atualizada com sucesso. Id {Id}", atualizado.Id);
+                LogRotaAtualizadaComSucesso(logger, atualizado.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Rota, AcoesAuditoria.Atualizou, atualizado.Id,
                     $"Atualizou a rota #{atualizado.Id} ({atualizado.EnderecoPartida} → {atualizado.EnderecoChegada})", alteracoes);
@@ -98,9 +98,25 @@ namespace Frota360.Application.UseCases.Rotas.Commands.UpdateRota
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao atualizar rota Id {Id}", command.Id);
+                LogErroAoAtualizarRotaId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoAtualizacaoDaRotaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando atualização da rota Id {Id}");
+        private static void LogIniciandoAtualizacaoDaRotaId(ILogger logger, int id) => _logIniciandoAtualizacaoDaRotaId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeAtualizarRotaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de atualizar rota inexistente. Id {Id}");
+        private static void LogTentativaDeAtualizarRotaInexistente(ILogger logger, int id) => _logTentativaDeAtualizarRotaInexistente(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logRotaAtualizadaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Rota atualizada com sucesso. Id {Id}");
+        private static void LogRotaAtualizadaComSucesso(ILogger logger, int id) => _logRotaAtualizadaComSucesso(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logErroAoAtualizarRotaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao atualizar rota Id {Id}");
+        private static void LogErroAoAtualizarRotaId(ILogger logger, Exception ex, int id) => _logErroAoAtualizarRotaId(logger, id, ex);
     }
 }

@@ -17,7 +17,7 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// Página de lançamentos, mais recentes primeiro, com o total que satisfaz o filtro
         /// (ignorando a paginação) para o rodapé da tela.
         /// </summary>
-        Task<(IEnumerable<LancamentoCusto> Itens, int Total)> ConsultarAsync(
+        Task<(IReadOnlyList<LancamentoCusto> Itens, int Total)> ConsultarAsync(
             int empresaId, FiltroCusto filtro, int pagina, int tamanhoPagina);
 
         /// <summary>Uma linha por (veículo × origem) — quem pivota é o handler.</summary>

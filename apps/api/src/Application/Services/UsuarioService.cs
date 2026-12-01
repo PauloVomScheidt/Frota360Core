@@ -59,7 +59,7 @@ namespace Frota360.Application.Services
 
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Usuário {Id} atualizou o próprio perfil", usuario.Id);
+            LogUsuarioAtualizouOProprioPerfil(logger, usuario.Id);
 
             // A sessão não é revogada: mudar o próprio nome não é evento de segurança como a
             // troca de papel. O claim `name` do token segue o antigo até o próximo refresh.
@@ -89,7 +89,7 @@ namespace Frota360.Application.Services
 
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Role do usuário {Id} alterada para {Role}", usuarioId, novaRole);
+            LogRoleDoUsuarioAlteradaPara(logger, usuarioId, novaRole);
 
             // Mudança de permissão é o evento mais consequente da trilha: é o que amplia
             // ou reduz o que alguém consegue fazer no sistema inteiro.
@@ -120,7 +120,7 @@ namespace Frota360.Application.Services
 
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Usuário {Id} {Acao}", usuarioId, ativo ? "reativado" : "desativado");
+            LogUsuario(logger, usuarioId, ativo ? "reativado" : "desativado");
 
             await auditoria.RegistrarAsync(EntidadesAuditadas.Usuario,
                 ativo ? AcoesAuditoria.Ativou : AcoesAuditoria.Desativou, usuario.Id,
@@ -174,5 +174,17 @@ namespace Frota360.Application.Services
             Ativo = u.Ativo,
             DataInclusao = u.DataInclusao
         };
+
+        private static readonly Action<ILogger, int, Exception?> _logUsuarioAtualizouOProprioPerfil =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Usuário {Id} atualizou o próprio perfil");
+        private static void LogUsuarioAtualizouOProprioPerfil(ILogger logger, int id) => _logUsuarioAtualizouOProprioPerfil(logger, id, null);
+
+        private static readonly Action<ILogger, int, string, Exception?> _logRoleDoUsuarioAlteradaPara =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Role do usuário {Id} alterada para {Role}");
+        private static void LogRoleDoUsuarioAlteradaPara(ILogger logger, int id, string role) => _logRoleDoUsuarioAlteradaPara(logger, id, role, null);
+
+        private static readonly Action<ILogger, int, string, Exception?> _logUsuario =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Usuário {Id} {Acao}");
+        private static void LogUsuario(ILogger logger, int id, string acao) => _logUsuario(logger, id, acao, null);
     }
 }

@@ -11,17 +11,25 @@ namespace Frota360.Application.UseCases.TiposManutencao.Queries.GetTipoManutenca
     {
         public async Task<TipoManutencaoResponse?> HandleAsync(GetTipoManutencaoByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando tipo de manutenção Id {Id}", query.Id);
+            LogBuscandoTipoDeManutencaoId(logger, query.Id);
 
             var tipo = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
             if (tipo is null)
             {
-                logger.LogWarning("Tipo de manutenção não encontrado. Id {Id}", query.Id);
+                LogTipoDeManutencaoNaoEncontrado(logger, query.Id);
                 return null;
             }
 
             return tipo.ToResponse();
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoTipoDeManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando tipo de manutenção Id {Id}");
+        private static void LogBuscandoTipoDeManutencaoId(ILogger logger, int id) => _logBuscandoTipoDeManutencaoId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeManutencaoNaoEncontrado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tipo de manutenção não encontrado. Id {Id}");
+        private static void LogTipoDeManutencaoNaoEncontrado(ILogger logger, int id) => _logTipoDeManutencaoNaoEncontrado(logger, id, null);
     }
 }

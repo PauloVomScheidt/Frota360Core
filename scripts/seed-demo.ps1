@@ -206,7 +206,7 @@ function Chance([double] $p)                    { $rng.NextDouble() -lt $p }
 function Escolher($lista)                       { $lista[$rng.Next($lista.Count)] }
 function Embaralhar($lista)                     { $lista | Sort-Object { $rng.Next() } }
 function Dinheiro([double] $v)                  { [decimal][Math]::Round($v, 2) }
-function Data([DateTime] $d)                    { $d.ToString('yyyy-MM-ddTHH:mm:ss', [Globalization.CultureInfo]::InvariantCulture) }
+function DataIso([DateTime] $d)                 { $d.ToString('yyyy-MM-ddTHH:mm:ss', [Globalization.CultureInfo]::InvariantCulture) }
 
 function Distancia-Km($a, $b) {
     $r = 6371
@@ -454,7 +454,7 @@ function Preco-Do-Litro([string] $comb, $posto, [DateTime] $dia) {
 }
 
 function Lancar-Despesa($v, [string] $tipo, [double] $valor, [DateTime] $data, $motoristaId, [string] $obs) {
-    $corpo = @{ veiculoId = $v.Id; tipoDespesaId = $tiposDespesa[$tipo]; valor = (Dinheiro $valor); dataDespesa = (Data $data) }
+    $corpo = @{ veiculoId = $v.Id; tipoDespesaId = $tiposDespesa[$tipo]; valor = (Dinheiro $valor); dataDespesa = (DataIso $data) }
     if ($motoristaId) { $corpo.motoristaId = $motoristaId }
     if ($obs) { $corpo.observacao = $obs }
     Api 'Post' '/despesa' $corpo | Out-Null
@@ -467,7 +467,7 @@ function Abrir-Rota($v, $m, [DateTime] $saida, $destino) {
         latitudePartida = $deposito.Lat;      longitudePartida = $deposito.Lon
         latitudeChegada = $destino.Lat;       longitudeChegada = $destino.Lon
         codigoMotorista = $m.Id; codigoVeiculo = $v.Id
-        dataInicio = (Data $saida); kmInicial = $v.Km
+        dataInicio = (DataIso $saida); kmInicial = $v.Km
     }
     $contagem.Rotas++
     $rota.id
@@ -499,7 +499,7 @@ function Rodar($v, $m, [int] $km, [DateTime] $saida, [double] $horas) {
             litros = $litros; valorLitro = (Preco-Do-Litro $v.Comb $posto $quando)
             odometro = $v.Km + $percorrido
             notaFiscal = "NFC-e $(SortearInt 100000 999999)"
-            dataAbastecimento = (Data $quando)
+            dataAbastecimento = (DataIso $quando)
         }
         if (Chance 0.6) { $corpo.frentista = Escolher $frentistas }
         Api 'Post' '/abastecimento' $corpo | Out-Null
@@ -513,7 +513,7 @@ function Concluir-Preventivas($v, [DateTime] $quando, [bool] $deixarAtrasar) {
         if ($v.Km -lt $p.Prevista - $p.Folga -or $deixarAtrasar) { continue }
         $custo = (Sortear $p.Prev.Custo[0] $p.Prev.Custo[1]) * $v.Mult
         Api 'Post' "/manutencao/$($p.Id)/concluir" @{
-            quilometragemRealizada = $v.Km; dataRealizacao = (Data $quando); custo = (Dinheiro $custo)
+            quilometragemRealizada = $v.Km; dataRealizacao = (DataIso $quando); custo = (Dinheiro $custo)
         } | Out-Null
         $contagem.Manutencoes++
 
@@ -574,7 +574,7 @@ for ($dia = $inicio; $dia -lt $hoje; $dia = $dia.AddDays(1)) {
         $rotaId = Abrir-Rota $v $m $saida $destino
         Rodar $v $m $km $saida $horas
         $v.Km += $km
-        Api 'Post' "/rota/$rotaId/encerrar" @{ kmFinal = $v.Km; dataFim = (Data $chegada) } | Out-Null
+        Api 'Post' "/rota/$rotaId/encerrar" @{ kmFinal = $v.Km; dataFim = (DataIso $chegada) } | Out-Null
 
         $v.Livre = $chegada.Date.AddDays(1)
         $m.Livre = $chegada.Date.AddDays(1)
@@ -633,7 +633,7 @@ foreach ($par in @(@('Fiorino Furgão', 'Troca de filtro de ar'), @('Master Furg
 $strada = $frota | Where-Object { $_.Nome -eq 'Strada Freedom' }
 Api 'Post' '/manutencao' @{
     veiculoId = $strada.Id; tipoManutencaoId = $tiposManutencao['Troca de bateria']
-    quilometragemPrevista = $strada.Km + 8000; dataPrevista = (Data $hoje.AddDays(12))
+    quilometragemPrevista = $strada.Km + 8000; dataPrevista = (DataIso $hoje.AddDays(12))
     observacao = 'Bateria falhando na partida a frio'
 } | Out-Null
 Ok 'manutenções atrasadas e vencendo para o dashboard'

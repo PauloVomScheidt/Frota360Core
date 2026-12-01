@@ -14,7 +14,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoB
     {
         public async Task<AbastecimentoResponse?> HandleAsync(GetAbastecimentoByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando abastecimento Id {Id}", query.Id);
+            LogBuscandoAbastecimentoId(logger, query.Id);
 
             var abastecimento = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
@@ -25,12 +25,19 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoB
             // rota alheia.
             if (currentUser.EhMotorista() && abastecimento.MotoristaId != currentUser.UsuarioId)
             {
-                logger.LogWarning("Motorista {UsuarioId} tentou ler o abastecimento {Id}, que não é dele",
-                    currentUser.UsuarioId, query.Id);
+                LogMotoristaTentouLerOAbastecimentoQueNao(logger, currentUser.UsuarioId, query.Id);
                 return null;
             }
 
             return abastecimento.ToResponse();
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoAbastecimentoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando abastecimento Id {Id}");
+        private static void LogBuscandoAbastecimentoId(ILogger logger, int id) => _logBuscandoAbastecimentoId(logger, id, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logMotoristaTentouLerOAbastecimentoQueNao =
+            LoggerMessage.Define<int, int>(LogLevel.Warning, default, "Motorista {UsuarioId} tentou ler o abastecimento {Id}, que não é dele");
+        private static void LogMotoristaTentouLerOAbastecimentoQueNao(ILogger logger, int usuarioId, int id) => _logMotoristaTentouLerOAbastecimentoQueNao(logger, usuarioId, id, null);
     }
 }

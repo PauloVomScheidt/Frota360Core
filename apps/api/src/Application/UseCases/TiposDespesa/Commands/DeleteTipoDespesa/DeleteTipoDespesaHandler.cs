@@ -17,13 +17,13 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.DeleteTipoDespesa
         {
             try
             {
-                logger.LogInformation("Iniciando remoção do tipo de despesa Id {Id}", command.Id);
+                LogIniciandoRemocaoDoTipoDeDespesaId(logger, command.Id);
 
                 var tipo = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (tipo is null)
                 {
-                    logger.LogWarning("Tentativa de remover tipo de despesa inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverTipoDeDespesaInexistente(logger, command.Id);
                     return false;
                 }
 
@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.DeleteTipoDespesa
 
                 await repository.DeleteAsync(tipo);
 
-                logger.LogInformation("Tipo de despesa removido com sucesso. Id {Id}", command.Id);
+                LogTipoDeDespesaRemovidoComSucesso(logger, command.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoDespesa, AcoesAuditoria.Excluiu, command.Id,
                     $"Excluiu o tipo de despesa \"{tipo.Nome}\"");
@@ -44,9 +44,25 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.DeleteTipoDespesa
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao remover tipo de despesa Id {Id}", command.Id);
+                LogErroAoRemoverTipoDeDespesaId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDoTipoDeDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção do tipo de despesa Id {Id}");
+        private static void LogIniciandoRemocaoDoTipoDeDespesaId(ILogger logger, int id) => _logIniciandoRemocaoDoTipoDeDespesaId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverTipoDeDespesaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover tipo de despesa inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverTipoDeDespesaInexistente(ILogger logger, int id) => _logTentativaDeRemoverTipoDeDespesaInexistente(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeDespesaRemovidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Tipo de despesa removido com sucesso. Id {Id}");
+        private static void LogTipoDeDespesaRemovidoComSucesso(ILogger logger, int id) => _logTipoDeDespesaRemovidoComSucesso(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverTipoDeDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover tipo de despesa Id {Id}");
+        private static void LogErroAoRemoverTipoDeDespesaId(ILogger logger, Exception ex, int id) => _logErroAoRemoverTipoDeDespesaId(logger, id, ex);
     }
 }

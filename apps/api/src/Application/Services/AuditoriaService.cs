@@ -61,8 +61,7 @@ namespace Frota360.Application.Services
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Falha ao registrar auditoria de {Acao} em {Entidade} {EntidadeId}",
-                    log.Acao, log.Entidade, log.EntidadeId);
+                LogFalhaAoRegistrarAuditoriaDeEm(logger, ex, log.Acao, log.Entidade, log.EntidadeId);
             }
         }
 
@@ -71,5 +70,9 @@ namespace Frota360.Application.Services
             var lista = alteracoes?.ToList();
             return lista is null || lista.Count == 0 ? null : JsonSerializer.Serialize(lista);
         }
+
+        private static readonly Action<ILogger, string, string, int?, Exception?> _logFalhaAoRegistrarAuditoriaDeEm =
+            LoggerMessage.Define<string, string, int?>(LogLevel.Error, default, "Falha ao registrar auditoria de {Acao} em {Entidade} {EntidadeId}");
+        private static void LogFalhaAoRegistrarAuditoriaDeEm(ILogger logger, Exception ex, string acao, string entidade, int? entidadeId) => _logFalhaAoRegistrarAuditoriaDeEm(logger, acao, entidade, entidadeId, ex);
     }
 }

@@ -5,6 +5,7 @@ using Frota360.Application.UseCases.TiposCombustivel.Commands.CreateTipoCombusti
 using Frota360.Application.UseCases.TiposCombustivel.Commands.DeleteTipoCombustivel;
 using Frota360.Application.UseCases.TiposCombustivel.Commands.UpdateTipoCombustivel;
 using Frota360.Application.UseCases.TiposCombustivel.Queries.GetAllTiposCombustivel;
+using Frota360.Application.UseCases.TiposCombustivel.Queries.GetTipoCombustivelById;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Interfaces.Repositories;
@@ -151,6 +152,27 @@ namespace Frota360.Tests.UseCases.TiposCombustivel
             await handler.HandleAsync(new GetAllTiposCombustivelQuery(ApenasAtivos: true));
 
             await _repository.Received(1).GetAllAsync(1, true);
+        }
+
+        [Fact]
+        public async Task GetTipoCombustivelById_QuandoExiste_DeveDevolverOMapeamento()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovoTipo(7));
+
+            var resultado = await new GetTipoCombustivelByIdHandler(_repository, _currentUser, NullLogger<GetTipoCombustivelByIdHandler>.Instance).HandleAsync(new GetTipoCombustivelByIdQuery(7));
+
+            Assert.NotNull(resultado);
+            Assert.Equal(7, resultado.Id);
+        }
+
+        [Fact]
+        public async Task GetTipoCombustivelById_QuandoNaoExisteNaEmpresa_DeveDevolverNull()
+        {
+            _repository.GetByIdAsync(7, 1).Returns((TipoCombustivel?)null);
+
+            var resultado = await new GetTipoCombustivelByIdHandler(_repository, _currentUser, NullLogger<GetTipoCombustivelByIdHandler>.Instance).HandleAsync(new GetTipoCombustivelByIdQuery(7));
+
+            Assert.Null(resultado);
         }
     }
 }

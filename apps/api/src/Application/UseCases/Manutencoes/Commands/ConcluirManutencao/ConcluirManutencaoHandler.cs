@@ -25,13 +25,13 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
         {
             try
             {
-                logger.LogInformation("Iniciando conclusão da manutenção Id {Id}", command.Id);
+                LogIniciandoConclusaoDaManutencaoId(logger, command.Id);
 
                 var manutencao = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (manutencao is null)
                 {
-                    logger.LogWarning("Tentativa de concluir manutenção inexistente. Id {Id}", command.Id);
+                    LogTentativaDeConcluirManutencaoInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -54,8 +54,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                 var (placa, odometroAnterior) =
                     await AtualizarQuilometragemDoVeiculoAsync(concluida.VeiculoId, request.QuilometragemRealizada);
 
-                logger.LogInformation("Manutenção concluída com sucesso. Id {Id} | Realizada em {Km} km",
-                    concluida.Id, concluida.QuilometragemRealizada);
+                LogManutencaoConcluidaComSucesso(logger, concluida.Id, concluida.QuilometragemRealizada);
 
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar("Status", StatusManutencao.Pendente.ToString(), StatusManutencao.Realizada.ToString())
@@ -72,7 +71,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao concluir manutenção Id {Id}", command.Id);
+                LogErroAoConcluirManutencaoId(logger, ex, command.Id);
                 throw;
             }
         }
@@ -100,10 +99,29 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
             veiculo.Quilometragem = quilometragemRealizada;
             await veiculoRepository.UpdateAsync(veiculo);
 
-            logger.LogInformation("Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela conclusão da manutenção",
-                veiculoId, anterior, quilometragemRealizada);
+            LogQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, quilometragemRealizada);
 
             return (veiculo.Placa, anterior);
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoConclusaoDaManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando conclusão da manutenção Id {Id}");
+        private static void LogIniciandoConclusaoDaManutencaoId(ILogger logger, int id) => _logIniciandoConclusaoDaManutencaoId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeConcluirManutencaoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de concluir manutenção inexistente. Id {Id}");
+        private static void LogTentativaDeConcluirManutencaoInexistente(ILogger logger, int id) => _logTentativaDeConcluirManutencaoInexistente(logger, id, null);
+
+        private static readonly Action<ILogger, int, int?, Exception?> _logManutencaoConcluidaComSucesso =
+            LoggerMessage.Define<int, int?>(LogLevel.Information, default, "Manutenção concluída com sucesso. Id {Id} | Realizada em {Km} km");
+        private static void LogManutencaoConcluidaComSucesso(ILogger logger, int id, int? km) => _logManutencaoConcluidaComSucesso(logger, id, km, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logErroAoConcluirManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao concluir manutenção Id {Id}");
+        private static void LogErroAoConcluirManutencaoId(ILogger logger, Exception ex, int id) => _logErroAoConcluirManutencaoId(logger, id, ex);
+
+        private static readonly Action<ILogger, int, int, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPela =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela conclusão da manutenção");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, atual, null);
     }
 }

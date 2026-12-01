@@ -13,13 +13,21 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Queries.GetAllTiposComb
     {
         public async Task<IEnumerable<TipoCombustivelResponse>> HandleAsync(GetAllTiposCombustivelQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando tipos de combustível | Apenas ativos {ApenasAtivos}", query.ApenasAtivos);
+            LogBuscandoTiposDeCombustivel(logger, query.ApenasAtivos);
 
             var tipos = await repository.GetAllAsync(currentUser.EmpresaId, query.ApenasAtivos);
 
-            logger.LogInformation("Foram encontrados {Quantidade} tipos de combustível", tipos.Count());
+            LogForamEncontradosTiposDeCombustivel(logger, tipos.Count);
 
             return tipos.Select(t => t.ToResponse());
         }
+
+        private static readonly Action<ILogger, bool, Exception?> _logBuscandoTiposDeCombustivel =
+            LoggerMessage.Define<bool>(LogLevel.Information, default, "Buscando tipos de combustível | Apenas ativos {ApenasAtivos}");
+        private static void LogBuscandoTiposDeCombustivel(ILogger logger, bool apenasAtivos) => _logBuscandoTiposDeCombustivel(logger, apenasAtivos, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosTiposDeCombustivel =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {Quantidade} tipos de combustível");
+        private static void LogForamEncontradosTiposDeCombustivel(ILogger logger, int quantidade) => _logForamEncontradosTiposDeCombustivel(logger, quantidade, null);
     }
 }

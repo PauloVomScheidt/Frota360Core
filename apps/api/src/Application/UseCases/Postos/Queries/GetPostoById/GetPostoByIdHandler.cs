@@ -13,17 +13,25 @@ namespace Frota360.Application.UseCases.Postos.Queries.GetPostoById
     {
         public async Task<PostoResponse?> HandleAsync(GetPostoByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando posto Id {Id}", query.Id);
+            LogBuscandoPostoId(logger, query.Id);
 
             var posto = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
             if (posto is null)
             {
-                logger.LogWarning("Posto nao encontrado. Id {Id}", query.Id);
+                LogPostoNaoEncontrado(logger, query.Id);
                 return null;
             }
 
             return posto.ToResponse();
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoPostoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando posto Id {Id}");
+        private static void LogBuscandoPostoId(ILogger logger, int id) => _logBuscandoPostoId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logPostoNaoEncontrado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Posto nao encontrado. Id {Id}");
+        private static void LogPostoNaoEncontrado(ILogger logger, int id) => _logPostoNaoEncontrado(logger, id, null);
     }
 }

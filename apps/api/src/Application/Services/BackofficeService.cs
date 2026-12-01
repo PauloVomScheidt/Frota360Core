@@ -35,8 +35,7 @@ namespace Frota360.Application.Services
             var convite = await conviteService.CriarParaEmpresaAsync(
                 empresa.Id, criadoPorUsuarioId: null, request.EmailAdmin, Roles.Admin);
 
-            logger.LogInformation("Empresa {Id} ({Nome}) provisionada; convite de admin enviado para {Email}",
-                empresa.Id, empresa.Nome, request.EmailAdmin);
+            LogEmpresaProvisionada(logger, empresa.Id, empresa.Nome, request.EmailAdmin);
 
             return new EmpresaProvisionadaResponse
             {
@@ -65,8 +64,7 @@ namespace Frota360.Application.Services
                     DataInclusao = agora
                 }));
 
-            logger.LogInformation("Catálogo padrão de manutenção semeado para a empresa {EmpresaId} ({Quantidade} tipos)",
-                empresaId, TiposManutencaoPadrao.Itens.Count);
+            LogCatalogoPadraoDeManutencaoSemeadoParaA(logger, empresaId, TiposManutencaoPadrao.Itens.Count);
         }
 
         /// <summary>
@@ -86,8 +84,7 @@ namespace Frota360.Application.Services
                     DataInclusao = agora
                 }));
 
-            logger.LogInformation("Catálogo padrão de despesa semeado para a empresa {EmpresaId} ({Quantidade} tipos)",
-                empresaId, TiposDespesaPadrao.Itens.Count);
+            LogCatalogoPadraoDeDespesaSemeadoParaA(logger, empresaId, TiposDespesaPadrao.Itens.Count);
         }
 
         /// <summary>
@@ -108,8 +105,23 @@ namespace Frota360.Application.Services
                     DataInclusao = agora
                 }));
 
-            logger.LogInformation("Catálogo padrão de combustível semeado para a empresa {EmpresaId} ({Quantidade} tipos)",
-                empresaId, TiposCombustivelPadrao.Itens.Count);
+            LogCatalogoPadraoDeCombustivelSemeadoParaA(logger, empresaId, TiposCombustivelPadrao.Itens.Count);
         }
+
+        private static readonly Action<ILogger, int, string, string, Exception?> _logEmpresaProvisionada =
+            LoggerMessage.Define<int, string, string>(LogLevel.Information, default, "Empresa {Id} ({Nome}) provisionada; convite de admin enviado para {Email}");
+        private static void LogEmpresaProvisionada(ILogger logger, int id, string nome, string email) => _logEmpresaProvisionada(logger, id, nome, email, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logCatalogoPadraoDeManutencaoSemeadoParaA =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Catálogo padrão de manutenção semeado para a empresa {EmpresaId} ({Quantidade} tipos)");
+        private static void LogCatalogoPadraoDeManutencaoSemeadoParaA(ILogger logger, int empresaId, int quantidade) => _logCatalogoPadraoDeManutencaoSemeadoParaA(logger, empresaId, quantidade, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logCatalogoPadraoDeDespesaSemeadoParaA =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Catálogo padrão de despesa semeado para a empresa {EmpresaId} ({Quantidade} tipos)");
+        private static void LogCatalogoPadraoDeDespesaSemeadoParaA(ILogger logger, int empresaId, int quantidade) => _logCatalogoPadraoDeDespesaSemeadoParaA(logger, empresaId, quantidade, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logCatalogoPadraoDeCombustivelSemeadoParaA =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Catálogo padrão de combustível semeado para a empresa {EmpresaId} ({Quantidade} tipos)");
+        private static void LogCatalogoPadraoDeCombustivelSemeadoParaA(ILogger logger, int empresaId, int quantidade) => _logCatalogoPadraoDeCombustivelSemeadoParaA(logger, empresaId, quantidade, null);
     }
 }

@@ -11,13 +11,21 @@ namespace Frota360.Application.UseCases.TiposManutencao.Queries.GetAllTiposManut
     {
         public async Task<IEnumerable<TipoManutencaoResponse>> HandleAsync(GetAllTiposManutencaoQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando tipos de manutenção | ApenasAtivos {ApenasAtivos}", query.ApenasAtivos);
+            LogBuscandoTiposDeManutencao(logger, query.ApenasAtivos);
 
             var tipos = await repository.GetAllAsync(currentUser.EmpresaId, query.ApenasAtivos);
 
-            logger.LogInformation("Foram encontrados {QuantidadeTipos} tipos de manutenção", tipos.Count());
+            LogForamEncontradosTiposDeManutencao(logger, tipos.Count);
 
             return tipos.Select(t => t.ToResponse());
         }
+
+        private static readonly Action<ILogger, bool, Exception?> _logBuscandoTiposDeManutencao =
+            LoggerMessage.Define<bool>(LogLevel.Information, default, "Buscando tipos de manutenção | ApenasAtivos {ApenasAtivos}");
+        private static void LogBuscandoTiposDeManutencao(ILogger logger, bool apenasAtivos) => _logBuscandoTiposDeManutencao(logger, apenasAtivos, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosTiposDeManutencao =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {QuantidadeTipos} tipos de manutenção");
+        private static void LogForamEncontradosTiposDeManutencao(ILogger logger, int quantidadeTipos) => _logForamEncontradosTiposDeManutencao(logger, quantidadeTipos, null);
     }
 }

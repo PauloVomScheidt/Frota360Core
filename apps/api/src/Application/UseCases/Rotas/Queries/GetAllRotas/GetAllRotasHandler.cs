@@ -17,13 +17,12 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetAllRotas
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Buscando rotas | Página {Pagina} | Ativo {Ativo}", f.Pagina, f.Ativo);
+            LogBuscandoRotas(logger, f.Pagina, f.Ativo);
 
             var (itens, total) = await repository.ConsultarAsync(
                 currentUser.EmpresaId, new FiltroRota(f.Pagina, f.TamanhoPagina, f.Ativo));
 
-            logger.LogInformation("Foram encontradas {Quantidade} rotas na página, {Total} no total",
-                itens.Count(), total);
+            LogForamEncontradasRotasNaPaginaNoTotal(logger, itens.Count, total);
 
             return new ResultadoPaginado<RotaResponse>
             {
@@ -33,5 +32,13 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetAllRotas
                 Total = total
             };
         }
+
+        private static readonly Action<ILogger, int, bool?, Exception?> _logBuscandoRotas =
+            LoggerMessage.Define<int, bool?>(LogLevel.Information, default, "Buscando rotas | Página {Pagina} | Ativo {Ativo}");
+        private static void LogBuscandoRotas(ILogger logger, int pagina, bool? ativo) => _logBuscandoRotas(logger, pagina, ativo, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logForamEncontradasRotasNaPaginaNoTotal =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Foram encontradas {Quantidade} rotas na página, {Total} no total");
+        private static void LogForamEncontradasRotasNaPaginaNoTotal(ILogger logger, int quantidade, int total) => _logForamEncontradasRotasNaPaginaNoTotal(logger, quantidade, total, null);
     }
 }

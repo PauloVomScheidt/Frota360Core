@@ -21,7 +21,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
 
             try
             {
-                logger.LogInformation("Iniciando cadastro de veículo com placa {Placa}", request.Placa);
+                LogIniciandoCadastroDeVeiculoComPlaca(logger, request.Placa);
 
                 // RN09 — a placa é gravada sempre em maiúsculas; o validator aceita as duas
                 // caixas para que um cliente da API não leve 422 por causa disso.
@@ -44,7 +44,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
 
                 var criado = await repository.AddAsync(veiculo);
 
-                logger.LogInformation("Veículo cadastrado com sucesso. Id: {Id} | Placa: {Placa}", criado.Id, criado.Placa);
+                LogVeiculoCadastradoComSucesso(logger, criado.Id, criado.Placa);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Veiculo, AcoesAuditoria.Criou, criado.Id,
                     $"Cadastrou o veículo {criado.Placa} ({criado.MarcaVeiculo} {criado.NomeVeiculo})");
@@ -54,9 +54,21 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar veículo com placa {Placa}", request.Placa);
+                LogErroAoCadastrarVeiculoComPlaca(logger, ex, request.Placa);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, string, Exception?> _logIniciandoCadastroDeVeiculoComPlaca =
+            LoggerMessage.Define<string>(LogLevel.Information, default, "Iniciando cadastro de veículo com placa {Placa}");
+        private static void LogIniciandoCadastroDeVeiculoComPlaca(ILogger logger, string placa) => _logIniciandoCadastroDeVeiculoComPlaca(logger, placa, null);
+
+        private static readonly Action<ILogger, int, string, Exception?> _logVeiculoCadastradoComSucesso =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Veículo cadastrado com sucesso. Id: {Id} | Placa: {Placa}");
+        private static void LogVeiculoCadastradoComSucesso(ILogger logger, int id, string placa) => _logVeiculoCadastradoComSucesso(logger, id, placa, null);
+
+        private static readonly Action<ILogger, string, Exception?> _logErroAoCadastrarVeiculoComPlaca =
+            LoggerMessage.Define<string>(LogLevel.Error, default, "Erro ao cadastrar veículo com placa {Placa}");
+        private static void LogErroAoCadastrarVeiculoComPlaca(ILogger logger, Exception ex, string placa) => _logErroAoCadastrarVeiculoComPlaca(logger, placa, ex);
     }
 }

@@ -13,7 +13,7 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// ⚠️ A ordenação precisa ser <b>total</b> (data + id): sem o desempate, a página 2 pode
         /// repetir ou pular linhas que a 1 já mostrou.
         /// </summary>
-        Task<(IEnumerable<Abastecimento> Itens, int Total)> ConsultarAsync(int empresaId, FiltroAbastecimento filtro);
+        Task<(IReadOnlyList<Abastecimento> Itens, int Total)> ConsultarAsync(int empresaId, FiltroAbastecimento filtro);
 
         /// <summary>
         /// Contagem e soma do <b>filtro inteiro</b>, para o rodapé da tela. Ignora

@@ -13,17 +13,25 @@ namespace Frota360.Application.UseCases.Despesas.Queries.GetDespesaById
     {
         public async Task<DespesaResponse?> HandleAsync(GetDespesaByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando despesa Id {Id}", query.Id);
+            LogBuscandoDespesaId(logger, query.Id);
 
             var despesa = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
             if (despesa is null)
             {
-                logger.LogWarning("Despesa não encontrada. Id {Id}", query.Id);
+                LogDespesaNaoEncontrada(logger, query.Id);
                 return null;
             }
 
             return despesa.ToResponse();
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando despesa Id {Id}");
+        private static void LogBuscandoDespesaId(ILogger logger, int id) => _logBuscandoDespesaId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logDespesaNaoEncontrada =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Despesa não encontrada. Id {Id}");
+        private static void LogDespesaNaoEncontrada(ILogger logger, int id) => _logDespesaNaoEncontrada(logger, id, null);
     }
 }

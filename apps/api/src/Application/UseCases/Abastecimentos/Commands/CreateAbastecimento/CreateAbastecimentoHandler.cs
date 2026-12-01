@@ -26,7 +26,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
 
             try
             {
-                logger.LogInformation("Iniciando lançamento de abastecimento do veículo {VeiculoId}", request.VeiculoId);
+                LogIniciandoLancamentoDeAbastecimentoDoVeiculo(logger, request.VeiculoId);
 
                 // Escopado pela empresa: id de outra empresa simplesmente "não existe".
                 var veiculo = await veiculoRepository.GetByIdAsync(request.VeiculoId, currentUser.EmpresaId)
@@ -62,8 +62,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
 
                 var odometroAnterior = await AvancarQuilometragemDoVeiculoAsync(veiculo, request.Odometro);
 
-                logger.LogInformation("Abastecimento lançado com sucesso. Id {Id} | Veículo {VeiculoId} | {Litros} L | R$ {Valor}",
-                    abastecimento.Id, veiculo.Id, request.Litros, valor);
+                LogAbastecimentoLancadoComSucesso(logger, abastecimento.Id, veiculo.Id, request.Litros, valor);
 
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar($"Odômetro do veículo {veiculo.Placa}", odometroAnterior, odometroAnterior is null ? null : request.Odometro)
@@ -82,7 +81,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao lançar abastecimento do veículo {VeiculoId}", request.VeiculoId);
+                LogErroAoLancarAbastecimentoDoVeiculo(logger, ex, request.VeiculoId);
                 throw;
             }
         }
@@ -156,10 +155,25 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
             veiculo.Quilometragem = odometro;
             await veiculoRepository.UpdateAsync(veiculo);
 
-            logger.LogInformation("Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo abastecimento",
-                veiculo.Id, anterior, odometro);
+            LogQuilometragemDoVeiculoAtualizadaDeParaPelo(logger, veiculo.Id, anterior, odometro);
 
             return anterior;
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoLancamentoDeAbastecimentoDoVeiculo =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando lançamento de abastecimento do veículo {VeiculoId}");
+        private static void LogIniciandoLancamentoDeAbastecimentoDoVeiculo(ILogger logger, int veiculoId) => _logIniciandoLancamentoDeAbastecimentoDoVeiculo(logger, veiculoId, null);
+
+        private static readonly Action<ILogger, int, int, decimal, decimal, Exception?> _logAbastecimentoLancadoComSucesso =
+            LoggerMessage.Define<int, int, decimal, decimal>(LogLevel.Information, default, "Abastecimento lançado com sucesso. Id {Id} | Veículo {VeiculoId} | {Litros} L | R$ {Valor}");
+        private static void LogAbastecimentoLancadoComSucesso(ILogger logger, int id, int veiculoId, decimal litros, decimal valor) => _logAbastecimentoLancadoComSucesso(logger, id, veiculoId, litros, valor, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logErroAoLancarAbastecimentoDoVeiculo =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao lançar abastecimento do veículo {VeiculoId}");
+        private static void LogErroAoLancarAbastecimentoDoVeiculo(ILogger logger, Exception ex, int veiculoId) => _logErroAoLancarAbastecimentoDoVeiculo(logger, veiculoId, ex);
+
+        private static readonly Action<ILogger, int, int, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPelo =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo abastecimento");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPelo(ILogger logger, int veiculoId, int anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPelo(logger, veiculoId, anterior, atual, null);
     }
 }

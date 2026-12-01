@@ -4,7 +4,7 @@ namespace Frota360.Domain.Interfaces.Repositories
 {
     public interface ITipoDespesaRepository
     {
-        Task<IEnumerable<TipoDespesa>> GetAllAsync(int empresaId, bool apenasAtivos = false);
+        Task<IReadOnlyList<TipoDespesa>> GetAllAsync(int empresaId, bool apenasAtivos = false);
         Task<TipoDespesa?> GetByIdAsync(int id, int empresaId);
         Task<bool> ExisteNomeAsync(int empresaId, string nome, int? ignorarId = null);
         Task<TipoDespesa> AddAsync(TipoDespesa tipo);

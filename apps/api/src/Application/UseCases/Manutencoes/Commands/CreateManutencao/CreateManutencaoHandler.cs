@@ -23,8 +23,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao
 
             try
             {
-                logger.LogInformation("Iniciando cadastro de manutenção do tipo {TipoId} para o veículo {VeiculoId}",
-                    request.TipoManutencaoId, request.VeiculoId);
+                LogIniciandoCadastroDeManutencaoDoTipoPara(logger, request.TipoManutencaoId, request.VeiculoId);
 
                 // Buscas escopadas pela empresa do usuário: garantem que os ids vindos do corpo
                 // não alcancem veículos ou tipos de outra empresa.
@@ -60,8 +59,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao
                 criada.Veiculo = veiculo;
                 criada.Tipo = tipo;
 
-                logger.LogInformation("Manutenção cadastrada com sucesso. Id {Id} | Veículo {VeiculoId} | Previsto {Km} km",
-                    criada.Id, criada.VeiculoId, criada.QuilometragemPrevista);
+                LogManutencaoCadastradaComSucesso(logger, criada.Id, criada.VeiculoId, criada.QuilometragemPrevista);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Criou, criada.Id,
                     $"Agendou {tipo.Nome} para o veículo {veiculo.Placa} aos {criada.QuilometragemPrevista} km");
@@ -70,10 +68,21 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar manutenção do tipo {TipoId} para o veículo {VeiculoId}",
-                    request.TipoManutencaoId, request.VeiculoId);
+                LogErroAoCadastrarManutencaoDoTipoPara(logger, ex, request.TipoManutencaoId, request.VeiculoId);
                 throw;
             }
         }
+
+        private static readonly Action<ILogger, int, int, Exception?> _logIniciandoCadastroDeManutencaoDoTipoPara =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Iniciando cadastro de manutenção do tipo {TipoId} para o veículo {VeiculoId}");
+        private static void LogIniciandoCadastroDeManutencaoDoTipoPara(ILogger logger, int tipoId, int veiculoId) => _logIniciandoCadastroDeManutencaoDoTipoPara(logger, tipoId, veiculoId, null);
+
+        private static readonly Action<ILogger, int, int, int, Exception?> _logManutencaoCadastradaComSucesso =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Manutenção cadastrada com sucesso. Id {Id} | Veículo {VeiculoId} | Previsto {Km} km");
+        private static void LogManutencaoCadastradaComSucesso(ILogger logger, int id, int veiculoId, int km) => _logManutencaoCadastradaComSucesso(logger, id, veiculoId, km, null);
+
+        private static readonly Action<ILogger, int, int, Exception?> _logErroAoCadastrarManutencaoDoTipoPara =
+            LoggerMessage.Define<int, int>(LogLevel.Error, default, "Erro ao cadastrar manutenção do tipo {TipoId} para o veículo {VeiculoId}");
+        private static void LogErroAoCadastrarManutencaoDoTipoPara(ILogger logger, Exception ex, int tipoId, int veiculoId) => _logErroAoCadastrarManutencaoDoTipoPara(logger, tipoId, veiculoId, ex);
     }
 }

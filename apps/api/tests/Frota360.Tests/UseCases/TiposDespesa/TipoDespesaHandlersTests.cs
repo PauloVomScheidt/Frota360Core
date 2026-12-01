@@ -5,6 +5,7 @@ using Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa;
 using Frota360.Application.UseCases.TiposDespesa.Commands.DeleteTipoDespesa;
 using Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa;
 using Frota360.Application.UseCases.TiposDespesa.Queries.GetAllTiposDespesa;
+using Frota360.Application.UseCases.TiposDespesa.Queries.GetTipoDespesaById;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Interfaces.Repositories;
@@ -151,6 +152,27 @@ namespace Frota360.Tests.UseCases.TiposDespesa
             await handler.HandleAsync(new GetAllTiposDespesaQuery(ApenasAtivos: true));
 
             await _repository.Received(1).GetAllAsync(1, true);
+        }
+
+        [Fact]
+        public async Task GetTipoDespesaById_QuandoExiste_DeveDevolverOMapeamento()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovoTipo(7));
+
+            var resultado = await new GetTipoDespesaByIdHandler(_repository, _currentUser, NullLogger<GetTipoDespesaByIdHandler>.Instance).HandleAsync(new GetTipoDespesaByIdQuery(7));
+
+            Assert.NotNull(resultado);
+            Assert.Equal(7, resultado.Id);
+        }
+
+        [Fact]
+        public async Task GetTipoDespesaById_QuandoNaoExisteNaEmpresa_DeveDevolverNull()
+        {
+            _repository.GetByIdAsync(7, 1).Returns((TipoDespesa?)null);
+
+            var resultado = await new GetTipoDespesaByIdHandler(_repository, _currentUser, NullLogger<GetTipoDespesaByIdHandler>.Instance).HandleAsync(new GetTipoDespesaByIdQuery(7));
+
+            Assert.Null(resultado);
         }
     }
 }

@@ -11,11 +11,15 @@ namespace Frota360.Application.UseCases.Motoristas.Queries.GetMotoristaById
     {
         public async Task<MotoristaResponse?> HandleAsync(GetMotoristaByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando o motorista Id {Id}", query.Id);
+            LogBuscandoOMotoristaId(logger, query.Id);
 
             var motorista = await repository.GetMotoristaByIdAsync(query.Id, currentUser.EmpresaId);
 
             return motorista?.ToMotoristaResponse();
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoOMotoristaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando o motorista Id {Id}");
+        private static void LogBuscandoOMotoristaId(ILogger logger, int id) => _logBuscandoOMotoristaId(logger, id, null);
     }
 }

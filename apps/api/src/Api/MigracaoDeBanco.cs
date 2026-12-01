@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Frota360.Infrastructure.Data;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,9 +30,7 @@ namespace Frota360.Api
             // própria fixture; rodar aqui nesses ambientes só criaria surpresa.
             if (!app.Environment.IsProduction() && !app.Environment.IsStaging())
             {
-                app.Logger.LogInformation(
-                    "Migrations no boot desativadas em {Ambiente}: use 'dotnet ef database update'.",
-                    app.Environment.EnvironmentName);
+                LogMigrationsNoBootDesativadasEm(app.Logger, app.Environment.EnvironmentName);
                 return;
             }
 
@@ -46,16 +45,15 @@ namespace Frota360.Api
 
                     if (pendentes.Count == 0)
                     {
-                        app.Logger.LogInformation("Banco já está atualizado, nenhuma migration pendente.");
+                        LogBancoJaEstaAtualizadoNenhumaMigrationPendente(app.Logger);
                         return;
                     }
 
-                    app.Logger.LogInformation("Aplicando {Total} migration(s) pendente(s): {Migrations}",
-                        pendentes.Count, string.Join(", ", pendentes));
+                    LogAplicandoMigrationSPendenteS(app.Logger, pendentes.Count, pendentes);
 
                     await contexto.Database.MigrateAsync();
 
-                    app.Logger.LogInformation("Migrations aplicadas com sucesso.");
+                    LogMigrationsAplicadasComSucesso(app.Logger);
                     return;
                 }
                 catch (Exception ex) when (tentativa < TentativasMaximas)
@@ -65,9 +63,7 @@ namespace Frota360.Api
                     // derruba a aplicação com a exceção original, que é o comportamento certo.
                     var espera = TimeSpan.FromSeconds(Math.Min(tentativa, 10));
 
-                    app.Logger.LogWarning(ex,
-                        "Falha ao aplicar migrations (tentativa {Tentativa}/{Total}). Nova tentativa em {Espera}s.",
-                        tentativa, TentativasMaximas, espera.TotalSeconds);
+                    LogFalhaAoAplicarMigrationsTentativa(app.Logger, ex, tentativa, TentativasMaximas, espera.TotalSeconds);
 
                     await Task.Delay(espera);
                 }
@@ -76,7 +72,31 @@ namespace Frota360.Api
             // Última tentativa fora do catch: se falhar aqui, a exceção sobe e o container
             // morre com a causa no log, em vez de servir requisições contra um banco errado.
             await contexto.Database.MigrateAsync();
-            app.Logger.LogInformation("Migrations aplicadas com sucesso na última tentativa.");
+            LogMigrationsAplicadasComSucessoNaUltimaTentativa(app.Logger);
         }
+
+        private static readonly Action<ILogger, string, Exception?> _logMigrationsNoBootDesativadasEm =
+            LoggerMessage.Define<string>(LogLevel.Information, default, "Migrations no boot desativadas em {Ambiente}: use 'dotnet ef database update'.");
+        private static void LogMigrationsNoBootDesativadasEm(ILogger logger, string ambiente) => _logMigrationsNoBootDesativadasEm(logger, ambiente, null);
+
+        private static readonly Action<ILogger, Exception?> _logBancoJaEstaAtualizadoNenhumaMigrationPendente =
+            LoggerMessage.Define(LogLevel.Information, default, "Banco já está atualizado, nenhuma migration pendente.");
+        private static void LogBancoJaEstaAtualizadoNenhumaMigrationPendente(ILogger logger) => _logBancoJaEstaAtualizadoNenhumaMigrationPendente(logger, null);
+
+        private static readonly Action<ILogger, int, IEnumerable<string>, Exception?> _logAplicandoMigrationSPendenteS =
+            LoggerMessage.Define<int, IEnumerable<string>>(LogLevel.Information, default, "Aplicando {Total} migration(s) pendente(s): {Migrations}");
+        private static void LogAplicandoMigrationSPendenteS(ILogger logger, int total, IEnumerable<string> migrations) => _logAplicandoMigrationSPendenteS(logger, total, migrations, null);
+
+        private static readonly Action<ILogger, Exception?> _logMigrationsAplicadasComSucesso =
+            LoggerMessage.Define(LogLevel.Information, default, "Migrations aplicadas com sucesso.");
+        private static void LogMigrationsAplicadasComSucesso(ILogger logger) => _logMigrationsAplicadasComSucesso(logger, null);
+
+        private static readonly Action<ILogger, int, int, double, Exception?> _logFalhaAoAplicarMigrationsTentativa =
+            LoggerMessage.Define<int, int, double>(LogLevel.Warning, default, "Falha ao aplicar migrations (tentativa {Tentativa}/{Total}). Nova tentativa em {Espera}s.");
+        private static void LogFalhaAoAplicarMigrationsTentativa(ILogger logger, Exception ex, int tentativa, int total, double espera) => _logFalhaAoAplicarMigrationsTentativa(logger, tentativa, total, espera, ex);
+
+        private static readonly Action<ILogger, Exception?> _logMigrationsAplicadasComSucessoNaUltimaTentativa =
+            LoggerMessage.Define(LogLevel.Information, default, "Migrations aplicadas com sucesso na última tentativa.");
+        private static void LogMigrationsAplicadasComSucessoNaUltimaTentativa(ILogger logger) => _logMigrationsAplicadasComSucessoNaUltimaTentativa(logger, null);
     }
 }

@@ -34,7 +34,7 @@ namespace Frota360.Api.Tests.Controllers
     {
         public static ApiResponse<T> Envelope<T>(IActionResult resultado, int status)
         {
-            var objeto = Assert.IsAssignableFrom<ObjectResult>(resultado);
+            var objeto = Assert.IsType<ObjectResult>(resultado, exactMatch: false);
             Assert.Equal(status, objeto.StatusCode);
             return Assert.IsType<ApiResponse<T>>(objeto.Value);
         }

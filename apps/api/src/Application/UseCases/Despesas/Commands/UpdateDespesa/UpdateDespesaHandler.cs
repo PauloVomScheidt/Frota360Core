@@ -22,13 +22,13 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
         {
             try
             {
-                logger.LogInformation("Iniciando atualização da despesa Id {Id}", command.Id);
+                LogIniciandoAtualizacaoDaDespesaId(logger, command.Id);
 
                 var despesa = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (despesa is null)
                 {
-                    logger.LogWarning("Tentativa de atualizar despesa inexistente. Id {Id}", command.Id);
+                    LogTentativaDeAtualizarDespesaInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -64,7 +64,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
                 atualizada.Tipo = tipo;
                 atualizada.Motorista = motorista;
 
-                logger.LogInformation("Despesa atualizada com sucesso. Id {Id}", atualizada.Id);
+                LogDespesaAtualizadaComSucesso(logger, atualizada.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Despesa, AcoesAuditoria.Atualizou, atualizada.Id,
                     $"Atualizou a despesa #{atualizada.Id} ({tipo.Nome}) do veículo {veiculo.Placa}", alteracoes);
@@ -73,7 +73,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao atualizar despesa Id {Id}", command.Id);
+                LogErroAoAtualizarDespesaId(logger, ex, command.Id);
                 throw;
             }
         }
@@ -101,5 +101,21 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
             return await usuarioRepository.GetMotoristaByIdAsync(id, currentUser.EmpresaId)
                 ?? throw new InvalidOperationException($"Motorista {id} não encontrado.");
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoAtualizacaoDaDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando atualização da despesa Id {Id}");
+        private static void LogIniciandoAtualizacaoDaDespesaId(ILogger logger, int id) => _logIniciandoAtualizacaoDaDespesaId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeAtualizarDespesaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de atualizar despesa inexistente. Id {Id}");
+        private static void LogTentativaDeAtualizarDespesaInexistente(ILogger logger, int id) => _logTentativaDeAtualizarDespesaInexistente(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logDespesaAtualizadaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Despesa atualizada com sucesso. Id {Id}");
+        private static void LogDespesaAtualizadaComSucesso(ILogger logger, int id) => _logDespesaAtualizadaComSucesso(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logErroAoAtualizarDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao atualizar despesa Id {Id}");
+        private static void LogErroAoAtualizarDespesaId(ILogger logger, Exception ex, int id) => _logErroAoAtualizarDespesaId(logger, id, ex);
     }
 }

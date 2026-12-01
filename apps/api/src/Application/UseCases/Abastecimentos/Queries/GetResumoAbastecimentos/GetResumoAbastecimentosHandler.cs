@@ -17,8 +17,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Resumindo abastecimentos | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}",
-                f.VeiculoId, f.MotoristaId, f.De, f.Ate);
+            LogResumindoAbastecimentos(logger, f.VeiculoId, f.MotoristaId, f.De, f.Ate);
 
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
@@ -29,8 +28,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
 
             var resumo = await repository.ResumirAsync(currentUser.EmpresaId, filtro);
 
-            logger.LogInformation("Resumo: {Quantidade} lançamentos somando {ValorTotal}",
-                resumo.Quantidade, resumo.ValorTotal);
+            LogResumo(logger, resumo.Quantidade, resumo.ValorTotal);
 
             return new ResumoAbastecimentosResponse
             {
@@ -38,5 +36,13 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
                 ValorTotal = resumo.ValorTotal
             };
         }
+
+        private static readonly Action<ILogger, int?, int?, DateTime?, DateTime?, Exception?> _logResumindoAbastecimentos =
+            LoggerMessage.Define<int?, int?, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo abastecimentos | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}");
+        private static void LogResumindoAbastecimentos(ILogger logger, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate) => _logResumindoAbastecimentos(logger, veiculoId, motoristaId, de, ate, null);
+
+        private static readonly Action<ILogger, int, decimal, Exception?> _logResumo =
+            LoggerMessage.Define<int, decimal>(LogLevel.Information, default, "Resumo: {Quantidade} lançamentos somando {ValorTotal}");
+        private static void LogResumo(ILogger logger, int quantidade, decimal valorTotal) => _logResumo(logger, quantidade, valorTotal, null);
     }
 }

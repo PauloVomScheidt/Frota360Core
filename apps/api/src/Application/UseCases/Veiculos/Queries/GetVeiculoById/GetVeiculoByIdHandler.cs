@@ -14,13 +14,13 @@ namespace Frota360.Application.UseCases.Veiculos.Queries.GetVeiculoById
     {
         public async Task<VeiculoResponse?> HandleAsync(GetVeiculoByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando veículo Id {Id}", query.Id);
+            LogBuscandoVeiculoId(logger, query.Id);
 
             var veiculo = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
             if (veiculo is null)
             {
-                logger.LogWarning("Veículo não encontrado. Id {Id}", query.Id);
+                LogVeiculoNaoEncontrado(logger, query.Id);
                 return null;
             }
 
@@ -28,5 +28,13 @@ namespace Frota360.Application.UseCases.Veiculos.Queries.GetVeiculoById
 
             return veiculo.ToResponse(emRota);
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoVeiculoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando veículo Id {Id}");
+        private static void LogBuscandoVeiculoId(ILogger logger, int id) => _logBuscandoVeiculoId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logVeiculoNaoEncontrado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Veículo não encontrado. Id {Id}");
+        private static void LogVeiculoNaoEncontrado(ILogger logger, int id) => _logVeiculoNaoEncontrado(logger, id, null);
     }
 }

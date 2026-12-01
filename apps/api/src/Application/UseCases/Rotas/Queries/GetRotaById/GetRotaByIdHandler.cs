@@ -11,17 +11,25 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetRotaById
     {
         public async Task<RotaResponse?> HandleAsync(GetRotaByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando rota Id {Id}", query.Id);
+            LogBuscandoRotaId(logger, query.Id);
 
             var rota = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
             if (rota is null)
             {
-                logger.LogWarning("Rota não encontrada. Id {Id}", query.Id);
+                LogRotaNaoEncontrada(logger, query.Id);
                 return null;
             }
 
             return rota.ToResponse();
         }
+
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoRotaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando rota Id {Id}");
+        private static void LogBuscandoRotaId(ILogger logger, int id) => _logBuscandoRotaId(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logRotaNaoEncontrada =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Rota não encontrada. Id {Id}");
+        private static void LogRotaNaoEncontrada(ILogger logger, int id) => _logRotaNaoEncontrada(logger, id, null);
     }
 }

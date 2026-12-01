@@ -8,6 +8,7 @@ using Frota360.Application.UseCases.Rotas.Commands.UpdateRota;
 using Frota360.Application.UseCases.Rotas.Queries.GetAllRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas;
+using Frota360.Application.UseCases.Rotas.Queries.GetRotaById;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Interfaces.Repositories;
@@ -827,5 +828,26 @@ namespace Frota360.Tests.UseCases.Rotas
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 CriarResumoHandler().HandleAsync(new GetResumoRotasQuery(new DateTime(2026, 9, 10), new DateTime(2026, 9, 1))));
         }
-}
+
+        [Fact]
+        public async Task GetRotaById_QuandoExiste_DeveDevolverOMapeamento()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovaRota(7));
+
+            var resultado = await new GetRotaByIdHandler(_repository, _currentUser, NullLogger<GetRotaByIdHandler>.Instance).HandleAsync(new GetRotaByIdQuery(7));
+
+            Assert.NotNull(resultado);
+            Assert.Equal(7, resultado.Id);
+        }
+
+        [Fact]
+        public async Task GetRotaById_QuandoNaoExisteNaEmpresa_DeveDevolverNull()
+        {
+            _repository.GetByIdAsync(7, 1).Returns((Rota?)null);
+
+            var resultado = await new GetRotaByIdHandler(_repository, _currentUser, NullLogger<GetRotaByIdHandler>.Instance).HandleAsync(new GetRotaByIdQuery(7));
+
+            Assert.Null(resultado);
+        }
+    }
 }

@@ -24,37 +24,37 @@ namespace Frota360.Application.Services
         {
             try
             {
-                logger.LogInformation("Tentativa de login para o email {Email}", request.Email);
+                LogTentativaDeLoginParaOEmail(logger, request.Email);
 
                 var usuario = await repository.GetByEmailAsync(request.Email);
 
                 if (usuario is null)
                 {
-                    logger.LogWarning("Tentativa de login com usuário inexistente. Email {Email}", request.Email);
+                    LogTentativaDeLoginComUsuarioInexistente(logger, request.Email);
                     return null;
                 }
 
                 if (!usuario.Ativo)
                 {
-                    logger.LogWarning("Tentativa de login de usuário desativado. Id {Id}", usuario.Id);
+                    LogTentativaDeLoginDeUsuarioDesativado(logger, usuario.Id);
                     return null;
                 }
 
                 if (!BCrypt.Net.BCrypt.Verify(request.Senha, usuario.SenhaHash))
                 {
-                    logger.LogWarning("Tentativa de login com senha inválida. Email {Email}", request.Email);
+                    LogTentativaDeLoginComSenhaInvalida(logger, request.Email);
                     return null;
                 }
 
                 var refreshToken = await RotacionarRefreshTokenAsync(usuario);
 
-                logger.LogInformation("Login realizado com sucesso. Id {Id} | Email {Email}", usuario.Id, usuario.Email);
+                LogLoginRealizadoComSucesso(logger, usuario.Id, usuario.Email);
 
                 return await MontarRespostaAsync(usuario, refreshToken);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro durante login do usuário {Email}", request.Email);
+                LogErroDuranteLoginDoUsuario(logger, ex, request.Email);
                 throw;
             }
         }
@@ -67,31 +67,31 @@ namespace Frota360.Application.Services
 
                 if (usuario is null)
                 {
-                    logger.LogWarning("Tentativa de refresh com token desconhecido");
+                    LogTentativaDeRefreshComTokenDesconhecido(logger);
                     return null;
                 }
 
                 if (usuario.RefreshTokenExpiraEm is null || usuario.RefreshTokenExpiraEm < DateTime.Now)
                 {
-                    logger.LogWarning("Tentativa de refresh com token expirado. Id {Id}", usuario.Id);
+                    LogTentativaDeRefreshComTokenExpirado(logger, usuario.Id);
                     return null;
                 }
 
                 if (!usuario.Ativo)
                 {
-                    logger.LogWarning("Tentativa de refresh de usuário desativado. Id {Id}", usuario.Id);
+                    LogTentativaDeRefreshDeUsuarioDesativado(logger, usuario.Id);
                     return null;
                 }
 
                 var refreshToken = await RotacionarRefreshTokenAsync(usuario);
 
-                logger.LogInformation("Token renovado com sucesso. Id {Id}", usuario.Id);
+                LogTokenRenovadoComSucesso(logger, usuario.Id);
 
                 return await MontarRespostaAsync(usuario, refreshToken);
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao renovar token");
+                LogErroAoRenovarToken(logger, ex);
                 throw;
             }
         }
@@ -107,7 +107,7 @@ namespace Frota360.Application.Services
             usuario.RefreshTokenExpiraEm = null;
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Logout realizado. Id {Id}", usuarioId);
+            LogLogoutRealizado(logger, usuarioId);
         }
 
         public async Task EsqueciSenhaAsync(EsqueciSenhaRequest request)
@@ -117,7 +117,7 @@ namespace Frota360.Application.Services
             // Resposta sempre neutra: nunca revelamos se o e-mail existe
             if (usuario is null || !usuario.Ativo)
             {
-                logger.LogInformation("Pedido de reset para e-mail não elegível");
+                LogPedidoDeResetParaEMailNao(logger);
                 return;
             }
 
@@ -135,7 +135,7 @@ namespace Frota360.Application.Services
                 link: link,
                 aviso: "Se você não fez este pedido, ignore este e-mail — sua senha continua a mesma."));
 
-            logger.LogInformation("E-mail de reset de senha enviado. Id {Id}", usuario.Id);
+            LogEMailDeResetDeSenhaEnviado(logger, usuario.Id);
         }
 
         public async Task<bool> RedefinirSenhaAsync(RedefinirSenhaRequest request)
@@ -144,13 +144,13 @@ namespace Frota360.Application.Services
 
             if (usuario is null || usuario.ResetSenhaExpiraEm is null || usuario.ResetSenhaExpiraEm < DateTime.Now)
             {
-                logger.LogWarning("Tentativa de redefinição com token inválido ou expirado");
+                LogTentativaDeRedefinicaoComTokenInvalidoOu(logger);
                 return false;
             }
 
             if (!usuario.Ativo)
             {
-                logger.LogWarning("Tentativa de redefinição de senha de usuário desativado. Id {Id}", usuario.Id);
+                LogTentativaDeRedefinicaoDeSenhaDeUsuario(logger, usuario.Id);
                 return false;
             }
 
@@ -164,7 +164,7 @@ namespace Frota360.Application.Services
 
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Senha redefinida com sucesso. Id {Id}", usuario.Id);
+            LogSenhaRedefinidaComSucesso(logger, usuario.Id);
 
             return true;
         }
@@ -190,5 +190,73 @@ namespace Frota360.Application.Services
 
             return refreshToken;
         }
+
+        private static readonly Action<ILogger, string, Exception?> _logTentativaDeLoginParaOEmail =
+            LoggerMessage.Define<string>(LogLevel.Information, default, "Tentativa de login para o email {Email}");
+        private static void LogTentativaDeLoginParaOEmail(ILogger logger, string email) => _logTentativaDeLoginParaOEmail(logger, email, null);
+
+        private static readonly Action<ILogger, string, Exception?> _logTentativaDeLoginComUsuarioInexistente =
+            LoggerMessage.Define<string>(LogLevel.Warning, default, "Tentativa de login com usuário inexistente. Email {Email}");
+        private static void LogTentativaDeLoginComUsuarioInexistente(ILogger logger, string email) => _logTentativaDeLoginComUsuarioInexistente(logger, email, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeLoginDeUsuarioDesativado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de login de usuário desativado. Id {Id}");
+        private static void LogTentativaDeLoginDeUsuarioDesativado(ILogger logger, int id) => _logTentativaDeLoginDeUsuarioDesativado(logger, id, null);
+
+        private static readonly Action<ILogger, string, Exception?> _logTentativaDeLoginComSenhaInvalida =
+            LoggerMessage.Define<string>(LogLevel.Warning, default, "Tentativa de login com senha inválida. Email {Email}");
+        private static void LogTentativaDeLoginComSenhaInvalida(ILogger logger, string email) => _logTentativaDeLoginComSenhaInvalida(logger, email, null);
+
+        private static readonly Action<ILogger, int, string, Exception?> _logLoginRealizadoComSucesso =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Login realizado com sucesso. Id {Id} | Email {Email}");
+        private static void LogLoginRealizadoComSucesso(ILogger logger, int id, string email) => _logLoginRealizadoComSucesso(logger, id, email, null);
+
+        private static readonly Action<ILogger, string, Exception?> _logErroDuranteLoginDoUsuario =
+            LoggerMessage.Define<string>(LogLevel.Error, default, "Erro durante login do usuário {Email}");
+        private static void LogErroDuranteLoginDoUsuario(ILogger logger, Exception ex, string email) => _logErroDuranteLoginDoUsuario(logger, email, ex);
+
+        private static readonly Action<ILogger, Exception?> _logTentativaDeRefreshComTokenDesconhecido =
+            LoggerMessage.Define(LogLevel.Warning, default, "Tentativa de refresh com token desconhecido");
+        private static void LogTentativaDeRefreshComTokenDesconhecido(ILogger logger) => _logTentativaDeRefreshComTokenDesconhecido(logger, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRefreshComTokenExpirado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de refresh com token expirado. Id {Id}");
+        private static void LogTentativaDeRefreshComTokenExpirado(ILogger logger, int id) => _logTentativaDeRefreshComTokenExpirado(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRefreshDeUsuarioDesativado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de refresh de usuário desativado. Id {Id}");
+        private static void LogTentativaDeRefreshDeUsuarioDesativado(ILogger logger, int id) => _logTentativaDeRefreshDeUsuarioDesativado(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTokenRenovadoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Token renovado com sucesso. Id {Id}");
+        private static void LogTokenRenovadoComSucesso(ILogger logger, int id) => _logTokenRenovadoComSucesso(logger, id, null);
+
+        private static readonly Action<ILogger, Exception?> _logErroAoRenovarToken =
+            LoggerMessage.Define(LogLevel.Error, default, "Erro ao renovar token");
+        private static void LogErroAoRenovarToken(ILogger logger, Exception ex) => _logErroAoRenovarToken(logger, ex);
+
+        private static readonly Action<ILogger, int, Exception?> _logLogoutRealizado =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Logout realizado. Id {Id}");
+        private static void LogLogoutRealizado(ILogger logger, int id) => _logLogoutRealizado(logger, id, null);
+
+        private static readonly Action<ILogger, Exception?> _logPedidoDeResetParaEMailNao =
+            LoggerMessage.Define(LogLevel.Information, default, "Pedido de reset para e-mail não elegível");
+        private static void LogPedidoDeResetParaEMailNao(ILogger logger) => _logPedidoDeResetParaEMailNao(logger, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logEMailDeResetDeSenhaEnviado =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "E-mail de reset de senha enviado. Id {Id}");
+        private static void LogEMailDeResetDeSenhaEnviado(ILogger logger, int id) => _logEMailDeResetDeSenhaEnviado(logger, id, null);
+
+        private static readonly Action<ILogger, Exception?> _logTentativaDeRedefinicaoComTokenInvalidoOu =
+            LoggerMessage.Define(LogLevel.Warning, default, "Tentativa de redefinição com token inválido ou expirado");
+        private static void LogTentativaDeRedefinicaoComTokenInvalidoOu(ILogger logger) => _logTentativaDeRedefinicaoComTokenInvalidoOu(logger, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRedefinicaoDeSenhaDeUsuario =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de redefinição de senha de usuário desativado. Id {Id}");
+        private static void LogTentativaDeRedefinicaoDeSenhaDeUsuario(ILogger logger, int id) => _logTentativaDeRedefinicaoDeSenhaDeUsuario(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logSenhaRedefinidaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Senha redefinida com sucesso. Id {Id}");
+        private static void LogSenhaRedefinidaComSucesso(ILogger logger, int id) => _logSenhaRedefinidaComSucesso(logger, id, null);
     }
 }
