@@ -13,14 +13,14 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// método substituiu não tinha <c>OrderBy</c> nenhum — a ordem era a que o banco
         /// quisesse, o que já era frágil e com paginação viraria linha repetida entre páginas.
         /// </summary>
-        Task<(IEnumerable<Rota> Itens, int Total)> ConsultarAsync(int empresaId, FiltroRota filtro);
+        Task<(IReadOnlyList<Rota> Itens, int Total)> ConsultarAsync(int empresaId, FiltroRota filtro);
 
         /// <summary>
         /// Rotas de um único motorista — base da tela "Minhas rotas". O <paramref name="motoristaId"/>
         /// é parâmetro separado, e não campo do filtro, para que nenhum caminho consiga consultar
         /// sem o recorte.
         /// </summary>
-        Task<(IEnumerable<Rota> Itens, int Total)> ConsultarDoMotoristaAsync(int empresaId, int motoristaId, FiltroRota filtro);
+        Task<(IReadOnlyList<Rota> Itens, int Total)> ConsultarDoMotoristaAsync(int empresaId, int motoristaId, FiltroRota filtro);
 
         /// <summary>
         /// A rota <b>aberta</b> do motorista, ou nulo. "Aberta" é <c>Ativo &amp;&amp; DataFim is null</c> —

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao
 {
-    public sealed class UpdateManutencaoHandler(IManutencaoRepository repository,
+    public sealed partial class UpdateManutencaoHandler(IManutencaoRepository repository,
                                                 IVeiculoRepository veiculoRepository,
                                                 ITipoManutencaoRepository tipoRepository,
                                                 ICurrentUserService currentUser,
@@ -21,13 +21,13 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao
         {
             try
             {
-                logger.LogInformation("Iniciando atualização da manutenção Id {Id}", command.Id);
+                LogIniciandoAtualizacaoDaManutencaoId(logger, command.Id);
 
                 var manutencao = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (manutencao is null)
                 {
-                    logger.LogWarning("Tentativa de atualizar manutenção inexistente. Id {Id}", command.Id);
+                    LogTentativaDeAtualizarManutencaoInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -70,7 +70,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao
                 atualizada.Veiculo = veiculo;
                 atualizada.Tipo = tipo;
 
-                logger.LogInformation("Manutenção atualizada com sucesso. Id {Id}", atualizada.Id);
+                LogManutencaoAtualizadaComSucesso(logger, atualizada.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Atualizou, atualizada.Id,
                     $"Replanejou a manutenção #{atualizada.Id} ({tipo.Nome}, veículo {veiculo.Placa})", alteracoes);
@@ -79,9 +79,21 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao atualizar manutenção Id {Id}", command.Id);
+                LogErroAoAtualizarManutencaoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização da manutenção Id {Id}")]
+        private static partial void LogIniciandoAtualizacaoDaManutencaoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar manutenção inexistente. Id {Id}")]
+        private static partial void LogTentativaDeAtualizarManutencaoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Manutenção atualizada com sucesso. Id {Id}")]
+        private static partial void LogManutencaoAtualizadaComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar manutenção Id {Id}")]
+        private static partial void LogErroAoAtualizarManutencaoId(ILogger logger, Exception ex, int id);
     }
 }

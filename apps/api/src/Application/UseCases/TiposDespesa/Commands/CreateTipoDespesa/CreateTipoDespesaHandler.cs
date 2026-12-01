@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
 {
-    public sealed class CreateTipoDespesaHandler(ITipoDespesaRepository repository,
+    public sealed partial class CreateTipoDespesaHandler(ITipoDespesaRepository repository,
                                                  ICurrentUserService currentUser,
                                                  IAuditoriaService auditoria,
                                                  ILogger<CreateTipoDespesaHandler> logger)
@@ -21,7 +21,7 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
 
             try
             {
-                logger.LogInformation("Iniciando cadastro do tipo de despesa {Nome}", nome);
+                LogIniciandoCadastroDoTipoDeDespesa(logger, nome);
 
                 // Checagem explícita para devolver mensagem legível em vez do erro do índice único.
                 if (await repository.ExisteNomeAsync(currentUser.EmpresaId, nome))
@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
                     DataInclusao = DateTime.Now
                 });
 
-                logger.LogInformation("Tipo de despesa cadastrado com sucesso. Id {Id} | Nome {Nome}", criado.Id, criado.Nome);
+                LogTipoDeDespesaCadastradoComSucesso(logger, criado.Id, criado.Nome);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoDespesa, AcoesAuditoria.Criou, criado.Id,
                     $"Criou o tipo de despesa \"{criado.Nome}\"");
@@ -44,9 +44,18 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar tipo de despesa {Nome}", nome);
+                LogErroAoCadastrarTipoDeDespesa(logger, ex, nome);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando cadastro do tipo de despesa {Nome}")]
+        private static partial void LogIniciandoCadastroDoTipoDeDespesa(ILogger logger, string nome);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de despesa cadastrado com sucesso. Id {Id} | Nome {Nome}")]
+        private static partial void LogTipoDeDespesaCadastradoComSucesso(ILogger logger, int id, string nome);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao cadastrar tipo de despesa {Nome}")]
+        private static partial void LogErroAoCadastrarTipoDeDespesa(ILogger logger, Exception ex, string nome);
     }
 }

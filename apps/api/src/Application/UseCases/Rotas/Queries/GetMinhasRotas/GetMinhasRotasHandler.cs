@@ -15,7 +15,7 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas
     /// a rota em andamento e <c>ativo=false</c> paginado para o histórico. Antes ela baixava tudo
     /// e separava no cliente.
     /// </summary>
-    public sealed class GetMinhasRotasHandler(IRotaRepository repository, ICurrentUserService currentUser, ILogger<GetMinhasRotasHandler> logger)
+    public sealed partial class GetMinhasRotasHandler(IRotaRepository repository, ICurrentUserService currentUser, ILogger<GetMinhasRotasHandler> logger)
         : IQueryHandler<GetMinhasRotasQuery, ResultadoPaginado<RotaResponse>>
     {
         public async Task<ResultadoPaginado<RotaResponse>> HandleAsync(
@@ -24,14 +24,12 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas
             var f = query.Filtro;
             var motoristaId = currentUser.UsuarioId;
 
-            logger.LogInformation("Buscando as rotas do motorista {MotoristaId} | Página {Pagina} | Ativo {Ativo}",
-                motoristaId, f.Pagina, f.Ativo);
+            LogBuscandoAsRotasDoMotorista(logger, motoristaId, f.Pagina, f.Ativo);
 
             var (itens, total) = await repository.ConsultarDoMotoristaAsync(
                 currentUser.EmpresaId, motoristaId, new FiltroRota(f.Pagina, f.TamanhoPagina, f.Ativo));
 
-            logger.LogInformation("Foram encontradas {Quantidade} rotas do motorista {MotoristaId}, {Total} no total",
-                itens.Count(), motoristaId, total);
+            LogForamEncontradasRotasDoMotoristaNoTotal(logger, itens.Count, motoristaId, total);
 
             return new ResultadoPaginado<RotaResponse>
             {
@@ -41,5 +39,11 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas
                 Total = total
             };
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando as rotas do motorista {MotoristaId} | Página {Pagina} | Ativo {Ativo}")]
+        private static partial void LogBuscandoAsRotasDoMotorista(ILogger logger, int motoristaId, int pagina, bool? ativo);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontradas {Quantidade} rotas do motorista {MotoristaId}, {Total} no total")]
+        private static partial void LogForamEncontradasRotasDoMotoristaNoTotal(ILogger logger, int quantidade, int motoristaId, int total);
     }
 }

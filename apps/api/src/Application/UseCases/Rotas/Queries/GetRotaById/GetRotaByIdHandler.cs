@@ -6,22 +6,28 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Queries.GetRotaById
 {
-    public sealed class GetRotaByIdHandler(IRotaRepository repository, ICurrentUserService currentUser, ILogger<GetRotaByIdHandler> logger)
+    public sealed partial class GetRotaByIdHandler(IRotaRepository repository, ICurrentUserService currentUser, ILogger<GetRotaByIdHandler> logger)
         : IQueryHandler<GetRotaByIdQuery, RotaResponse?>
     {
         public async Task<RotaResponse?> HandleAsync(GetRotaByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando rota Id {Id}", query.Id);
+            LogBuscandoRotaId(logger, query.Id);
 
             var rota = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
             if (rota is null)
             {
-                logger.LogWarning("Rota não encontrada. Id {Id}", query.Id);
+                LogRotaNaoEncontrada(logger, query.Id);
                 return null;
             }
 
             return rota.ToResponse();
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando rota Id {Id}")]
+        private static partial void LogBuscandoRotaId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Rota não encontrada. Id {Id}")]
+        private static partial void LogRotaNaoEncontrada(ILogger logger, int id);
     }
 }

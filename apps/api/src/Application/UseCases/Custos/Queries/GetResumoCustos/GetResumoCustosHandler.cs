@@ -13,7 +13,7 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
     /// colunas e o custo por km é derivado. A divisão fica fora do SQL de propósito: é onde
     /// mora o zero no denominador.
     /// </summary>
-    public sealed class GetResumoCustosHandler(ICustoRepository repository,
+    public sealed partial class GetResumoCustosHandler(ICustoRepository repository,
                                                ICurrentUserService currentUser,
                                                ILogger<GetResumoCustosHandler> logger)
         : IQueryHandler<GetResumoCustosQuery, ResumoCustosResponse>
@@ -23,8 +23,7 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
         {
             var request = query.Data;
 
-            logger.LogInformation("Resumindo custos | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}",
-                request.VeiculoId, request.MotoristaId, request.Origem, request.De, request.Ate);
+            LogResumindoCustos(logger, request.VeiculoId, request.MotoristaId, request.Origem, request.De, request.Ate);
 
             try
             {
@@ -51,8 +50,7 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
                 var kmOdometroTotal = veiculos.Sum(v => v.KmOdometro);
                 var litrosTotal = veiculos.Sum(v => v.Litros);
 
-                logger.LogInformation("Custos resumidos. Total {Total} em {Veiculos} veículos, {SemCusto} manutenções sem custo informado",
-                    total, veiculos.Count, semCusto);
+                LogCustosResumidos(logger, total, veiculos.Count, semCusto);
 
                 return new ResumoCustosResponse
                 {
@@ -73,7 +71,7 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao resumir custos");
+                LogErroAoResumirCustos(logger, ex);
                 throw;
             }
         }
@@ -177,5 +175,14 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
         /// </summary>
         private static decimal? PorLitro(int km, decimal litros)
             => km > 0 && litros > 0 ? Math.Round(km / litros, 1, MidpointRounding.AwayFromZero) : null;
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo custos | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}")]
+        private static partial void LogResumindoCustos(ILogger logger, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Custos resumidos. Total {Total} em {Veiculos} veículos, {SemCusto} manutenções sem custo informado")]
+        private static partial void LogCustosResumidos(ILogger logger, decimal total, int veiculos, int semCusto);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao resumir custos")]
+        private static partial void LogErroAoResumirCustos(ILogger logger, Exception ex);
     }
 }

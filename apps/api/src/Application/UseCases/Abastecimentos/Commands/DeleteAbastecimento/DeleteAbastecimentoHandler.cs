@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecimento
 {
-    public sealed class DeleteAbastecimentoHandler(IAbastecimentoRepository repository,
+    public sealed partial class DeleteAbastecimentoHandler(IAbastecimentoRepository repository,
                                                    ICurrentUserService currentUser,
                                                    IAuditoriaService auditoria,
                                                    ILogger<DeleteAbastecimentoHandler> logger)
@@ -16,19 +16,19 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecime
         {
             try
             {
-                logger.LogInformation("Iniciando remoção do abastecimento Id {Id}", command.Id);
+                LogIniciandoRemocaoDoAbastecimentoId(logger, command.Id);
 
                 var abastecimento = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (abastecimento is null)
                 {
-                    logger.LogWarning("Tentativa de remover abastecimento inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverAbastecimentoInexistente(logger, command.Id);
                     return false;
                 }
 
                 await repository.DeleteAsync(abastecimento);
 
-                logger.LogInformation("Abastecimento removido com sucesso. Id {Id}", command.Id);
+                LogAbastecimentoRemovidoComSucesso(logger, command.Id);
 
                 // A quilometragem que este lançamento tenha feito o veículo avançar fica onde
                 // está: o odômetro nunca anda para trás, e o carro rodou de verdade.
@@ -43,9 +43,21 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecime
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao remover abastecimento Id {Id}", command.Id);
+                LogErroAoRemoverAbastecimentoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do abastecimento Id {Id}")]
+        private static partial void LogIniciandoRemocaoDoAbastecimentoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover abastecimento inexistente. Id {Id}")]
+        private static partial void LogTentativaDeRemoverAbastecimentoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Abastecimento removido com sucesso. Id {Id}")]
+        private static partial void LogAbastecimentoRemovidoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover abastecimento Id {Id}")]
+        private static partial void LogErroAoRemoverAbastecimentoId(ILogger logger, Exception ex, int id);
     }
 }

@@ -26,7 +26,7 @@ namespace Frota360.IntegrationTests
             DateTime? de = null, DateTime? ate = null)
             => new(pagina, tamanhoPagina, VeiculoId: null, MotoristaId: null, De: de, Ate: ate);
 
-        private async Task<Cenario> MontarAsync(Frota360DbContext contexto)
+        private static async Task<Cenario> MontarAsync(Frota360DbContext contexto)
         {
             var empresa = new Empresa { Nome = Unicos.Texto("Empresa"), DataInclusao = DateTime.Now };
             contexto.Empresas.Add(empresa);

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
 {
-    public sealed class UpdateVeiculoHandler(IVeiculoRepository repository,
+    public sealed partial class UpdateVeiculoHandler(IVeiculoRepository repository,
                                              IRotaRepository rotaRepository,
                                              ICurrentUserService currentUser,
                                              IAuditoriaService auditoria,
@@ -20,13 +20,13 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
         {
             try
             {
-                logger.LogInformation("Iniciando atualização do veículo Id {Id}", command.Id);
+                LogIniciandoAtualizacaoDoVeiculoId(logger, command.Id);
 
                 var veiculo = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (veiculo is null)
                 {
-                    logger.LogWarning("Tentativa de atualizar veículo inexistente. Id {Id}", command.Id);
+                    LogTentativaDeAtualizarVeiculoInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -58,7 +58,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
 
                 var atualizado = await repository.UpdateAsync(veiculo);
 
-                logger.LogInformation("Veículo atualizado com sucesso. Id {Id}", atualizado.Id);
+                LogVeiculoAtualizadoComSucesso(logger, atualizado.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Veiculo, AcoesAuditoria.Atualizou, atualizado.Id,
                     $"Atualizou o veículo {atualizado.Placa}", alteracoes);
@@ -70,9 +70,21 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao atualizar veículo Id {Id}", command.Id);
+                LogErroAoAtualizarVeiculoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização do veículo Id {Id}")]
+        private static partial void LogIniciandoAtualizacaoDoVeiculoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar veículo inexistente. Id {Id}")]
+        private static partial void LogTentativaDeAtualizarVeiculoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Veículo atualizado com sucesso. Id {Id}")]
+        private static partial void LogVeiculoAtualizadoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar veículo Id {Id}")]
+        private static partial void LogErroAoAtualizarVeiculoId(ILogger logger, Exception ex, int id);
     }
 }

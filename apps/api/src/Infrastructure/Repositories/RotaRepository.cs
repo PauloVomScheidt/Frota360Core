@@ -8,10 +8,10 @@ namespace Frota360.Infrastructure.Repositories
 {
     public class RotaRepository(Frota360DbContext context) : IRotaRepository
     {
-        public Task<(IEnumerable<Rota> Itens, int Total)> ConsultarAsync(int empresaId, FiltroRota filtro)
+        public Task<(IReadOnlyList<Rota> Itens, int Total)> ConsultarAsync(int empresaId, FiltroRota filtro)
             => PaginarAsync(ComIncludes().Where(r => r.EmpresaId == empresaId), filtro);
 
-        public Task<(IEnumerable<Rota> Itens, int Total)> ConsultarDoMotoristaAsync(
+        public Task<(IReadOnlyList<Rota> Itens, int Total)> ConsultarDoMotoristaAsync(
             int empresaId, int motoristaId, FiltroRota filtro)
             => PaginarAsync(
                 ComIncludes().Where(r => r.EmpresaId == empresaId && r.CodigoMotorista == motoristaId),
@@ -51,7 +51,7 @@ namespace Frota360.Infrastructure.Repositories
         /// (diferente de "rota aberta", que é `Ativo && DataFim == null` — ver
         /// <c>GetVeiculosEmRotaAsync</c> abaixo).
         /// </summary>
-        private static async Task<(IEnumerable<Rota> Itens, int Total)> PaginarAsync(
+        private static async Task<(IReadOnlyList<Rota> Itens, int Total)> PaginarAsync(
             IQueryable<Rota> consulta, FiltroRota filtro)
         {
             if (filtro.Ativo is not null)

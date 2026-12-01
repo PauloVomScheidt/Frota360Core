@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimentos
 {
-    public sealed class GetAllAbastecimentosHandler(IAbastecimentoRepository repository,
+    public sealed partial class GetAllAbastecimentosHandler(IAbastecimentoRepository repository,
                                                     ICurrentUserService currentUser,
                                                     ILogger<GetAllAbastecimentosHandler> logger)
         : IQueryHandler<GetAllAbastecimentosQuery, ResultadoPaginado<AbastecimentoResponse>>
@@ -18,8 +18,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Buscando abastecimentos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}",
-                f.Pagina, f.VeiculoId, f.MotoristaId, f.De, f.Ate);
+            LogBuscandoAbastecimentos(logger, f.Pagina, f.VeiculoId, f.MotoristaId, f.De, f.Ate);
 
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
@@ -28,8 +27,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 
-            logger.LogInformation("Foram encontrados {Quantidade} abastecimentos na página, {Total} no total",
-                itens.Count(), total);
+            LogForamEncontradosAbastecimentosNaPaginaNoTotal(logger, itens.Count, total);
 
             return new ResultadoPaginado<AbastecimentoResponse>
             {
@@ -58,5 +56,11 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
                 currentUser.EhMotorista() ? currentUser.UsuarioId : f.MotoristaId,
                 f.De,
                 f.Ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando abastecimentos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}")]
+        private static partial void LogBuscandoAbastecimentos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {Quantidade} abastecimentos na página, {Total} no total")]
+        private static partial void LogForamEncontradosAbastecimentosNaPaginaNoTotal(ILogger logger, int quantidade, int total);
     }
 }

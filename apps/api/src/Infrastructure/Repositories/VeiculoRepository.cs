@@ -7,7 +7,7 @@ namespace Frota360.Infrastructure.Repositories
 {
     public class VeiculoRepository(Frota360DbContext context) : IVeiculoRepository
     {
-        public async Task<IEnumerable<Veiculo>> GetAllAsync(int empresaId)
+        public async Task<IReadOnlyList<Veiculo>> GetAllAsync(int empresaId)
             => await context.Veiculos.AsNoTracking()
                 .Where(v => v.EmpresaId == empresaId)
                 .ToListAsync();

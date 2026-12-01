@@ -9,7 +9,7 @@ namespace Frota360.Infrastructure.Repositories
 {
     public class ManutencaoRepository(Frota360DbContext context) : IManutencaoRepository
     {
-        public async Task<(IEnumerable<Manutencao> Itens, int Total)> ConsultarAsync(
+        public async Task<(IReadOnlyList<Manutencao> Itens, int Total)> ConsultarAsync(
             int empresaId, FiltroManutencao filtro)
         {
             var (veiculoId, status, de, ate) = (filtro.VeiculoId, filtro.Status, filtro.De, filtro.Ate);

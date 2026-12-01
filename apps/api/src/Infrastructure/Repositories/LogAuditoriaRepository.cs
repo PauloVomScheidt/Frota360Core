@@ -15,7 +15,7 @@ namespace Frota360.Infrastructure.Repositories
             return log;
         }
 
-        public async Task<(IEnumerable<LogAuditoria> Itens, int Total)> ConsultarAsync(int empresaId, FiltroLogAuditoria filtro)
+        public async Task<(IReadOnlyList<LogAuditoria> Itens, int Total)> ConsultarAsync(int empresaId, FiltroLogAuditoria filtro)
         {
             var consulta = context.LogsAuditoria.AsNoTracking()
                 .Where(l => l.EmpresaId == empresaId);

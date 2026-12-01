@@ -8,7 +8,7 @@ using System.Net.Http.Json;
 namespace Frota360.Infrastructure.Services
 {
     /// <summary>Envio de e-mail transacional via Resend (https://resend.com).</summary>
-    public class ResendEmailService(HttpClient httpClient,
+    public partial class ResendEmailService(HttpClient httpClient,
                                     IConfiguration configuration,
                                     ILogger<ResendEmailService> logger) : IEmailService
     {
@@ -44,12 +44,17 @@ namespace Frota360.Infrastructure.Services
             if (!response.IsSuccessStatusCode)
             {
                 var corpoResposta = await response.Content.ReadAsStringAsync();
-                logger.LogError("Falha ao enviar e-mail via Resend. Status {Status} | Resposta: {Corpo}",
-                    (int)response.StatusCode, corpoResposta);
+                LogFalhaAoEnviarEMailViaResend(logger, (int)response.StatusCode, corpoResposta);
                 throw new InvalidOperationException("Não foi possível enviar o e-mail. Tente novamente mais tarde.");
             }
 
-            logger.LogInformation("E-mail enviado para {Para} | Assunto: {Assunto}", para, assunto);
+            LogEMailEnviadoPara(logger, para, assunto);
         }
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Falha ao enviar e-mail via Resend. Status {Status} | Resposta: {Corpo}")]
+        private static partial void LogFalhaAoEnviarEMailViaResend(ILogger logger, int status, string corpo);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "E-mail enviado para {Para} | Assunto: {Assunto}")]
+        private static partial void LogEMailEnviadoPara(ILogger logger, string para, string assunto);
     }
 }

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposManutencao.Commands.DeleteTipoManutencao
 {
-    public sealed class DeleteTipoManutencaoHandler(ITipoManutencaoRepository repository,
+    public sealed partial class DeleteTipoManutencaoHandler(ITipoManutencaoRepository repository,
                                                     IManutencaoRepository manutencaoRepository,
                                                     ICurrentUserService currentUser,
                                                     IAuditoriaService auditoria,
@@ -17,13 +17,13 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.DeleteTipoManut
         {
             try
             {
-                logger.LogInformation("Iniciando remoção do tipo de manutenção Id {Id}", command.Id);
+                LogIniciandoRemocaoDoTipoDeManutencaoId(logger, command.Id);
 
                 var tipo = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (tipo is null)
                 {
-                    logger.LogWarning("Tentativa de remover tipo de manutenção inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverTipoDeManutencaoInexistente(logger, command.Id);
                     return false;
                 }
 
@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.DeleteTipoManut
 
                 await repository.DeleteAsync(tipo);
 
-                logger.LogInformation("Tipo de manutenção removido com sucesso. Id {Id}", command.Id);
+                LogTipoDeManutencaoRemovidoComSucesso(logger, command.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoManutencao, AcoesAuditoria.Excluiu, command.Id,
                     $"Excluiu o tipo de manutenção \"{tipo.Nome}\"");
@@ -44,9 +44,21 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.DeleteTipoManut
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao remover tipo de manutenção Id {Id}", command.Id);
+                LogErroAoRemoverTipoDeManutencaoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do tipo de manutenção Id {Id}")]
+        private static partial void LogIniciandoRemocaoDoTipoDeManutencaoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover tipo de manutenção inexistente. Id {Id}")]
+        private static partial void LogTentativaDeRemoverTipoDeManutencaoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de manutenção removido com sucesso. Id {Id}")]
+        private static partial void LogTipoDeManutencaoRemovidoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover tipo de manutenção Id {Id}")]
+        private static partial void LogErroAoRemoverTipoDeManutencaoId(ILogger logger, Exception ex, int id);
     }
 }

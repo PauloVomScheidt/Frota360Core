@@ -14,7 +14,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
     /// e aproveita o número para manter o veículo atualizado — é o momento em que alguém
     /// olhou o odômetro de verdade.
     /// </summary>
-    public sealed class EncerrarRotaHandler(IRotaRepository repository,
+    public sealed partial class EncerrarRotaHandler(IRotaRepository repository,
                                             IVeiculoRepository veiculoRepository,
                                             ICurrentUserService currentUser,
                                             IAuditoriaService auditoria,
@@ -25,13 +25,13 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
         {
             try
             {
-                logger.LogInformation("Iniciando encerramento da rota Id {Id}", command.Id);
+                LogIniciandoEncerramentoDaRotaId(logger, command.Id);
 
                 var rota = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (rota is null)
                 {
-                    logger.LogWarning("Tentativa de encerrar rota inexistente. Id {Id}", command.Id);
+                    LogTentativaDeEncerrarRotaInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -39,8 +39,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
                 // dela, a rota simplesmente não existe.
                 if (currentUser.EhMotorista() && rota.CodigoMotorista != currentUser.UsuarioId)
                 {
-                    logger.LogWarning("Motorista {MotoristaId} tentou encerrar a rota {Id}, que não é dele",
-                        currentUser.UsuarioId, command.Id);
+                    LogMotoristaTentouEncerrarARotaQueNao(logger, currentUser.UsuarioId, command.Id);
                     return null;
                 }
 
@@ -66,8 +65,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
 
                 var (placa, odometroAnterior) = await AtualizarVeiculoAsync(encerrada, request.KmFinal, dataFim);
 
-                logger.LogInformation("Rota encerrada com sucesso. Id {Id} | Percorrido {Km} km",
-                    encerrada.Id, encerrada.KmPercorrido);
+                LogRotaEncerradaComSucesso(logger, encerrada.Id, encerrada.KmPercorrido);
 
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar("Quilometragem final", null, encerrada.KmFinal)
@@ -82,7 +80,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao encerrar rota Id {Id}", command.Id);
+                LogErroAoEncerrarRotaId(logger, ex, command.Id);
                 throw;
             }
         }
@@ -109,8 +107,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
 
             if (kmFinal > veiculo.Quilometragem)
             {
-                logger.LogInformation("Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo encerramento da rota",
-                    veiculo.Id, veiculo.Quilometragem, kmFinal);
+                LogQuilometragemDoVeiculoAtualizadaDeParaPelo(logger, veiculo.Id, veiculo.Quilometragem, kmFinal);
                 odometroAnterior = veiculo.Quilometragem;
                 veiculo.Quilometragem = kmFinal;
                 mudou = true;
@@ -130,5 +127,23 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
 
             return (veiculo.Placa, odometroAnterior);
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando encerramento da rota Id {Id}")]
+        private static partial void LogIniciandoEncerramentoDaRotaId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de encerrar rota inexistente. Id {Id}")]
+        private static partial void LogTentativaDeEncerrarRotaInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Motorista {MotoristaId} tentou encerrar a rota {Id}, que não é dele")]
+        private static partial void LogMotoristaTentouEncerrarARotaQueNao(ILogger logger, int motoristaId, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Rota encerrada com sucesso. Id {Id} | Percorrido {Km} km")]
+        private static partial void LogRotaEncerradaComSucesso(ILogger logger, int id, int? km);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao encerrar rota Id {Id}")]
+        private static partial void LogErroAoEncerrarRotaId(ILogger logger, Exception ex, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo encerramento da rota")]
+        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPelo(ILogger logger, int veiculoId, int anterior, int atual);
     }
 }

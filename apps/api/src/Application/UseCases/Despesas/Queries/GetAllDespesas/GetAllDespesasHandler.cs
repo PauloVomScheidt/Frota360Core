@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Despesas.Queries.GetAllDespesas
 {
-    public sealed class GetAllDespesasHandler(IDespesaRepository repository,
+    public sealed partial class GetAllDespesasHandler(IDespesaRepository repository,
                                               ICurrentUserService currentUser,
                                               ILogger<GetAllDespesasHandler> logger)
         : IQueryHandler<GetAllDespesasQuery, ResultadoPaginado<DespesaResponse>>
@@ -18,16 +18,14 @@ namespace Frota360.Application.UseCases.Despesas.Queries.GetAllDespesas
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Buscando despesas | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Tipo {TipoId} | De {De} | Até {Ate}",
-                f.Pagina, f.VeiculoId, f.MotoristaId, f.TipoDespesaId, f.De, f.Ate);
+            LogBuscandoDespesas(logger, f.Pagina, f.VeiculoId, f.MotoristaId, f.TipoDespesaId, f.De, f.Ate);
 
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, Filtro(f));
 
-            logger.LogInformation("Foram encontradas {Quantidade} despesas na página, {Total} no total",
-                itens.Count(), total);
+            LogForamEncontradasDespesasNaPaginaNoTotal(logger, itens.Count, total);
 
             return new ResultadoPaginado<DespesaResponse>
             {
@@ -41,5 +39,11 @@ namespace Frota360.Application.UseCases.Despesas.Queries.GetAllDespesas
         /// <summary>Compartilhado com o handler do resumo para que lista e rodapé nunca divirjam.</summary>
         internal static FiltroDespesa Filtro(ConsultarDespesasRequest f)
             => new(f.Pagina, f.TamanhoPagina, f.VeiculoId, f.MotoristaId, f.TipoDespesaId, f.De, f.Ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando despesas | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Tipo {TipoId} | De {De} | Até {Ate}")]
+        private static partial void LogBuscandoDespesas(ILogger logger, int pagina, int? veiculoId, int? motoristaId, int? tipoId, DateTime? de, DateTime? ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontradas {Quantidade} despesas na página, {Total} no total")]
+        private static partial void LogForamEncontradasDespesasNaPaginaNoTotal(ILogger logger, int quantidade, int total);
     }
 }

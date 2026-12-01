@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Commands.CalcularRota
 {
-    public sealed class CalcularRotaHandler(IGoogleRoutesClient routesClient,
+    public sealed partial class CalcularRotaHandler(IGoogleRoutesClient routesClient,
                                             ICurrentUserService currentUser,
                                             IAuditoriaService auditoria,
                                             ILogger<CalcularRotaHandler> logger)
@@ -19,7 +19,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CalcularRota
 
             try
             {
-                logger.LogInformation("Iniciando cálculo de rota para a empresa {EmpresaId}", currentUser.EmpresaId);
+                LogIniciandoCalculoDeRotaParaAEmpresa(logger, currentUser.EmpresaId);
 
                 var origem = new Coordenada(request.LatitudeOrigem, request.LongitudeOrigem);
                 var destino = new Coordenada(request.LatitudeDestino, request.LongitudeDestino);
@@ -31,15 +31,13 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CalcularRota
                 // se foi timeout ou 403 da Google.
                 if (!resultado.Sucesso)
                 {
-                    logger.LogWarning("Cálculo de rota não concluído para a empresa {EmpresaId}. Motivo: {Motivo}",
-                        currentUser.EmpresaId, resultado.Motivo);
+                    LogCalculoDeRotaNaoConcluidoParaA(logger, currentUser.EmpresaId, resultado.Motivo);
 
                     throw new InvalidOperationException(
                         "Não foi possível calcular o trajeto agora. Tente novamente em instantes.");
                 }
 
-                logger.LogInformation("Rota calculada para a empresa {EmpresaId}: {Metros} m em {Segundos} s",
-                    currentUser.EmpresaId, resultado.DistanciaMetros, resultado.DuracaoEstimadaSegundos);
+                LogRotaCalculadaParaAEmpresa(logger, currentUser.EmpresaId, resultado.DistanciaMetros, resultado.DuracaoEstimadaSegundos);
 
                 // Trilha da chamada cobrada. EmpresaId, usuário e data/hora saem do
                 // AuditoriaService; aqui só entra o que permite conferir a conta depois.
@@ -59,9 +57,21 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CalcularRota
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao calcular rota para a empresa {EmpresaId}", currentUser.EmpresaId);
+                LogErroAoCalcularRotaParaAEmpresa(logger, ex, currentUser.EmpresaId);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando cálculo de rota para a empresa {EmpresaId}")]
+        private static partial void LogIniciandoCalculoDeRotaParaAEmpresa(ILogger logger, int empresaId);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Cálculo de rota não concluído para a empresa {EmpresaId}. Motivo: {Motivo}")]
+        private static partial void LogCalculoDeRotaNaoConcluidoParaA(ILogger logger, int empresaId, string motivo);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Rota calculada para a empresa {EmpresaId}: {Metros} m em {Segundos} s")]
+        private static partial void LogRotaCalculadaParaAEmpresa(ILogger logger, int empresaId, int metros, int segundos);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao calcular rota para a empresa {EmpresaId}")]
+        private static partial void LogErroAoCalcularRotaParaAEmpresa(ILogger logger, Exception ex, int empresaId);
     }
 }

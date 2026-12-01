@@ -21,17 +21,30 @@ namespace Frota360.Api.Tests.Middlewares
             return (context.Response.StatusCode, corpo.RootElement);
         }
 
-        public static TheoryData<Exception, int, string> Mapeamentos => new()
+        private static readonly Dictionary<string, Func<Exception>> Excecoes = new()
         {
-            { new InvalidOperationException("Veículo já está em rota."), 422, "Veículo já está em rota." },
-            { new KeyNotFoundException("Rota não encontrada."), 404, "Rota não encontrada." },
-            { new ArgumentNullException("request"), 400, "Requisição inválida." },
-            { new UnauthorizedAccessException("detalhe interno"), 401, "Não autorizado." },
-            { new NullReferenceException("detalhe interno"), 500, "Ocorreu um erro interno. Tente novamente mais tarde." },
-            { BancoFora(new NpgsqlException("Failed to connect to 127.0.0.1:5432")), 503, Indisponivel },
-            { BancoFora(new TimeoutException("Timeout during reading attempt")), 503, Indisponivel },
-            { BancoFora(new NpgsqlException("externa", new TimeoutException())), 503, Indisponivel },
-            { new NpgsqlException("Failed to connect to 127.0.0.1:5432"), 503, Indisponivel },
+            ["regra de negócio"] = () => new InvalidOperationException("Veículo já está em rota."),
+            ["não encontrado"] = () => new KeyNotFoundException("Rota não encontrada."),
+            ["argumento nulo"] = () => new ArgumentNullException("request"),
+            ["não autorizado"] = () => new UnauthorizedAccessException("detalhe interno"),
+            ["erro inesperado"] = () => new NullReferenceException("detalhe interno"),
+            ["banco fora com Npgsql"] = () => BancoFora(new NpgsqlException("Failed to connect to 127.0.0.1:5432")),
+            ["banco fora com timeout"] = () => BancoFora(new TimeoutException("Timeout during reading attempt")),
+            ["banco fora com timeout aninhado"] = () => BancoFora(new NpgsqlException("externa", new TimeoutException())),
+            ["Npgsql direto"] = () => new NpgsqlException("Failed to connect to 127.0.0.1:5432"),
+        };
+
+        public static TheoryData<string, int, string> Mapeamentos => new()
+        {
+            { "regra de negócio", 422, "Veículo já está em rota." },
+            { "não encontrado", 404, "Rota não encontrada." },
+            { "argumento nulo", 400, "Requisição inválida." },
+            { "não autorizado", 401, "Não autorizado." },
+            { "erro inesperado", 500, "Ocorreu um erro interno. Tente novamente mais tarde." },
+            { "banco fora com Npgsql", 503, Indisponivel },
+            { "banco fora com timeout", 503, Indisponivel },
+            { "banco fora com timeout aninhado", 503, Indisponivel },
+            { "Npgsql direto", 503, Indisponivel },
         };
 
         private const string Indisponivel = "Serviço temporariamente indisponível. Tente novamente em instantes.";
@@ -54,8 +67,9 @@ namespace Frota360.Api.Tests.Middlewares
 
         [Theory]
         [MemberData(nameof(Mapeamentos))]
-        public async Task InvokeAsync_Excecao_DeveResponderStatusEMensagemNoEnvelope(Exception excecao, int status, string mensagem)
+        public async Task InvokeAsync_Excecao_DeveResponderStatusEMensagemNoEnvelope(string caso, int status, string mensagem)
         {
+            var excecao = Excecoes[caso]();
             var (statusRecebido, corpo) = await Executar(_ => throw excecao);
 
             Assert.Equal(status, statusRecebido);

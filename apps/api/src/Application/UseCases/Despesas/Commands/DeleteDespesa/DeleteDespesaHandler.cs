@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Despesas.Commands.DeleteDespesa
 {
-    public sealed class DeleteDespesaHandler(IDespesaRepository repository,
+    public sealed partial class DeleteDespesaHandler(IDespesaRepository repository,
                                              ICurrentUserService currentUser,
                                              IAuditoriaService auditoria,
                                              ILogger<DeleteDespesaHandler> logger)
@@ -16,19 +16,19 @@ namespace Frota360.Application.UseCases.Despesas.Commands.DeleteDespesa
         {
             try
             {
-                logger.LogInformation("Iniciando remoção da despesa Id {Id}", command.Id);
+                LogIniciandoRemocaoDaDespesaId(logger, command.Id);
 
                 var despesa = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (despesa is null)
                 {
-                    logger.LogWarning("Tentativa de remover despesa inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverDespesaInexistente(logger, command.Id);
                     return false;
                 }
 
                 await repository.DeleteAsync(despesa);
 
-                logger.LogInformation("Despesa removida com sucesso. Id {Id}", command.Id);
+                LogDespesaRemovidaComSucesso(logger, command.Id);
 
                 // A descrição carrega os números porque o registro deixou de existir: é o
                 // único lugar onde o gasto excluído continua legível.
@@ -40,9 +40,21 @@ namespace Frota360.Application.UseCases.Despesas.Commands.DeleteDespesa
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao remover despesa Id {Id}", command.Id);
+                LogErroAoRemoverDespesaId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção da despesa Id {Id}")]
+        private static partial void LogIniciandoRemocaoDaDespesaId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover despesa inexistente. Id {Id}")]
+        private static partial void LogTentativaDeRemoverDespesaInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Despesa removida com sucesso. Id {Id}")]
+        private static partial void LogDespesaRemovidaComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover despesa Id {Id}")]
+        private static partial void LogErroAoRemoverDespesaId(ILogger logger, Exception ex, int id);
     }
 }

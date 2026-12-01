@@ -6,22 +6,28 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposManutencao.Queries.GetTipoManutencaoById
 {
-    public sealed class GetTipoManutencaoByIdHandler(ITipoManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetTipoManutencaoByIdHandler> logger)
+    public sealed partial class GetTipoManutencaoByIdHandler(ITipoManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetTipoManutencaoByIdHandler> logger)
         : IQueryHandler<GetTipoManutencaoByIdQuery, TipoManutencaoResponse?>
     {
         public async Task<TipoManutencaoResponse?> HandleAsync(GetTipoManutencaoByIdQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando tipo de manutenção Id {Id}", query.Id);
+            LogBuscandoTipoDeManutencaoId(logger, query.Id);
 
             var tipo = await repository.GetByIdAsync(query.Id, currentUser.EmpresaId);
 
             if (tipo is null)
             {
-                logger.LogWarning("Tipo de manutenção não encontrado. Id {Id}", query.Id);
+                LogTipoDeManutencaoNaoEncontrado(logger, query.Id);
                 return null;
             }
 
             return tipo.ToResponse();
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando tipo de manutenção Id {Id}")]
+        private static partial void LogBuscandoTipoDeManutencaoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tipo de manutenção não encontrado. Id {Id}")]
+        private static partial void LogTipoDeManutencaoNaoEncontrado(ILogger logger, int id);
     }
 }

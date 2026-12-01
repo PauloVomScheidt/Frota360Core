@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbastecimentos
 {
-    public sealed class GetResumoAbastecimentosHandler(IAbastecimentoRepository repository,
+    public sealed partial class GetResumoAbastecimentosHandler(IAbastecimentoRepository repository,
                                                        ICurrentUserService currentUser,
                                                        ILogger<GetResumoAbastecimentosHandler> logger)
         : IQueryHandler<GetResumoAbastecimentosQuery, ResumoAbastecimentosResponse>
@@ -17,8 +17,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Resumindo abastecimentos | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}",
-                f.VeiculoId, f.MotoristaId, f.De, f.Ate);
+            LogResumindoAbastecimentos(logger, f.VeiculoId, f.MotoristaId, f.De, f.Ate);
 
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
@@ -29,8 +28,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
 
             var resumo = await repository.ResumirAsync(currentUser.EmpresaId, filtro);
 
-            logger.LogInformation("Resumo: {Quantidade} lançamentos somando {ValorTotal}",
-                resumo.Quantidade, resumo.ValorTotal);
+            LogResumo(logger, resumo.Quantidade, resumo.ValorTotal);
 
             return new ResumoAbastecimentosResponse
             {
@@ -38,5 +36,11 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
                 ValorTotal = resumo.ValorTotal
             };
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo abastecimentos | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}")]
+        private static partial void LogResumindoAbastecimentos(ILogger logger, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Resumo: {Quantidade} lançamentos somando {ValorTotal}")]
+        private static partial void LogResumo(ILogger logger, int quantidade, decimal valorTotal);
     }
 }

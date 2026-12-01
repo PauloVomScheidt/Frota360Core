@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecimento
 {
-    public sealed class UpdateAbastecimentoHandler(IAbastecimentoRepository repository,
+    public sealed partial class UpdateAbastecimentoHandler(IAbastecimentoRepository repository,
                                                    IVeiculoRepository veiculoRepository,
                                                    ITipoCombustivelRepository tipoCombustivelRepository,
                                                    IPostoRepository postoRepository,
@@ -22,13 +22,13 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
         {
             try
             {
-                logger.LogInformation("Iniciando correção do abastecimento Id {Id}", command.Id);
+                LogIniciandoCorrecaoDoAbastecimentoId(logger, command.Id);
 
                 var abastecimento = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (abastecimento is null)
                 {
-                    logger.LogWarning("Tentativa de corrigir abastecimento inexistente. Id {Id}", command.Id);
+                    LogTentativaDeCorrigirAbastecimentoInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -36,8 +36,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
                 // do gasto, ele simplesmente não existe — mesma regra da rota alheia.
                 if (currentUser.EhMotorista() && abastecimento.MotoristaId != currentUser.UsuarioId)
                 {
-                    logger.LogWarning("Motorista {UsuarioId} tentou corrigir o abastecimento {Id}, que não é dele",
-                        currentUser.UsuarioId, command.Id);
+                    LogMotoristaTentouCorrigirOAbastecimentoQueNao(logger, currentUser.UsuarioId, command.Id);
                     return null;
                 }
 
@@ -78,7 +77,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
 
                 await AvancarQuilometragemDoVeiculoAsync(abastecimento.VeiculoId, request.Odometro);
 
-                logger.LogInformation("Abastecimento corrigido com sucesso. Id {Id}", command.Id);
+                LogAbastecimentoCorrigidoComSucesso(logger, command.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Abastecimento, AcoesAuditoria.Atualizou, command.Id,
                     $"Corrigiu o abastecimento #{command.Id} do veículo {abastecimento.Veiculo?.Placa}", alteracoes);
@@ -89,7 +88,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao corrigir abastecimento Id {Id}", command.Id);
+                LogErroAoCorrigirAbastecimentoId(logger, ex, command.Id);
                 throw;
             }
         }
@@ -132,8 +131,25 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
             veiculo.Quilometragem = odometro;
             await veiculoRepository.UpdateAsync(veiculo);
 
-            logger.LogInformation("Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela correção do abastecimento",
-                veiculoId, anterior, odometro);
+            LogQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, odometro);
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando correção do abastecimento Id {Id}")]
+        private static partial void LogIniciandoCorrecaoDoAbastecimentoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de corrigir abastecimento inexistente. Id {Id}")]
+        private static partial void LogTentativaDeCorrigirAbastecimentoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Motorista {UsuarioId} tentou corrigir o abastecimento {Id}, que não é dele")]
+        private static partial void LogMotoristaTentouCorrigirOAbastecimentoQueNao(ILogger logger, int usuarioId, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Abastecimento corrigido com sucesso. Id {Id}")]
+        private static partial void LogAbastecimentoCorrigidoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao corrigir abastecimento Id {Id}")]
+        private static partial void LogErroAoCorrigirAbastecimentoId(ILogger logger, Exception ex, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela correção do abastecimento")]
+        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int anterior, int atual);
     }
 }

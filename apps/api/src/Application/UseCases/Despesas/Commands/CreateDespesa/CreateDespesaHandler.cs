@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
 {
-    public sealed class CreateDespesaHandler(IDespesaRepository repository,
+    public sealed partial class CreateDespesaHandler(IDespesaRepository repository,
                                              IVeiculoRepository veiculoRepository,
                                              ITipoDespesaRepository tipoDespesaRepository,
                                              IUsuarioRepository usuarioRepository,
@@ -23,8 +23,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
 
             try
             {
-                logger.LogInformation("Iniciando lançamento de despesa | Veículo {VeiculoId} | Tipo {TipoId} | Valor {Valor}",
-                    request.VeiculoId, request.TipoDespesaId, request.Valor);
+                LogIniciandoLancamentoDeDespesa(logger, request.VeiculoId, request.TipoDespesaId, request.Valor);
 
                 var veiculo = await ResolverVeiculoAsync(request.VeiculoId);
                 var tipo = await ResolverTipoAsync(request.TipoDespesaId, exigirAtivo: true);
@@ -48,7 +47,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
                 criada.Tipo = tipo;
                 criada.Motorista = motorista;
 
-                logger.LogInformation("Despesa lançada com sucesso. Id {Id}", criada.Id);
+                LogDespesaLancadaComSucesso(logger, criada.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Despesa, AcoesAuditoria.Criou, criada.Id,
                     $"Lançou {tipo.Nome} de R$ {criada.Valor:0.00} no veículo {veiculo.Placa}");
@@ -57,7 +56,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao lançar despesa no veículo {VeiculoId}", request.VeiculoId);
+                LogErroAoLancarDespesaNoVeiculo(logger, ex, request.VeiculoId);
                 throw;
             }
         }
@@ -93,5 +92,14 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
             return await usuarioRepository.GetMotoristaByIdAsync(id, currentUser.EmpresaId)
                 ?? throw new InvalidOperationException($"Motorista {id} não encontrado.");
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando lançamento de despesa | Veículo {VeiculoId} | Tipo {TipoId} | Valor {Valor}")]
+        private static partial void LogIniciandoLancamentoDeDespesa(ILogger logger, int veiculoId, int tipoId, decimal valor);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Despesa lançada com sucesso. Id {Id}")]
+        private static partial void LogDespesaLancadaComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao lançar despesa no veículo {VeiculoId}")]
+        private static partial void LogErroAoLancarDespesaNoVeiculo(ILogger logger, Exception ex, int veiculoId);
     }
 }

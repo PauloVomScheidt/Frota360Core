@@ -23,7 +23,7 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// Motoristas da empresa — os usuários com a role Motorista, ativos e inativos.
         /// É a fonte da tela /motoristas e do seletor de motorista da rota.
         /// </summary>
-        Task<IEnumerable<Usuario>> GetMotoristasByEmpresaAsync(int empresaId);
+        Task<IReadOnlyList<Usuario>> GetMotoristasByEmpresaAsync(int empresaId);
 
         /// <summary>
         /// Um motorista da empresa pelo id. Devolve null se o usuário não existe, é de

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Postos.Commands.CreatePosto
 {
-    public sealed class CreatePostoHandler(IPostoRepository repository,
+    public sealed partial class CreatePostoHandler(IPostoRepository repository,
                                            ICurrentUserService currentUser,
                                            IAuditoriaService auditoria,
                                            ILogger<CreatePostoHandler> logger)
@@ -21,7 +21,7 @@ namespace Frota360.Application.UseCases.Postos.Commands.CreatePosto
 
             try
             {
-                logger.LogInformation("Iniciando cadastro do posto {Nome}", nome);
+                LogIniciandoCadastroDoPosto(logger, nome);
 
                 // Checagem explícita para devolver mensagem legível em vez do erro do índice único.
                 if (await repository.ExisteNomeAsync(currentUser.EmpresaId, nome))
@@ -37,7 +37,7 @@ namespace Frota360.Application.UseCases.Postos.Commands.CreatePosto
                     DataInclusao = DateTime.Now
                 });
 
-                logger.LogInformation("Posto cadastrado com sucesso. Id {Id} | Nome {Nome}", criado.Id, criado.Nome);
+                LogPostoCadastradoComSucesso(logger, criado.Id, criado.Nome);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Posto, AcoesAuditoria.Criou, criado.Id,
                     $"Credenciou o posto \"{criado.Nome}\"");
@@ -46,9 +46,18 @@ namespace Frota360.Application.UseCases.Postos.Commands.CreatePosto
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar posto {Nome}", nome);
+                LogErroAoCadastrarPosto(logger, ex, nome);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando cadastro do posto {Nome}")]
+        private static partial void LogIniciandoCadastroDoPosto(ILogger logger, string nome);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Posto cadastrado com sucesso. Id {Id} | Nome {Nome}")]
+        private static partial void LogPostoCadastradoComSucesso(ILogger logger, int id, string nome);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao cadastrar posto {Nome}")]
+        private static partial void LogErroAoCadastrarPosto(ILogger logger, Exception ex, string nome);
     }
 }

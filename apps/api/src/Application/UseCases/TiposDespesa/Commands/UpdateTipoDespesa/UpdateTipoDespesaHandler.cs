@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa
 {
-    public sealed class UpdateTipoDespesaHandler(ITipoDespesaRepository repository,
+    public sealed partial class UpdateTipoDespesaHandler(ITipoDespesaRepository repository,
                                                  ICurrentUserService currentUser,
                                                  IAuditoriaService auditoria,
                                                  ILogger<UpdateTipoDespesaHandler> logger)
@@ -18,13 +18,13 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa
         {
             try
             {
-                logger.LogInformation("Iniciando atualização do tipo de despesa Id {Id}", command.Id);
+                LogIniciandoAtualizacaoDoTipoDeDespesaId(logger, command.Id);
 
                 var tipo = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (tipo is null)
                 {
-                    logger.LogWarning("Tentativa de atualizar tipo de despesa inexistente. Id {Id}", command.Id);
+                    LogTentativaDeAtualizarTipoDeDespesaInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -44,7 +44,7 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa
 
                 var atualizado = await repository.UpdateAsync(tipo);
 
-                logger.LogInformation("Tipo de despesa atualizado com sucesso. Id {Id}", atualizado.Id);
+                LogTipoDeDespesaAtualizadoComSucesso(logger, atualizado.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoDespesa, AcoesAuditoria.Atualizou, atualizado.Id,
                     $"Atualizou o tipo de despesa \"{atualizado.Nome}\"", alteracoes);
@@ -53,9 +53,21 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao atualizar tipo de despesa Id {Id}", command.Id);
+                LogErroAoAtualizarTipoDeDespesaId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização do tipo de despesa Id {Id}")]
+        private static partial void LogIniciandoAtualizacaoDoTipoDeDespesaId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar tipo de despesa inexistente. Id {Id}")]
+        private static partial void LogTentativaDeAtualizarTipoDeDespesaInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de despesa atualizado com sucesso. Id {Id}")]
+        private static partial void LogTipoDeDespesaAtualizadoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar tipo de despesa Id {Id}")]
+        private static partial void LogErroAoAtualizarTipoDeDespesaId(ILogger logger, Exception ex, int id);
     }
 }

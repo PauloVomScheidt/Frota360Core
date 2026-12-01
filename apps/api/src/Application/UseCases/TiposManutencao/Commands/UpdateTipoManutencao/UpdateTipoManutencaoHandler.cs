@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposManutencao.Commands.UpdateTipoManutencao
 {
-    public sealed class UpdateTipoManutencaoHandler(ITipoManutencaoRepository repository,
+    public sealed partial class UpdateTipoManutencaoHandler(ITipoManutencaoRepository repository,
                                                     ICurrentUserService currentUser,
                                                     IAuditoriaService auditoria,
                                                     ILogger<UpdateTipoManutencaoHandler> logger)
@@ -18,13 +18,13 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.UpdateTipoManut
         {
             try
             {
-                logger.LogInformation("Iniciando atualização do tipo de manutenção Id {Id}", command.Id);
+                LogIniciandoAtualizacaoDoTipoDeManutencaoId(logger, command.Id);
 
                 var tipo = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (tipo is null)
                 {
-                    logger.LogWarning("Tentativa de atualizar tipo de manutenção inexistente. Id {Id}", command.Id);
+                    LogTentativaDeAtualizarTipoDeManutencaoInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -46,7 +46,7 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.UpdateTipoManut
 
                 var atualizado = await repository.UpdateAsync(tipo);
 
-                logger.LogInformation("Tipo de manutenção atualizado com sucesso. Id {Id}", atualizado.Id);
+                LogTipoDeManutencaoAtualizadoComSucesso(logger, atualizado.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoManutencao, AcoesAuditoria.Atualizou, atualizado.Id,
                     $"Editou o tipo de manutenção \"{atualizado.Nome}\"", alteracoes);
@@ -55,9 +55,21 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.UpdateTipoManut
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao atualizar tipo de manutenção Id {Id}", command.Id);
+                LogErroAoAtualizarTipoDeManutencaoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização do tipo de manutenção Id {Id}")]
+        private static partial void LogIniciandoAtualizacaoDoTipoDeManutencaoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar tipo de manutenção inexistente. Id {Id}")]
+        private static partial void LogTentativaDeAtualizarTipoDeManutencaoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de manutenção atualizado com sucesso. Id {Id}")]
+        private static partial void LogTipoDeManutencaoAtualizadoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar tipo de manutenção Id {Id}")]
+        private static partial void LogErroAoAtualizarTipoDeManutencaoId(ILogger logger, Exception ex, int id);
     }
 }

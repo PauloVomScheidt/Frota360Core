@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Postos.Commands.UpdatePosto
 {
-    public sealed class UpdatePostoHandler(IPostoRepository repository,
+    public sealed partial class UpdatePostoHandler(IPostoRepository repository,
                                            ICurrentUserService currentUser,
                                            IAuditoriaService auditoria,
                                            ILogger<UpdatePostoHandler> logger)
@@ -18,13 +18,13 @@ namespace Frota360.Application.UseCases.Postos.Commands.UpdatePosto
         {
             try
             {
-                logger.LogInformation("Iniciando atualização do posto Id {Id}", command.Id);
+                LogIniciandoAtualizacaoDoPostoId(logger, command.Id);
 
                 var posto = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (posto is null)
                 {
-                    logger.LogWarning("Tentativa de atualizar posto inexistente. Id {Id}", command.Id);
+                    LogTentativaDeAtualizarPostoInexistente(logger, command.Id);
                     return null;
                 }
 
@@ -50,7 +50,7 @@ namespace Frota360.Application.UseCases.Postos.Commands.UpdatePosto
 
                 var atualizado = await repository.UpdateAsync(posto);
 
-                logger.LogInformation("Posto atualizado com sucesso. Id {Id}", atualizado.Id);
+                LogPostoAtualizadoComSucesso(logger, atualizado.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Posto, AcoesAuditoria.Atualizou, atualizado.Id,
                     $"Atualizou o posto \"{atualizado.Nome}\"", alteracoes);
@@ -59,9 +59,21 @@ namespace Frota360.Application.UseCases.Postos.Commands.UpdatePosto
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao atualizar posto Id {Id}", command.Id);
+                LogErroAoAtualizarPostoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização do posto Id {Id}")]
+        private static partial void LogIniciandoAtualizacaoDoPostoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar posto inexistente. Id {Id}")]
+        private static partial void LogTentativaDeAtualizarPostoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Posto atualizado com sucesso. Id {Id}")]
+        private static partial void LogPostoAtualizadoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar posto Id {Id}")]
+        private static partial void LogErroAoAtualizarPostoId(ILogger logger, Exception ex, int id);
     }
 }

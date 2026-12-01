@@ -33,7 +33,7 @@ namespace Frota360.Infrastructure.Repositories
         /// <c>pagina × tamanhoPagina</c>-ésima de cada origem pode entrar na página pedida, então
         /// cada consulta lê no máximo isso — e o validator ainda limita a página a 100.
         /// </summary>
-        public async Task<(IEnumerable<LancamentoCusto> Itens, int Total)> ConsultarAsync(
+        public async Task<(IReadOnlyList<LancamentoCusto> Itens, int Total)> ConsultarAsync(
             int empresaId, FiltroCusto filtro, int pagina, int tamanhoPagina)
         {
             var teto = pagina * tamanhoPagina;

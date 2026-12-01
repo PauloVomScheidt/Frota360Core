@@ -313,7 +313,7 @@ namespace Frota360.Tests.Services
 
         // ----- Dados pessoais opcionais informados no aceite -----
 
-        private Convite ConvitePendente(string token = "token-convite") => new()
+        private static Convite ConvitePendente(string token = "token-convite") => new()
         {
             Id = 5,
             EmpresaId = 1,

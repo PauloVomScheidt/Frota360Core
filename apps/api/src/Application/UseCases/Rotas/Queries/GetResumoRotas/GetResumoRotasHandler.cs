@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas
 {
-    public sealed class GetResumoRotasHandler(IRotaRepository repository,
+    public sealed partial class GetResumoRotasHandler(IRotaRepository repository,
                                               ICurrentUserService currentUser,
                                               ILogger<GetResumoRotasHandler> logger)
         : IQueryHandler<GetResumoRotasQuery, ResumoRotasResponse>
@@ -15,7 +15,7 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas
         public async Task<ResumoRotasResponse> HandleAsync(
             GetResumoRotasQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Resumindo rotas encerradas | De {De} | Até {Ate}", query.De, query.Ate);
+            LogResumindoRotasEncerradas(logger, query.De, query.Ate);
 
             if (query.Ate < query.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
@@ -25,10 +25,15 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas
 
             var resumo = await repository.ResumirEncerradasAsync(currentUser.EmpresaId, query.De, query.Ate, motoristaId);
 
-            logger.LogInformation("Resumo: {Quantidade} rotas encerradas somando {KmTotal} km",
-                resumo.Quantidade, resumo.KmTotal);
+            LogResumo(logger, resumo.Quantidade, resumo.KmTotal);
 
             return new ResumoRotasResponse { Quantidade = resumo.Quantidade, KmTotal = resumo.KmTotal };
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo rotas encerradas | De {De} | Até {Ate}")]
+        private static partial void LogResumindoRotasEncerradas(ILogger logger, DateTime de, DateTime ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Resumo: {Quantidade} rotas encerradas somando {KmTotal} km")]
+        private static partial void LogResumo(ILogger logger, int quantidade, int kmTotal);
     }
 }

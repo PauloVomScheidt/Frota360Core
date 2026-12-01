@@ -7,7 +7,7 @@ namespace Frota360.Infrastructure.Repositories
 {
     public class TipoDespesaRepository(Frota360DbContext context) : ITipoDespesaRepository
     {
-        public async Task<IEnumerable<TipoDespesa>> GetAllAsync(int empresaId, bool apenasAtivos = false)
+        public async Task<IReadOnlyList<TipoDespesa>> GetAllAsync(int empresaId, bool apenasAtivos = false)
             => await context.TiposDespesa.AsNoTracking()
                 .Where(t => t.EmpresaId == empresaId && (!apenasAtivos || t.Ativo))
                 .OrderBy(t => t.Nome)

@@ -16,6 +16,8 @@ namespace Frota360.Tests.UseCases.Veiculos
 {
     public class VeiculoHandlersTests
     {
+        private static readonly int[] SoOVeiculo2EmRota = [2];
+
         private readonly IVeiculoRepository _repository = Substitute.For<IVeiculoRepository>();
         private readonly IRotaRepository _rotaRepository = Substitute.For<IRotaRepository>();
         private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
@@ -257,7 +259,7 @@ namespace Frota360.Tests.UseCases.Veiculos
         public async Task GetAll_DeveMarcarComoEmRotaSoOsVeiculosComRotaAberta()
         {
             _repository.GetAllAsync(1).Returns(new[] { NovoVeiculo(1), NovoVeiculo(2), NovoVeiculo(3) });
-            _rotaRepository.GetVeiculosEmRotaAsync(1).Returns(new[] { 2 });
+            _rotaRepository.GetVeiculosEmRotaAsync(1).Returns(SoOVeiculo2EmRota);
 
             var handler = new GetAllVeiculosHandler(_repository, _rotaRepository, _currentUser, NullLogger<GetAllVeiculosHandler>.Instance);
 

@@ -6,18 +6,24 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposManutencao.Queries.GetAllTiposManutencao
 {
-    public sealed class GetAllTiposManutencaoHandler(ITipoManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllTiposManutencaoHandler> logger)
+    public sealed partial class GetAllTiposManutencaoHandler(ITipoManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllTiposManutencaoHandler> logger)
         : IQueryHandler<GetAllTiposManutencaoQuery, IEnumerable<TipoManutencaoResponse>>
     {
         public async Task<IEnumerable<TipoManutencaoResponse>> HandleAsync(GetAllTiposManutencaoQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando tipos de manutenção | ApenasAtivos {ApenasAtivos}", query.ApenasAtivos);
+            LogBuscandoTiposDeManutencao(logger, query.ApenasAtivos);
 
             var tipos = await repository.GetAllAsync(currentUser.EmpresaId, query.ApenasAtivos);
 
-            logger.LogInformation("Foram encontrados {QuantidadeTipos} tipos de manutenção", tipos.Count());
+            LogForamEncontradosTiposDeManutencao(logger, tipos.Count);
 
             return tipos.Select(t => t.ToResponse());
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando tipos de manutenção | ApenasAtivos {ApenasAtivos}")]
+        private static partial void LogBuscandoTiposDeManutencao(ILogger logger, bool apenasAtivos);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {QuantidadeTipos} tipos de manutenção")]
+        private static partial void LogForamEncontradosTiposDeManutencao(ILogger logger, int quantidadeTipos);
     }
 }

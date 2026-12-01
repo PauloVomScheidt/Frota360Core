@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
 {
-    public sealed class DeleteVeiculoHandler(IVeiculoRepository repository,
+    public sealed partial class DeleteVeiculoHandler(IVeiculoRepository repository,
                                              IRotaRepository rotaRepository,
                                              IAbastecimentoRepository abastecimentoRepository,
                                              IDespesaRepository despesaRepository,
@@ -19,13 +19,13 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
         {
             try
             {
-                logger.LogInformation("Iniciando remoção do veículo Id {Id}", command.Id);
+                LogIniciandoRemocaoDoVeiculoId(logger, command.Id);
 
                 var veiculo = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (veiculo is null)
                 {
-                    logger.LogWarning("Tentativa de remover veículo inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverVeiculoInexistente(logger, command.Id);
                     return false;
                 }
 
@@ -48,7 +48,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
 
                 await repository.DeleteAsync(veiculo);
 
-                logger.LogInformation("Veículo removido com sucesso. Id {Id}", command.Id);
+                LogVeiculoRemovidoComSucesso(logger, command.Id);
 
                 // A descrição carrega placa e modelo porque o registro deixou de existir:
                 // depois disso o id sozinho não identifica mais nada.
@@ -59,9 +59,21 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao remover veículo Id {Id}", command.Id);
+                LogErroAoRemoverVeiculoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do veículo Id {Id}")]
+        private static partial void LogIniciandoRemocaoDoVeiculoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover veículo inexistente. Id {Id}")]
+        private static partial void LogTentativaDeRemoverVeiculoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Veículo removido com sucesso. Id {Id}")]
+        private static partial void LogVeiculoRemovidoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover veículo Id {Id}")]
+        private static partial void LogErroAoRemoverVeiculoId(ILogger logger, Exception ex, int id);
     }
 }

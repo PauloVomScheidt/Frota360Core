@@ -29,7 +29,7 @@ namespace Frota360.Application.UseCases.Auditoria
         /// derrubar a listagem inteira: a trilha é histórico e não vale perder o resto por
         /// causa de uma linha.
         /// </summary>
-        private static IReadOnlyList<AlteracaoCampo> DesserializarAlteracoes(string? json)
+        private static List<AlteracaoCampo> DesserializarAlteracoes(string? json)
         {
             if (string.IsNullOrWhiteSpace(json))
                 return [];

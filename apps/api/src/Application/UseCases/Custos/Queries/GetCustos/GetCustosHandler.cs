@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
 {
-    public sealed class GetCustosHandler(ICustoRepository repository,
+    public sealed partial class GetCustosHandler(ICustoRepository repository,
                                          ICurrentUserService currentUser,
                                          ILogger<GetCustosHandler> logger)
         : IQueryHandler<GetCustosQuery, ResultadoPaginado<LancamentoCustoResponse>>
@@ -17,16 +17,14 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
         {
             var request = query.Data;
 
-            logger.LogInformation("Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}",
-                request.Pagina, request.VeiculoId, request.MotoristaId, request.Origem, request.De, request.Ate);
+            LogConsultandoCustos(logger, request.Pagina, request.VeiculoId, request.MotoristaId, request.Origem, request.De, request.Ate);
 
             try
             {
                 var (itens, total) = await repository.ConsultarAsync(
                     currentUser.EmpresaId, request.ParaFiltro(), request.Pagina, request.TamanhoPagina);
 
-                logger.LogInformation("Custos consultados. {Quantidade} lançamentos na página, {Total} no total",
-                    itens.Count(), total);
+                LogCustosConsultados(logger, itens.Count, total);
 
                 return new ResultadoPaginado<LancamentoCustoResponse>
                 {
@@ -38,9 +36,18 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao consultar custos");
+                LogErroAoConsultarCustos(logger, ex);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}")]
+        private static partial void LogConsultandoCustos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Custos consultados. {Quantidade} lançamentos na página, {Total} no total")]
+        private static partial void LogCustosConsultados(ILogger logger, int quantidade, int total);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao consultar custos")]
+        private static partial void LogErroAoConsultarCustos(ILogger logger, Exception ex);
     }
 }

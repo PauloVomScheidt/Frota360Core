@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.Services
 {
-    public class UsuarioService(IUsuarioRepository repository,
+    public partial class UsuarioService(IUsuarioRepository repository,
                                 IEmpresaRepository empresaRepository,
                                 ICurrentUserService currentUser,
                                 IAuditoriaService auditoria,
@@ -59,7 +59,7 @@ namespace Frota360.Application.Services
 
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Usuário {Id} atualizou o próprio perfil", usuario.Id);
+            LogUsuarioAtualizouOProprioPerfil(logger, usuario.Id);
 
             // A sessão não é revogada: mudar o próprio nome não é evento de segurança como a
             // troca de papel. O claim `name` do token segue o antigo até o próximo refresh.
@@ -89,7 +89,7 @@ namespace Frota360.Application.Services
 
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Role do usuário {Id} alterada para {Role}", usuarioId, novaRole);
+            LogRoleDoUsuarioAlteradaPara(logger, usuarioId, novaRole);
 
             // Mudança de permissão é o evento mais consequente da trilha: é o que amplia
             // ou reduz o que alguém consegue fazer no sistema inteiro.
@@ -120,7 +120,7 @@ namespace Frota360.Application.Services
 
             await repository.UpdateAsync(usuario);
 
-            logger.LogInformation("Usuário {Id} {Acao}", usuarioId, ativo ? "reativado" : "desativado");
+            LogUsuario(logger, usuarioId, ativo ? "reativado" : "desativado");
 
             await auditoria.RegistrarAsync(EntidadesAuditadas.Usuario,
                 ativo ? AcoesAuditoria.Ativou : AcoesAuditoria.Desativou, usuario.Id,
@@ -174,5 +174,14 @@ namespace Frota360.Application.Services
             Ativo = u.Ativo,
             DataInclusao = u.DataInclusao
         };
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Usuário {Id} atualizou o próprio perfil")]
+        private static partial void LogUsuarioAtualizouOProprioPerfil(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Role do usuário {Id} alterada para {Role}")]
+        private static partial void LogRoleDoUsuarioAlteradaPara(ILogger logger, int id, string role);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Usuário {Id} {Acao}")]
+        private static partial void LogUsuario(ILogger logger, int id, string acao);
     }
 }

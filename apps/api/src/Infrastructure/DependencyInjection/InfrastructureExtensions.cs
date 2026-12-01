@@ -156,6 +156,8 @@ namespace Frota360.Infrastructure.DependencyInjection
             // Serilog, e não vale acoplá-la ao logger só por causa de uma linha.
         }
 
+        private static readonly JsonSerializerOptions OpcoesDoEnvelope = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
         private static Task EscreverEnvelopeAsync(HttpResponse response, int statusCode, string mensagem)
         {
             response.StatusCode = statusCode;
@@ -163,7 +165,7 @@ namespace Frota360.Infrastructure.DependencyInjection
 
             var json = JsonSerializer.Serialize(
                 ApiResponse<object>.Fail(mensagem),
-                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase });
+                OpcoesDoEnvelope);
 
             return response.WriteAsync(json);
         }

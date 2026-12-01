@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao
 {
-    public sealed class DeleteManutencaoHandler(IManutencaoRepository repository,
+    public sealed partial class DeleteManutencaoHandler(IManutencaoRepository repository,
                                                 ICurrentUserService currentUser,
                                                 IAuditoriaService auditoria,
                                                 ILogger<DeleteManutencaoHandler> logger)
@@ -16,19 +16,19 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao
         {
             try
             {
-                logger.LogInformation("Iniciando remoção da manutenção Id {Id}", command.Id);
+                LogIniciandoRemocaoDaManutencaoId(logger, command.Id);
 
                 var manutencao = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (manutencao is null)
                 {
-                    logger.LogWarning("Tentativa de remover manutenção inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverManutencaoInexistente(logger, command.Id);
                     return false;
                 }
 
                 await repository.DeleteAsync(manutencao);
 
-                logger.LogInformation("Manutenção removida com sucesso. Id {Id}", command.Id);
+                LogManutencaoRemovidaComSucesso(logger, command.Id);
 
                 // Enquanto não existe "cancelar", o DELETE é o caminho de descarte —
                 // então esta linha costuma ser a única memória do agendamento.
@@ -39,9 +39,21 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Erro ao remover manutenção Id {Id}", command.Id);
+                LogErroAoRemoverManutencaoId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção da manutenção Id {Id}")]
+        private static partial void LogIniciandoRemocaoDaManutencaoId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover manutenção inexistente. Id {Id}")]
+        private static partial void LogTentativaDeRemoverManutencaoInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Manutenção removida com sucesso. Id {Id}")]
+        private static partial void LogManutencaoRemovidaComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover manutenção Id {Id}")]
+        private static partial void LogErroAoRemoverManutencaoId(ILogger logger, Exception ex, int id);
     }
 }

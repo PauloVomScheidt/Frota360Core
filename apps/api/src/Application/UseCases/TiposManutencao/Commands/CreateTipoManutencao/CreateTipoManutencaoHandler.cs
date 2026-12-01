@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposManutencao.Commands.CreateTipoManutencao
 {
-    public sealed class CreateTipoManutencaoHandler(ITipoManutencaoRepository repository,
+    public sealed partial class CreateTipoManutencaoHandler(ITipoManutencaoRepository repository,
                                                     ICurrentUserService currentUser,
                                                     IAuditoriaService auditoria,
                                                     ILogger<CreateTipoManutencaoHandler> logger)
@@ -21,7 +21,7 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.CreateTipoManut
 
             try
             {
-                logger.LogInformation("Iniciando cadastro do tipo de manutenção {Nome}", nome);
+                LogIniciandoCadastroDoTipoDeManutencao(logger, nome);
 
                 // Checagem explícita para devolver mensagem legível em vez do erro do índice único.
                 if (await repository.ExisteNomeAsync(currentUser.EmpresaId, nome))
@@ -36,7 +36,7 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.CreateTipoManut
                     DataInclusao = DateTime.Now
                 });
 
-                logger.LogInformation("Tipo de manutenção cadastrado com sucesso. Id {Id} | Nome {Nome}", criado.Id, criado.Nome);
+                LogTipoDeManutencaoCadastradoComSucesso(logger, criado.Id, criado.Nome);
 
                 var intervalo = criado.IntervaloKm is null ? "sem intervalo definido" : $"a cada {criado.IntervaloKm} km";
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoManutencao, AcoesAuditoria.Criou, criado.Id,
@@ -46,9 +46,18 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.CreateTipoManut
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao cadastrar tipo de manutenção {Nome}", nome);
+                LogErroAoCadastrarTipoDeManutencao(logger, ex, nome);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando cadastro do tipo de manutenção {Nome}")]
+        private static partial void LogIniciandoCadastroDoTipoDeManutencao(ILogger logger, string nome);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de manutenção cadastrado com sucesso. Id {Id} | Nome {Nome}")]
+        private static partial void LogTipoDeManutencaoCadastradoComSucesso(ILogger logger, int id, string nome);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao cadastrar tipo de manutenção {Nome}")]
+        private static partial void LogErroAoCadastrarTipoDeManutencao(ILogger logger, Exception ex, string nome);
     }
 }

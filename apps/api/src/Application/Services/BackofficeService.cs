@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.Services
 {
-    public class BackofficeService(IEmpresaRepository empresaRepository,
+    public partial class BackofficeService(IEmpresaRepository empresaRepository,
                                    IConviteService conviteService,
                                    ITipoManutencaoRepository tipoManutencaoRepository,
                                    ITipoDespesaRepository tipoDespesaRepository,
@@ -35,8 +35,7 @@ namespace Frota360.Application.Services
             var convite = await conviteService.CriarParaEmpresaAsync(
                 empresa.Id, criadoPorUsuarioId: null, request.EmailAdmin, Roles.Admin);
 
-            logger.LogInformation("Empresa {Id} ({Nome}) provisionada; convite de admin enviado para {Email}",
-                empresa.Id, empresa.Nome, request.EmailAdmin);
+            LogEmpresaProvisionada(logger, empresa.Id, empresa.Nome, request.EmailAdmin);
 
             return new EmpresaProvisionadaResponse
             {
@@ -65,8 +64,7 @@ namespace Frota360.Application.Services
                     DataInclusao = agora
                 }));
 
-            logger.LogInformation("Catálogo padrão de manutenção semeado para a empresa {EmpresaId} ({Quantidade} tipos)",
-                empresaId, TiposManutencaoPadrao.Itens.Count);
+            LogCatalogoPadraoDeManutencaoSemeadoParaA(logger, empresaId, TiposManutencaoPadrao.Itens.Count);
         }
 
         /// <summary>
@@ -86,8 +84,7 @@ namespace Frota360.Application.Services
                     DataInclusao = agora
                 }));
 
-            logger.LogInformation("Catálogo padrão de despesa semeado para a empresa {EmpresaId} ({Quantidade} tipos)",
-                empresaId, TiposDespesaPadrao.Itens.Count);
+            LogCatalogoPadraoDeDespesaSemeadoParaA(logger, empresaId, TiposDespesaPadrao.Itens.Count);
         }
 
         /// <summary>
@@ -108,8 +105,19 @@ namespace Frota360.Application.Services
                     DataInclusao = agora
                 }));
 
-            logger.LogInformation("Catálogo padrão de combustível semeado para a empresa {EmpresaId} ({Quantidade} tipos)",
-                empresaId, TiposCombustivelPadrao.Itens.Count);
+            LogCatalogoPadraoDeCombustivelSemeadoParaA(logger, empresaId, TiposCombustivelPadrao.Itens.Count);
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Empresa {Id} ({Nome}) provisionada; convite de admin enviado para {Email}")]
+        private static partial void LogEmpresaProvisionada(ILogger logger, int id, string nome, string email);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Catálogo padrão de manutenção semeado para a empresa {EmpresaId} ({Quantidade} tipos)")]
+        private static partial void LogCatalogoPadraoDeManutencaoSemeadoParaA(ILogger logger, int empresaId, int quantidade);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Catálogo padrão de despesa semeado para a empresa {EmpresaId} ({Quantidade} tipos)")]
+        private static partial void LogCatalogoPadraoDeDespesaSemeadoParaA(ILogger logger, int empresaId, int quantidade);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Catálogo padrão de combustível semeado para a empresa {EmpresaId} ({Quantidade} tipos)")]
+        private static partial void LogCatalogoPadraoDeCombustivelSemeadoParaA(ILogger logger, int empresaId, int quantidade);
     }
 }

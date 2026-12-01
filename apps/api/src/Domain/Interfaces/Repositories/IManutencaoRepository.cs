@@ -14,7 +14,7 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// pela <c>DataPrevista</c>, manutenção feita pela <c>DataRealizacao</c>. <c>ate</c> é
         /// inclusivo (o repositório estende até o fim do dia).
         /// </summary>
-        Task<(IEnumerable<Manutencao> Itens, int Total)> ConsultarAsync(int empresaId, FiltroManutencao filtro);
+        Task<(IReadOnlyList<Manutencao> Itens, int Total)> ConsultarAsync(int empresaId, FiltroManutencao filtro);
 
         /// <summary>
         /// Todas as pendentes da empresa, com veículo e tipo carregados — sem paginação, porque o

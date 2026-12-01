@@ -8,7 +8,7 @@ namespace Frota360.Infrastructure.Repositories
 {
     public class DespesaRepository(Frota360DbContext context) : IDespesaRepository
     {
-        public async Task<(IEnumerable<Despesa> Itens, int Total)> ConsultarAsync(
+        public async Task<(IReadOnlyList<Despesa> Itens, int Total)> ConsultarAsync(
             int empresaId, FiltroDespesa filtro)
         {
             var consulta = Filtrar(ComIncludes(), empresaId, filtro);

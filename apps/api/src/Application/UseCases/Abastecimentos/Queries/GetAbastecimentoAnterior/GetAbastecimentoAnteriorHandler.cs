@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoAnterior
 {
-    public sealed class GetAbastecimentoAnteriorHandler(IAbastecimentoRepository repository,
+    public sealed partial class GetAbastecimentoAnteriorHandler(IAbastecimentoRepository repository,
                                                         ICurrentUserService currentUser,
                                                         ILogger<GetAbastecimentoAnteriorHandler> logger)
         : IQueryHandler<GetAbastecimentoAnteriorQuery, AbastecimentoAnteriorResponse?>
@@ -14,8 +14,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoA
         public async Task<AbastecimentoAnteriorResponse?> HandleAsync(
             GetAbastecimentoAnteriorQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando abastecimento anterior | Veículo {VeiculoId} | Odômetro {Odometro}",
-                query.VeiculoId, query.Odometro);
+            LogBuscandoAbastecimentoAnterior(logger, query.VeiculoId, query.Odometro);
 
             // Sem recorte por motorista: a referência é do veículo. O escopo de empresa continua
             // valendo, e a resposta só carrega data e odômetro (ver AbastecimentoAnteriorResponse).
@@ -24,7 +23,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoA
 
             if (anterior is null)
             {
-                logger.LogInformation("Nenhum abastecimento anterior abaixo de {Odometro} km", query.Odometro);
+                LogNenhumAbastecimentoAnteriorAbaixoDeKm(logger, query.Odometro);
                 return null;
             }
 
@@ -34,5 +33,11 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoA
                 Odometro = anterior.Odometro
             };
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando abastecimento anterior | Veículo {VeiculoId} | Odômetro {Odometro}")]
+        private static partial void LogBuscandoAbastecimentoAnterior(ILogger logger, int veiculoId, int odometro);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Nenhum abastecimento anterior abaixo de {Odometro} km")]
+        private static partial void LogNenhumAbastecimentoAnteriorAbaixoDeKm(ILogger logger, int odometro);
     }
 }

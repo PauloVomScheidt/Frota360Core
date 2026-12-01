@@ -44,7 +44,7 @@ namespace Frota360.Infrastructure.Repositories
             => await context.Usuarios.AsNoTracking()
                 .AnyAsync(u => u.EmpresaId == empresaId && u.CPF == cpf && u.Id != ignorarUsuarioId);
 
-        public async Task<IEnumerable<Usuario>> GetMotoristasByEmpresaAsync(int empresaId)
+        public async Task<IReadOnlyList<Usuario>> GetMotoristasByEmpresaAsync(int empresaId)
             => await context.Usuarios.AsNoTracking()
                 .Where(u => u.EmpresaId == empresaId && u.Role == Domain.Common.Roles.Motorista)
                 .OrderBy(u => u.Nome)

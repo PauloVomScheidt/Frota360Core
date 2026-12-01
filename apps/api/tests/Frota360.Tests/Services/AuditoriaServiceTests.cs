@@ -122,7 +122,10 @@ namespace Frota360.Tests.Services
 
             var service = CriarServico();
 
-            await service.RegistrarAsync(EntidadesAuditadas.Veiculo, AcoesAuditoria.Criou, 1, "Cadastrou um veículo");
+            var excecao = await Record.ExceptionAsync(() =>
+                service.RegistrarAsync(EntidadesAuditadas.Veiculo, AcoesAuditoria.Criou, 1, "Cadastrou um veículo"));
+
+            Assert.Null(excecao);
         }
     }
 }

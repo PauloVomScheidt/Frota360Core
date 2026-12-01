@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposCombustivel.Commands.DeleteTipoCombustivel
 {
-    public sealed class DeleteTipoCombustivelHandler(ITipoCombustivelRepository repository,
+    public sealed partial class DeleteTipoCombustivelHandler(ITipoCombustivelRepository repository,
                                                      IAbastecimentoRepository abastecimentoRepository,
                                                      ICurrentUserService currentUser,
                                                      IAuditoriaService auditoria,
@@ -17,13 +17,13 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.DeleteTipoComb
         {
             try
             {
-                logger.LogInformation("Iniciando remoção do tipo de combustível Id {Id}", command.Id);
+                LogIniciandoRemocaoDoTipoDeCombustivelId(logger, command.Id);
 
                 var tipo = await repository.GetByIdAsync(command.Id, currentUser.EmpresaId);
 
                 if (tipo is null)
                 {
-                    logger.LogWarning("Tentativa de remover tipo de combustível inexistente. Id {Id}", command.Id);
+                    LogTentativaDeRemoverTipoDeCombustivelInexistente(logger, command.Id);
                     return false;
                 }
 
@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.DeleteTipoComb
 
                 await repository.DeleteAsync(tipo);
 
-                logger.LogInformation("Tipo de combustível removido com sucesso. Id {Id}", command.Id);
+                LogTipoDeCombustivelRemovidoComSucesso(logger, command.Id);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoCombustivel, AcoesAuditoria.Excluiu, command.Id,
                     $"Excluiu o tipo de combustível \"{tipo.Nome}\"");
@@ -44,9 +44,21 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.DeleteTipoComb
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao remover tipo de combustível Id {Id}", command.Id);
+                LogErroAoRemoverTipoDeCombustivelId(logger, ex, command.Id);
                 throw;
             }
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do tipo de combustível Id {Id}")]
+        private static partial void LogIniciandoRemocaoDoTipoDeCombustivelId(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover tipo de combustível inexistente. Id {Id}")]
+        private static partial void LogTentativaDeRemoverTipoDeCombustivelInexistente(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de combustível removido com sucesso. Id {Id}")]
+        private static partial void LogTipoDeCombustivelRemovidoComSucesso(ILogger logger, int id);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover tipo de combustível Id {Id}")]
+        private static partial void LogErroAoRemoverTipoDeCombustivelId(ILogger logger, Exception ex, int id);
     }
 }

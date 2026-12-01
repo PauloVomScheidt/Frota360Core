@@ -13,7 +13,7 @@ namespace Frota360.Infrastructure.Services
     /// serviço de terceiro, e derrubar a requisição do usuário porque a Google demorou seria
     /// trocar um recurso ausente por uma tela quebrada.
     /// </summary>
-    public class GoogleRoutesClient(HttpClient httpClient,
+    public partial class GoogleRoutesClient(HttpClient httpClient,
                                     GoogleRoutesSettings settings,
                                     ILogger<GoogleRoutesClient> logger) : IGoogleRoutesClient
     {
@@ -31,7 +31,7 @@ namespace Frota360.Infrastructure.Services
         {
             if (string.IsNullOrWhiteSpace(settings.ApiKey))
             {
-                logger.LogWarning("GoogleRoutes:ApiKey não configurada — cálculo de rota indisponível.");
+                LogGoogleRoutes(logger);
                 return ResultadoCalculoRota.Falha("Chave da Routes API não configurada.");
             }
 
@@ -61,7 +61,7 @@ namespace Frota360.Infrastructure.Services
                 if (!response.IsSuccessStatusCode)
                 {
                     var corpoErro = await response.Content.ReadAsStringAsync(cancellationToken);
-                    logger.LogError("Routes API respondeu {Status} | Corpo: {Corpo}", (int)response.StatusCode, corpoErro);
+                    LogRoutesAPIRespondeu(logger, (int)response.StatusCode, corpoErro);
                     return ResultadoCalculoRota.Falha($"Routes API respondeu {(int)response.StatusCode}.");
                 }
 
@@ -72,18 +72,18 @@ namespace Frota360.Infrastructure.Services
                 // entre estes dois pontos" — pontos em ilhas diferentes, por exemplo.
                 if (rota is null)
                 {
-                    logger.LogInformation("Routes API não encontrou trajeto entre os pontos informados.");
+                    LogRoutesAPINaoEncontrouTrajetoEntreOs(logger);
                     return ResultadoCalculoRota.Falha("Nenhum trajeto encontrado entre os pontos informados.");
                 }
 
                 var duracao = SegundosDe(rota.Duration);
                 if (duracao is null)
                 {
-                    logger.LogError("Duração em formato inesperado na resposta da Routes API: {Duracao}", rota.Duration);
+                    LogDuracaoEmFormatoInesperadoNaRespostaDa(logger, rota.Duration);
                     return ResultadoCalculoRota.Falha("Duração em formato inesperado na resposta da Routes API.");
                 }
 
-                logger.LogInformation("Trajeto calculado: {Metros} m em {Segundos} s", rota.DistanceMeters, duracao);
+                LogTrajetoCalculado(logger, rota.DistanceMeters, duracao);
 
                 return ResultadoCalculoRota.Ok(rota.DistanceMeters, duracao.Value, rota.Polyline?.EncodedPolyline);
             }
@@ -91,17 +91,17 @@ namespace Frota360.Infrastructure.Services
             {
                 // Timeout do HttpClient chega como TaskCanceledException. A guarda separa isso
                 // do cancelamento legítimo da requisição, que não é falha nossa a registrar.
-                logger.LogError(ex, "Timeout ao chamar a Routes API.");
+                LogTimeoutAoChamarARoutesAPI(logger, ex);
                 return ResultadoCalculoRota.Falha("Tempo esgotado ao consultar a Routes API.");
             }
             catch (HttpRequestException ex)
             {
-                logger.LogError(ex, "Falha de rede ao chamar a Routes API.");
+                LogFalhaDeRedeAoChamarARoutes(logger, ex);
                 return ResultadoCalculoRota.Falha("Falha de rede ao consultar a Routes API.");
             }
             catch (JsonException ex)
             {
-                logger.LogError(ex, "Resposta da Routes API em formato inesperado.");
+                LogRespostaDaRoutesAPIEmFormatoInesperado(logger, ex);
                 return ResultadoCalculoRota.Falha("Resposta da Routes API em formato inesperado.");
             }
         }
@@ -128,5 +128,29 @@ namespace Frota360.Infrastructure.Services
         private sealed record RespostaRoutes(List<RotaRoutes>? Routes);
         private sealed record RotaRoutes(int DistanceMeters, string? Duration, PolylineRoutes? Polyline);
         private sealed record PolylineRoutes(string? EncodedPolyline);
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "GoogleRoutes:ApiKey não configurada — cálculo de rota indisponível.")]
+        private static partial void LogGoogleRoutes(ILogger logger);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Routes API respondeu {Status} | Corpo: {Corpo}")]
+        private static partial void LogRoutesAPIRespondeu(ILogger logger, int status, string corpo);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Routes API não encontrou trajeto entre os pontos informados.")]
+        private static partial void LogRoutesAPINaoEncontrouTrajetoEntreOs(ILogger logger);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Duração em formato inesperado na resposta da Routes API: {Duracao}")]
+        private static partial void LogDuracaoEmFormatoInesperadoNaRespostaDa(ILogger logger, string duracao);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Trajeto calculado: {Metros} m em {Segundos} s")]
+        private static partial void LogTrajetoCalculado(ILogger logger, int metros, int? segundos);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Timeout ao chamar a Routes API.")]
+        private static partial void LogTimeoutAoChamarARoutesAPI(ILogger logger, Exception ex);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Falha de rede ao chamar a Routes API.")]
+        private static partial void LogFalhaDeRedeAoChamarARoutes(ILogger logger, Exception ex);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Resposta da Routes API em formato inesperado.")]
+        private static partial void LogRespostaDaRoutesAPIEmFormatoInesperado(ILogger logger, Exception ex);
     }
 }

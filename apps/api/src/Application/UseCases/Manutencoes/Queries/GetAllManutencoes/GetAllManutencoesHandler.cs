@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
 {
-    public sealed class GetAllManutencoesHandler(IManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllManutencoesHandler> logger)
+    public sealed partial class GetAllManutencoesHandler(IManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllManutencoesHandler> logger)
         : IQueryHandler<GetAllManutencoesQuery, ResultadoPaginado<ManutencaoResponse>>
     {
         public async Task<ResultadoPaginado<ManutencaoResponse>> HandleAsync(
@@ -16,8 +16,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
         {
             var f = query.Filtro;
 
-            logger.LogInformation("Buscando manutenções | Página {Pagina} | Veículo {VeiculoId} | Status {Status} | De {De} | Até {Ate}",
-                f.Pagina, f.VeiculoId, f.Status, f.De, f.Ate);
+            LogBuscandoManutencoes(logger, f.Pagina, f.VeiculoId, f.Status, f.De, f.Ate);
 
             // Intervalo invertido devolveria lista vazia sem explicar o porquê. O validator do
             // controller já barra isso, mas a regra fica aqui também: o handler é chamado por
@@ -29,8 +28,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 
-            logger.LogInformation("Foram encontradas {Quantidade} manutenções na página, {Total} no total",
-                itens.Count(), total);
+            LogForamEncontradasManutencoesNaPaginaNoTotal(logger, itens.Count, total);
 
             return new ResultadoPaginado<ManutencaoResponse>
             {
@@ -40,5 +38,11 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
                 Total = total
             };
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando manutenções | Página {Pagina} | Veículo {VeiculoId} | Status {Status} | De {De} | Até {Ate}")]
+        private static partial void LogBuscandoManutencoes(ILogger logger, int pagina, int? veiculoId, Frota360.Domain.Enums.StatusManutencao? status, DateTime? de, DateTime? ate);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontradas {Quantidade} manutenções na página, {Total} no total")]
+        private static partial void LogForamEncontradasManutencoesNaPaginaNoTotal(ILogger logger, int quantidade, int total);
     }
 }

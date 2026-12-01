@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecimento
 {
-    public sealed class CreateAbastecimentoHandler(IAbastecimentoRepository repository,
+    public sealed partial class CreateAbastecimentoHandler(IAbastecimentoRepository repository,
                                                    IVeiculoRepository veiculoRepository,
                                                    IUsuarioRepository usuarioRepository,
                                                    IRotaRepository rotaRepository,
@@ -26,7 +26,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
 
             try
             {
-                logger.LogInformation("Iniciando lançamento de abastecimento do veículo {VeiculoId}", request.VeiculoId);
+                LogIniciandoLancamentoDeAbastecimentoDoVeiculo(logger, request.VeiculoId);
 
                 // Escopado pela empresa: id de outra empresa simplesmente "não existe".
                 var veiculo = await veiculoRepository.GetByIdAsync(request.VeiculoId, currentUser.EmpresaId)
@@ -62,8 +62,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
 
                 var odometroAnterior = await AvancarQuilometragemDoVeiculoAsync(veiculo, request.Odometro);
 
-                logger.LogInformation("Abastecimento lançado com sucesso. Id {Id} | Veículo {VeiculoId} | {Litros} L | R$ {Valor}",
-                    abastecimento.Id, veiculo.Id, request.Litros, valor);
+                LogAbastecimentoLancadoComSucesso(logger, abastecimento.Id, veiculo.Id, request.Litros, valor);
 
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar($"Odômetro do veículo {veiculo.Placa}", odometroAnterior, odometroAnterior is null ? null : request.Odometro)
@@ -82,7 +81,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {
-                logger.LogError(ex, "Erro ao lançar abastecimento do veículo {VeiculoId}", request.VeiculoId);
+                LogErroAoLancarAbastecimentoDoVeiculo(logger, ex, request.VeiculoId);
                 throw;
             }
         }
@@ -156,10 +155,21 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
             veiculo.Quilometragem = odometro;
             await veiculoRepository.UpdateAsync(veiculo);
 
-            logger.LogInformation("Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo abastecimento",
-                veiculo.Id, anterior, odometro);
+            LogQuilometragemDoVeiculoAtualizadaDeParaPelo(logger, veiculo.Id, anterior, odometro);
 
             return anterior;
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando lançamento de abastecimento do veículo {VeiculoId}")]
+        private static partial void LogIniciandoLancamentoDeAbastecimentoDoVeiculo(ILogger logger, int veiculoId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Abastecimento lançado com sucesso. Id {Id} | Veículo {VeiculoId} | {Litros} L | R$ {Valor}")]
+        private static partial void LogAbastecimentoLancadoComSucesso(ILogger logger, int id, int veiculoId, decimal litros, decimal valor);
+
+        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao lançar abastecimento do veículo {VeiculoId}")]
+        private static partial void LogErroAoLancarAbastecimentoDoVeiculo(ILogger logger, Exception ex, int veiculoId);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo abastecimento")]
+        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPelo(ILogger logger, int veiculoId, int anterior, int atual);
     }
 }

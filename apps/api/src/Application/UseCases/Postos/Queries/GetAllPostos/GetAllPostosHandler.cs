@@ -6,20 +6,26 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Postos.Queries.GetAllPostos
 {
-    public sealed class GetAllPostosHandler(IPostoRepository repository,
+    public sealed partial class GetAllPostosHandler(IPostoRepository repository,
                                             ICurrentUserService currentUser,
                                             ILogger<GetAllPostosHandler> logger)
         : IQueryHandler<GetAllPostosQuery, IEnumerable<PostoResponse>>
     {
         public async Task<IEnumerable<PostoResponse>> HandleAsync(GetAllPostosQuery query, CancellationToken cancellationToken = default)
         {
-            logger.LogInformation("Buscando postos | Apenas ativos {ApenasAtivos}", query.ApenasAtivos);
+            LogBuscandoPostos(logger, query.ApenasAtivos);
 
             var postos = await repository.GetAllAsync(currentUser.EmpresaId, query.ApenasAtivos);
 
-            logger.LogInformation("Foram encontrados {Quantidade} postos", postos.Count());
+            LogForamEncontradosPostos(logger, postos.Count);
 
             return postos.Select(p => p.ToResponse());
         }
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando postos | Apenas ativos {ApenasAtivos}")]
+        private static partial void LogBuscandoPostos(ILogger logger, bool apenasAtivos);
+
+        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {Quantidade} postos")]
+        private static partial void LogForamEncontradosPostos(ILogger logger, int quantidade);
     }
 }
