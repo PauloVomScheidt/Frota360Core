@@ -66,9 +66,9 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CalcularRota
             LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando cálculo de rota para a empresa {EmpresaId}");
         private static void LogIniciandoCalculoDeRotaParaAEmpresa(ILogger logger, int empresaId) => _logIniciandoCalculoDeRotaParaAEmpresa(logger, empresaId, null);
 
-        private static readonly Action<ILogger, int, string, Exception?> _logCalculoDeRotaNaoConcluidoParaA =
-            LoggerMessage.Define<int, string>(LogLevel.Warning, default, "Cálculo de rota não concluído para a empresa {EmpresaId}. Motivo: {Motivo}");
-        private static void LogCalculoDeRotaNaoConcluidoParaA(ILogger logger, int empresaId, string motivo) => _logCalculoDeRotaNaoConcluidoParaA(logger, empresaId, motivo, null);
+        private static readonly Action<ILogger, int, string?, Exception?> _logCalculoDeRotaNaoConcluidoParaA =
+            LoggerMessage.Define<int, string?>(LogLevel.Warning, default, "Cálculo de rota não concluído para a empresa {EmpresaId}. Motivo: {Motivo}");
+        private static void LogCalculoDeRotaNaoConcluidoParaA(ILogger logger, int empresaId, string? motivo) => _logCalculoDeRotaNaoConcluidoParaA(logger, empresaId, motivo, null);
 
         private static readonly Action<ILogger, int, int, int, Exception?> _logRotaCalculadaParaAEmpresa =
             LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Rota calculada para a empresa {EmpresaId}: {Metros} m em {Segundos} s");

@@ -176,9 +176,9 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
         private static decimal? PorLitro(int km, decimal litros)
             => km > 0 && litros > 0 ? Math.Round(km / litros, 1, MidpointRounding.AwayFromZero) : null;
 
-        private static readonly Action<ILogger, int?, int?, string, DateTime?, DateTime?, Exception?> _logResumindoCustos =
-            LoggerMessage.Define<int?, int?, string, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo custos | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
-        private static void LogResumindoCustos(ILogger logger, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate) => _logResumindoCustos(logger, veiculoId, motoristaId, origem, de, ate, null);
+        private static readonly Action<ILogger, int?, int?, string?, DateTime?, DateTime?, Exception?> _logResumindoCustos =
+            LoggerMessage.Define<int?, int?, string?, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo custos | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
+        private static void LogResumindoCustos(ILogger logger, int? veiculoId, int? motoristaId, string? origem, DateTime? de, DateTime? ate) => _logResumindoCustos(logger, veiculoId, motoristaId, origem, de, ate, null);
 
         private static readonly Action<ILogger, decimal, int, int, Exception?> _logCustosResumidos =
             LoggerMessage.Define<decimal, int, int>(LogLevel.Information, default, "Custos resumidos. Total {Total} em {Veiculos} veículos, {SemCusto} manutenções sem custo informado");

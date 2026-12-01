@@ -141,9 +141,9 @@ namespace Frota360.Infrastructure.Services
             LoggerMessage.Define(LogLevel.Information, default, "Routes API não encontrou trajeto entre os pontos informados.");
         private static void LogRoutesAPINaoEncontrouTrajetoEntreOs(ILogger logger) => _logRoutesAPINaoEncontrouTrajetoEntreOs(logger, null);
 
-        private static readonly Action<ILogger, string, Exception?> _logDuracaoEmFormatoInesperadoNaRespostaDa =
-            LoggerMessage.Define<string>(LogLevel.Error, default, "Duração em formato inesperado na resposta da Routes API: {Duracao}");
-        private static void LogDuracaoEmFormatoInesperadoNaRespostaDa(ILogger logger, string duracao) => _logDuracaoEmFormatoInesperadoNaRespostaDa(logger, duracao, null);
+        private static readonly Action<ILogger, string?, Exception?> _logDuracaoEmFormatoInesperadoNaRespostaDa =
+            LoggerMessage.Define<string?>(LogLevel.Error, default, "Duração em formato inesperado na resposta da Routes API: {Duracao}");
+        private static void LogDuracaoEmFormatoInesperadoNaRespostaDa(ILogger logger, string? duracao) => _logDuracaoEmFormatoInesperadoNaRespostaDa(logger, duracao, null);
 
         private static readonly Action<ILogger, int, int?, Exception?> _logTrajetoCalculado =
             LoggerMessage.Define<int, int?>(LogLevel.Information, default, "Trajeto calculado: {Metros} m em {Segundos} s");

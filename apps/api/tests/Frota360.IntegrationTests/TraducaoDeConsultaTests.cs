@@ -207,7 +207,7 @@ namespace Frota360.IntegrationTests
             var (intervalo, total) = await repositorio.ConsultarAsync(c.EmpresaId,
                 Filtro(c, de: dia.AddDays(-1), ate: dia.AddDays(1)));
 
-            Assert.Equal(3, intervalo.Count());
+            Assert.Equal(3, intervalo.Count);
             Assert.Equal(3, total);
         }
 
@@ -364,8 +364,8 @@ namespace Frota360.IntegrationTests
             var (p3, _) = await repositorio.ConsultarAsync(c.EmpresaId, Filtro(c, pagina: 3, tamanhoPagina: 2));
 
             Assert.Equal(5, total);           // o total ignora a paginação
-            Assert.Equal(2, p1.Count());
-            Assert.Equal(2, p2.Count());
+            Assert.Equal(2, p1.Count);
+            Assert.Equal(2, p2.Count);
             Assert.Single(p3);                // a última página é a parcial
 
             var ids = p1.Concat(p2).Concat(p3).Select(a => a.Id).ToList();

@@ -35,9 +35,9 @@ namespace Frota360.Application.UseCases.Auditoria.Queries.GetLogsAuditoria
             };
         }
 
-        private static readonly Action<ILogger, int, string, string, int?, Exception?> _logConsultandoAuditoria =
-            LoggerMessage.Define<int, string, string, int?>(LogLevel.Information, default, "Consultando auditoria | Página {Pagina} | Entidade {Entidade} | Ação {Acao} | Usuário {UsuarioId}");
-        private static void LogConsultandoAuditoria(ILogger logger, int pagina, string entidade, string acao, int? usuarioId) => _logConsultandoAuditoria(logger, pagina, entidade, acao, usuarioId, null);
+        private static readonly Action<ILogger, int, string?, string?, int?, Exception?> _logConsultandoAuditoria =
+            LoggerMessage.Define<int, string?, string?, int?>(LogLevel.Information, default, "Consultando auditoria | Página {Pagina} | Entidade {Entidade} | Ação {Acao} | Usuário {UsuarioId}");
+        private static void LogConsultandoAuditoria(ILogger logger, int pagina, string? entidade, string? acao, int? usuarioId) => _logConsultandoAuditoria(logger, pagina, entidade, acao, usuarioId, null);
 
         private static readonly Action<ILogger, int, int, Exception?> _logAuditoriaConsultada =
             LoggerMessage.Define<int, int>(LogLevel.Information, default, "Auditoria consultada. {Quantidade} registros na página, {Total} no total");

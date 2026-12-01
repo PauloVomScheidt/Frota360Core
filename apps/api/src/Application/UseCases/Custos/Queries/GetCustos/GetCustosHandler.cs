@@ -41,9 +41,9 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
             }
         }
 
-        private static readonly Action<ILogger, int, int?, int?, string, DateTime?, DateTime?, Exception?> _logConsultandoCustos =
-            LoggerMessage.Define<int, int?, int?, string, DateTime?, DateTime?>(LogLevel.Information, default, "Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
-        private static void LogConsultandoCustos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate) => _logConsultandoCustos(logger, pagina, veiculoId, motoristaId, origem, de, ate, null);
+        private static readonly Action<ILogger, int, int?, int?, string?, DateTime?, DateTime?, Exception?> _logConsultandoCustos =
+            LoggerMessage.Define<int, int?, int?, string?, DateTime?, DateTime?>(LogLevel.Information, default, "Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
+        private static void LogConsultandoCustos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, string? origem, DateTime? de, DateTime? ate) => _logConsultandoCustos(logger, pagina, veiculoId, motoristaId, origem, de, ate, null);
 
         private static readonly Action<ILogger, int, int, Exception?> _logCustosConsultados =
             LoggerMessage.Define<int, int>(LogLevel.Information, default, "Custos consultados. {Quantidade} lançamentos na página, {Total} no total");
