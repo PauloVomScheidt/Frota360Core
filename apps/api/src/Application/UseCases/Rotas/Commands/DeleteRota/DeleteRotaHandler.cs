@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Commands.DeleteRota
 {
-    public sealed partial class DeleteRotaHandler(IRotaRepository repository,
+    public sealed class DeleteRotaHandler(IRotaRepository repository,
                                           ICurrentUserService currentUser,
                                           IAuditoriaService auditoria,
                                           ILogger<DeleteRotaHandler> logger)
@@ -44,16 +44,20 @@ namespace Frota360.Application.UseCases.Rotas.Commands.DeleteRota
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção da rota Id {Id}")]
-        private static partial void LogIniciandoRemocaoDaRotaId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDaRotaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção da rota Id {Id}");
+        private static void LogIniciandoRemocaoDaRotaId(ILogger logger, int id) => _logIniciandoRemocaoDaRotaId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover rota inexistente. Id {Id}")]
-        private static partial void LogTentativaDeRemoverRotaInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverRotaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover rota inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverRotaInexistente(ILogger logger, int id) => _logTentativaDeRemoverRotaInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Rota removida com sucesso. Id {Id}")]
-        private static partial void LogRotaRemovidaComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logRotaRemovidaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Rota removida com sucesso. Id {Id}");
+        private static void LogRotaRemovidaComSucesso(ILogger logger, int id) => _logRotaRemovidaComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover rota Id {Id}")]
-        private static partial void LogErroAoRemoverRotaId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverRotaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover rota Id {Id}");
+        private static void LogErroAoRemoverRotaId(ILogger logger, Exception ex, int id) => _logErroAoRemoverRotaId(logger, id, ex);
     }
 }

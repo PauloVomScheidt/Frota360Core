@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Queries.GetAllRotas
 {
-    public sealed partial class GetAllRotasHandler(IRotaRepository repository,
+    public sealed class GetAllRotasHandler(IRotaRepository repository,
                                            ICurrentUserService currentUser,
                                            ILogger<GetAllRotasHandler> logger)
         : IQueryHandler<GetAllRotasQuery, ResultadoPaginado<RotaResponse>>
@@ -33,10 +33,12 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetAllRotas
             };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando rotas | Página {Pagina} | Ativo {Ativo}")]
-        private static partial void LogBuscandoRotas(ILogger logger, int pagina, bool? ativo);
+        private static readonly Action<ILogger, int, bool?, Exception?> _logBuscandoRotas =
+            LoggerMessage.Define<int, bool?>(LogLevel.Information, default, "Buscando rotas | Página {Pagina} | Ativo {Ativo}");
+        private static void LogBuscandoRotas(ILogger logger, int pagina, bool? ativo) => _logBuscandoRotas(logger, pagina, ativo, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontradas {Quantidade} rotas na página, {Total} no total")]
-        private static partial void LogForamEncontradasRotasNaPaginaNoTotal(ILogger logger, int quantidade, int total);
+        private static readonly Action<ILogger, int, int, Exception?> _logForamEncontradasRotasNaPaginaNoTotal =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Foram encontradas {Quantidade} rotas na página, {Total} no total");
+        private static void LogForamEncontradasRotasNaPaginaNoTotal(ILogger logger, int quantidade, int total) => _logForamEncontradasRotasNaPaginaNoTotal(logger, quantidade, total, null);
     }
 }

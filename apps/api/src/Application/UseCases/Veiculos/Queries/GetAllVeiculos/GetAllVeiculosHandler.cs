@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Veiculos.Queries.GetAllVeiculos
 {
-    public sealed partial class GetAllVeiculosHandler(IVeiculoRepository repository,
+    public sealed class GetAllVeiculosHandler(IVeiculoRepository repository,
                                               IRotaRepository rotaRepository,
                                               ICurrentUserService currentUser,
                                               ILogger<GetAllVeiculosHandler> logger)
@@ -35,13 +35,16 @@ namespace Frota360.Application.UseCases.Veiculos.Queries.GetAllVeiculos
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando todos os veículos")]
-        private static partial void LogBuscandoTodosOsVeiculos(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logBuscandoTodosOsVeiculos =
+            LoggerMessage.Define(LogLevel.Information, default, "Buscando todos os veículos");
+        private static void LogBuscandoTodosOsVeiculos(ILogger logger) => _logBuscandoTodosOsVeiculos(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {QuantidadeVeiculos} veículos, {QuantidadeEmRota} em rota")]
-        private static partial void LogForamEncontradosVeiculosEmRota(ILogger logger, int quantidadeVeiculos, int quantidadeEmRota);
+        private static readonly Action<ILogger, int, int, Exception?> _logForamEncontradosVeiculosEmRota =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Foram encontrados {QuantidadeVeiculos} veículos, {QuantidadeEmRota} em rota");
+        private static void LogForamEncontradosVeiculosEmRota(ILogger logger, int quantidadeVeiculos, int quantidadeEmRota) => _logForamEncontradosVeiculosEmRota(logger, quantidadeVeiculos, quantidadeEmRota, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao buscar todos os veículos")]
-        private static partial void LogErroAoBuscarTodosOsVeiculos(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logErroAoBuscarTodosOsVeiculos =
+            LoggerMessage.Define(LogLevel.Error, default, "Erro ao buscar todos os veículos");
+        private static void LogErroAoBuscarTodosOsVeiculos(ILogger logger, Exception ex) => _logErroAoBuscarTodosOsVeiculos(logger, ex);
     }
 }

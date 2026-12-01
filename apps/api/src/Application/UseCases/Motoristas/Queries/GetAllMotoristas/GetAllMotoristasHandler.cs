@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Motoristas.Queries.GetAllMotoristas
 {
-    public sealed partial class GetAllMotoristasHandler(IUsuarioRepository repository, ICurrentUserService currentUser, ILogger<GetAllMotoristasHandler> logger)
+    public sealed class GetAllMotoristasHandler(IUsuarioRepository repository, ICurrentUserService currentUser, ILogger<GetAllMotoristasHandler> logger)
         : IQueryHandler<GetAllMotoristasQuery, IEnumerable<MotoristaResponse>>
     {
         public async Task<IEnumerable<MotoristaResponse>> HandleAsync(GetAllMotoristasQuery query, CancellationToken cancellationToken = default)
@@ -20,10 +20,12 @@ namespace Frota360.Application.UseCases.Motoristas.Queries.GetAllMotoristas
             return motoristas.Select(m => m.ToMotoristaResponse());
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando todos os motoristas")]
-        private static partial void LogBuscandoTodosOsMotoristas(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logBuscandoTodosOsMotoristas =
+            LoggerMessage.Define(LogLevel.Information, default, "Buscando todos os motoristas");
+        private static void LogBuscandoTodosOsMotoristas(ILogger logger) => _logBuscandoTodosOsMotoristas(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {QuantidadeMotoristas} motoristas")]
-        private static partial void LogForamEncontradosMotoristas(ILogger logger, int quantidadeMotoristas);
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosMotoristas =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {QuantidadeMotoristas} motoristas");
+        private static void LogForamEncontradosMotoristas(ILogger logger, int quantidadeMotoristas) => _logForamEncontradosMotoristas(logger, quantidadeMotoristas, null);
     }
 }

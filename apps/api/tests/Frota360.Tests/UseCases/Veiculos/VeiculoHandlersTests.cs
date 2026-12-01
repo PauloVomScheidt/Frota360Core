@@ -333,5 +333,15 @@ namespace Frota360.Tests.UseCases.Veiculos
                 Arg.Is<IEnumerable<AlteracaoCampo>>(a =>
                     a.Count() == 1 && a.Single().Campo == "Placa" && a.Single().Para == "XYZ9K87"));
         }
+
+        [Fact]
+        public async Task GetVeiculoById_QuandoNaoExisteNaEmpresa_DeveDevolverNull()
+        {
+            _repository.GetByIdAsync(7, 1).Returns((Veiculo?)null);
+
+            var resultado = await new GetVeiculoByIdHandler(_repository, _rotaRepository, _currentUser, NullLogger<GetVeiculoByIdHandler>.Instance).HandleAsync(new GetVeiculoByIdQuery(7));
+
+            Assert.Null(resultado);
+        }
     }
 }

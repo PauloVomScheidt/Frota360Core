@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposManutencao.Commands.DeleteTipoManutencao
 {
-    public sealed partial class DeleteTipoManutencaoHandler(ITipoManutencaoRepository repository,
+    public sealed class DeleteTipoManutencaoHandler(ITipoManutencaoRepository repository,
                                                     IManutencaoRepository manutencaoRepository,
                                                     ICurrentUserService currentUser,
                                                     IAuditoriaService auditoria,
@@ -49,16 +49,20 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.DeleteTipoManut
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do tipo de manutenção Id {Id}")]
-        private static partial void LogIniciandoRemocaoDoTipoDeManutencaoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDoTipoDeManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção do tipo de manutenção Id {Id}");
+        private static void LogIniciandoRemocaoDoTipoDeManutencaoId(ILogger logger, int id) => _logIniciandoRemocaoDoTipoDeManutencaoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover tipo de manutenção inexistente. Id {Id}")]
-        private static partial void LogTentativaDeRemoverTipoDeManutencaoInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverTipoDeManutencaoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover tipo de manutenção inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverTipoDeManutencaoInexistente(ILogger logger, int id) => _logTentativaDeRemoverTipoDeManutencaoInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de manutenção removido com sucesso. Id {Id}")]
-        private static partial void LogTipoDeManutencaoRemovidoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeManutencaoRemovidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Tipo de manutenção removido com sucesso. Id {Id}");
+        private static void LogTipoDeManutencaoRemovidoComSucesso(ILogger logger, int id) => _logTipoDeManutencaoRemovidoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover tipo de manutenção Id {Id}")]
-        private static partial void LogErroAoRemoverTipoDeManutencaoId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverTipoDeManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover tipo de manutenção Id {Id}");
+        private static void LogErroAoRemoverTipoDeManutencaoId(ILogger logger, Exception ex, int id) => _logErroAoRemoverTipoDeManutencaoId(logger, id, ex);
     }
 }

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById
 {
-    public sealed partial class GetManutencaoByIdHandler(IManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetManutencaoByIdHandler> logger)
+    public sealed class GetManutencaoByIdHandler(IManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetManutencaoByIdHandler> logger)
         : IQueryHandler<GetManutencaoByIdQuery, ManutencaoResponse?>
     {
         public async Task<ManutencaoResponse?> HandleAsync(GetManutencaoByIdQuery query, CancellationToken cancellationToken = default)
@@ -25,10 +25,12 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById
             return manutencao.ToResponse().SemCustoParaMotorista(currentUser);
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando manutenção Id {Id}")]
-        private static partial void LogBuscandoManutencaoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando manutenção Id {Id}");
+        private static void LogBuscandoManutencaoId(ILogger logger, int id) => _logBuscandoManutencaoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Manutenção não encontrada. Id {Id}")]
-        private static partial void LogManutencaoNaoEncontrada(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logManutencaoNaoEncontrada =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Manutenção não encontrada. Id {Id}");
+        private static void LogManutencaoNaoEncontrada(ILogger logger, int id) => _logManutencaoNaoEncontrada(logger, id, null);
     }
 }

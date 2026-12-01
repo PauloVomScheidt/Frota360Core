@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
 {
-    public sealed partial class UpdateDespesaHandler(IDespesaRepository repository,
+    public sealed class UpdateDespesaHandler(IDespesaRepository repository,
                                              IVeiculoRepository veiculoRepository,
                                              ITipoDespesaRepository tipoDespesaRepository,
                                              IUsuarioRepository usuarioRepository,
@@ -102,16 +102,20 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
                 ?? throw new InvalidOperationException($"Motorista {id} não encontrado.");
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização da despesa Id {Id}")]
-        private static partial void LogIniciandoAtualizacaoDaDespesaId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoAtualizacaoDaDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando atualização da despesa Id {Id}");
+        private static void LogIniciandoAtualizacaoDaDespesaId(ILogger logger, int id) => _logIniciandoAtualizacaoDaDespesaId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar despesa inexistente. Id {Id}")]
-        private static partial void LogTentativaDeAtualizarDespesaInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeAtualizarDespesaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de atualizar despesa inexistente. Id {Id}");
+        private static void LogTentativaDeAtualizarDespesaInexistente(ILogger logger, int id) => _logTentativaDeAtualizarDespesaInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Despesa atualizada com sucesso. Id {Id}")]
-        private static partial void LogDespesaAtualizadaComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logDespesaAtualizadaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Despesa atualizada com sucesso. Id {Id}");
+        private static void LogDespesaAtualizadaComSucesso(ILogger logger, int id) => _logDespesaAtualizadaComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar despesa Id {Id}")]
-        private static partial void LogErroAoAtualizarDespesaId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoAtualizarDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao atualizar despesa Id {Id}");
+        private static void LogErroAoAtualizarDespesaId(ILogger logger, Exception ex, int id) => _logErroAoAtualizarDespesaId(logger, id, ex);
     }
 }

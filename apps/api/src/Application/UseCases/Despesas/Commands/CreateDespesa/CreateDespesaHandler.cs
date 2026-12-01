@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
 {
-    public sealed partial class CreateDespesaHandler(IDespesaRepository repository,
+    public sealed class CreateDespesaHandler(IDespesaRepository repository,
                                              IVeiculoRepository veiculoRepository,
                                              ITipoDespesaRepository tipoDespesaRepository,
                                              IUsuarioRepository usuarioRepository,
@@ -93,13 +93,16 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
                 ?? throw new InvalidOperationException($"Motorista {id} não encontrado.");
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando lançamento de despesa | Veículo {VeiculoId} | Tipo {TipoId} | Valor {Valor}")]
-        private static partial void LogIniciandoLancamentoDeDespesa(ILogger logger, int veiculoId, int tipoId, decimal valor);
+        private static readonly Action<ILogger, int, int, decimal, Exception?> _logIniciandoLancamentoDeDespesa =
+            LoggerMessage.Define<int, int, decimal>(LogLevel.Information, default, "Iniciando lançamento de despesa | Veículo {VeiculoId} | Tipo {TipoId} | Valor {Valor}");
+        private static void LogIniciandoLancamentoDeDespesa(ILogger logger, int veiculoId, int tipoId, decimal valor) => _logIniciandoLancamentoDeDespesa(logger, veiculoId, tipoId, valor, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Despesa lançada com sucesso. Id {Id}")]
-        private static partial void LogDespesaLancadaComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logDespesaLancadaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Despesa lançada com sucesso. Id {Id}");
+        private static void LogDespesaLancadaComSucesso(ILogger logger, int id) => _logDespesaLancadaComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao lançar despesa no veículo {VeiculoId}")]
-        private static partial void LogErroAoLancarDespesaNoVeiculo(ILogger logger, Exception ex, int veiculoId);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoLancarDespesaNoVeiculo =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao lançar despesa no veículo {VeiculoId}");
+        private static void LogErroAoLancarDespesaNoVeiculo(ILogger logger, Exception ex, int veiculoId) => _logErroAoLancarDespesaNoVeiculo(logger, veiculoId, ex);
     }
 }

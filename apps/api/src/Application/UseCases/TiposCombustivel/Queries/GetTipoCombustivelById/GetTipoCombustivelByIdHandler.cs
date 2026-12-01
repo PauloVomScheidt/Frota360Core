@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposCombustivel.Queries.GetTipoCombustivelById
 {
-    public sealed partial class GetTipoCombustivelByIdHandler(ITipoCombustivelRepository repository,
+    public sealed class GetTipoCombustivelByIdHandler(ITipoCombustivelRepository repository,
                                                   ICurrentUserService currentUser,
                                                   ILogger<GetTipoCombustivelByIdHandler> logger)
         : IQueryHandler<GetTipoCombustivelByIdQuery, TipoCombustivelResponse?>
@@ -26,10 +26,12 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Queries.GetTipoCombusti
             return tipo.ToResponse();
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando tipo de combustível Id {Id}")]
-        private static partial void LogBuscandoTipoDeCombustivelId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoTipoDeCombustivelId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando tipo de combustível Id {Id}");
+        private static void LogBuscandoTipoDeCombustivelId(ILogger logger, int id) => _logBuscandoTipoDeCombustivelId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tipo de combustível nao encontrado. Id {Id}")]
-        private static partial void LogTipoDeCombustivelNaoEncontrado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeCombustivelNaoEncontrado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tipo de combustível nao encontrado. Id {Id}");
+        private static void LogTipoDeCombustivelNaoEncontrado(ILogger logger, int id) => _logTipoDeCombustivelNaoEncontrado(logger, id, null);
     }
 }

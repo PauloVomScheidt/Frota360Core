@@ -14,7 +14,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
     /// e aproveita o número para manter o veículo atualizado — é o momento em que alguém
     /// olhou o odômetro de verdade.
     /// </summary>
-    public sealed partial class EncerrarRotaHandler(IRotaRepository repository,
+    public sealed class EncerrarRotaHandler(IRotaRepository repository,
                                             IVeiculoRepository veiculoRepository,
                                             ICurrentUserService currentUser,
                                             IAuditoriaService auditoria,
@@ -128,22 +128,28 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
             return (veiculo.Placa, odometroAnterior);
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando encerramento da rota Id {Id}")]
-        private static partial void LogIniciandoEncerramentoDaRotaId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoEncerramentoDaRotaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando encerramento da rota Id {Id}");
+        private static void LogIniciandoEncerramentoDaRotaId(ILogger logger, int id) => _logIniciandoEncerramentoDaRotaId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de encerrar rota inexistente. Id {Id}")]
-        private static partial void LogTentativaDeEncerrarRotaInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeEncerrarRotaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de encerrar rota inexistente. Id {Id}");
+        private static void LogTentativaDeEncerrarRotaInexistente(ILogger logger, int id) => _logTentativaDeEncerrarRotaInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Motorista {MotoristaId} tentou encerrar a rota {Id}, que não é dele")]
-        private static partial void LogMotoristaTentouEncerrarARotaQueNao(ILogger logger, int motoristaId, int id);
+        private static readonly Action<ILogger, int, int, Exception?> _logMotoristaTentouEncerrarARotaQueNao =
+            LoggerMessage.Define<int, int>(LogLevel.Warning, default, "Motorista {MotoristaId} tentou encerrar a rota {Id}, que não é dele");
+        private static void LogMotoristaTentouEncerrarARotaQueNao(ILogger logger, int motoristaId, int id) => _logMotoristaTentouEncerrarARotaQueNao(logger, motoristaId, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Rota encerrada com sucesso. Id {Id} | Percorrido {Km} km")]
-        private static partial void LogRotaEncerradaComSucesso(ILogger logger, int id, int? km);
+        private static readonly Action<ILogger, int, int?, Exception?> _logRotaEncerradaComSucesso =
+            LoggerMessage.Define<int, int?>(LogLevel.Information, default, "Rota encerrada com sucesso. Id {Id} | Percorrido {Km} km");
+        private static void LogRotaEncerradaComSucesso(ILogger logger, int id, int? km) => _logRotaEncerradaComSucesso(logger, id, km, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao encerrar rota Id {Id}")]
-        private static partial void LogErroAoEncerrarRotaId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoEncerrarRotaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao encerrar rota Id {Id}");
+        private static void LogErroAoEncerrarRotaId(ILogger logger, Exception ex, int id) => _logErroAoEncerrarRotaId(logger, id, ex);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo encerramento da rota")]
-        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPelo(ILogger logger, int veiculoId, int anterior, int atual);
+        private static readonly Action<ILogger, int, int, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPelo =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo encerramento da rota");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPelo(ILogger logger, int veiculoId, int anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPelo(logger, veiculoId, anterior, atual, null);
     }
 }

@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa
 {
-    public sealed partial class UpdateTipoDespesaHandler(ITipoDespesaRepository repository,
+    public sealed class UpdateTipoDespesaHandler(ITipoDespesaRepository repository,
                                                  ICurrentUserService currentUser,
                                                  IAuditoriaService auditoria,
                                                  ILogger<UpdateTipoDespesaHandler> logger)
@@ -58,16 +58,20 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização do tipo de despesa Id {Id}")]
-        private static partial void LogIniciandoAtualizacaoDoTipoDeDespesaId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoAtualizacaoDoTipoDeDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando atualização do tipo de despesa Id {Id}");
+        private static void LogIniciandoAtualizacaoDoTipoDeDespesaId(ILogger logger, int id) => _logIniciandoAtualizacaoDoTipoDeDespesaId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar tipo de despesa inexistente. Id {Id}")]
-        private static partial void LogTentativaDeAtualizarTipoDeDespesaInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeAtualizarTipoDeDespesaInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de atualizar tipo de despesa inexistente. Id {Id}");
+        private static void LogTentativaDeAtualizarTipoDeDespesaInexistente(ILogger logger, int id) => _logTentativaDeAtualizarTipoDeDespesaInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de despesa atualizado com sucesso. Id {Id}")]
-        private static partial void LogTipoDeDespesaAtualizadoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeDespesaAtualizadoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Tipo de despesa atualizado com sucesso. Id {Id}");
+        private static void LogTipoDeDespesaAtualizadoComSucesso(ILogger logger, int id) => _logTipoDeDespesaAtualizadoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar tipo de despesa Id {Id}")]
-        private static partial void LogErroAoAtualizarTipoDeDespesaId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoAtualizarTipoDeDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao atualizar tipo de despesa Id {Id}");
+        private static void LogErroAoAtualizarTipoDeDespesaId(ILogger logger, Exception ex, int id) => _logErroAoAtualizarTipoDeDespesaId(logger, id, ex);
     }
 }

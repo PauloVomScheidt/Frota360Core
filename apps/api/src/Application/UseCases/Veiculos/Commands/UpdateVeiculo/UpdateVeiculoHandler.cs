@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
 {
-    public sealed partial class UpdateVeiculoHandler(IVeiculoRepository repository,
+    public sealed class UpdateVeiculoHandler(IVeiculoRepository repository,
                                              IRotaRepository rotaRepository,
                                              ICurrentUserService currentUser,
                                              IAuditoriaService auditoria,
@@ -75,16 +75,20 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização do veículo Id {Id}")]
-        private static partial void LogIniciandoAtualizacaoDoVeiculoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoAtualizacaoDoVeiculoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando atualização do veículo Id {Id}");
+        private static void LogIniciandoAtualizacaoDoVeiculoId(ILogger logger, int id) => _logIniciandoAtualizacaoDoVeiculoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar veículo inexistente. Id {Id}")]
-        private static partial void LogTentativaDeAtualizarVeiculoInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeAtualizarVeiculoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de atualizar veículo inexistente. Id {Id}");
+        private static void LogTentativaDeAtualizarVeiculoInexistente(ILogger logger, int id) => _logTentativaDeAtualizarVeiculoInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Veículo atualizado com sucesso. Id {Id}")]
-        private static partial void LogVeiculoAtualizadoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logVeiculoAtualizadoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Veículo atualizado com sucesso. Id {Id}");
+        private static void LogVeiculoAtualizadoComSucesso(ILogger logger, int id) => _logVeiculoAtualizadoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar veículo Id {Id}")]
-        private static partial void LogErroAoAtualizarVeiculoId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoAtualizarVeiculoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao atualizar veículo Id {Id}");
+        private static void LogErroAoAtualizarVeiculoId(ILogger logger, Exception ex, int id) => _logErroAoAtualizarVeiculoId(logger, id, ex);
     }
 }

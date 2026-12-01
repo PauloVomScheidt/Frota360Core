@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbastecimentos
 {
-    public sealed partial class GetResumoAbastecimentosHandler(IAbastecimentoRepository repository,
+    public sealed class GetResumoAbastecimentosHandler(IAbastecimentoRepository repository,
                                                        ICurrentUserService currentUser,
                                                        ILogger<GetResumoAbastecimentosHandler> logger)
         : IQueryHandler<GetResumoAbastecimentosQuery, ResumoAbastecimentosResponse>
@@ -37,10 +37,12 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
             };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo abastecimentos | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}")]
-        private static partial void LogResumindoAbastecimentos(ILogger logger, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate);
+        private static readonly Action<ILogger, int?, int?, DateTime?, DateTime?, Exception?> _logResumindoAbastecimentos =
+            LoggerMessage.Define<int?, int?, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo abastecimentos | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}");
+        private static void LogResumindoAbastecimentos(ILogger logger, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate) => _logResumindoAbastecimentos(logger, veiculoId, motoristaId, de, ate, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumo: {Quantidade} lançamentos somando {ValorTotal}")]
-        private static partial void LogResumo(ILogger logger, int quantidade, decimal valorTotal);
+        private static readonly Action<ILogger, int, decimal, Exception?> _logResumo =
+            LoggerMessage.Define<int, decimal>(LogLevel.Information, default, "Resumo: {Quantidade} lançamentos somando {ValorTotal}");
+        private static void LogResumo(ILogger logger, int quantidade, decimal valorTotal) => _logResumo(logger, quantidade, valorTotal, null);
     }
 }

@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
 {
-    public sealed partial class GetCustosHandler(ICustoRepository repository,
+    public sealed class GetCustosHandler(ICustoRepository repository,
                                          ICurrentUserService currentUser,
                                          ILogger<GetCustosHandler> logger)
         : IQueryHandler<GetCustosQuery, ResultadoPaginado<LancamentoCustoResponse>>
@@ -41,13 +41,16 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetCustos
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}")]
-        private static partial void LogConsultandoCustos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate);
+        private static readonly Action<ILogger, int, int?, int?, string, DateTime?, DateTime?, Exception?> _logConsultandoCustos =
+            LoggerMessage.Define<int, int?, int?, string, DateTime?, DateTime?>(LogLevel.Information, default, "Consultando custos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
+        private static void LogConsultandoCustos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate) => _logConsultandoCustos(logger, pagina, veiculoId, motoristaId, origem, de, ate, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Custos consultados. {Quantidade} lançamentos na página, {Total} no total")]
-        private static partial void LogCustosConsultados(ILogger logger, int quantidade, int total);
+        private static readonly Action<ILogger, int, int, Exception?> _logCustosConsultados =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Custos consultados. {Quantidade} lançamentos na página, {Total} no total");
+        private static void LogCustosConsultados(ILogger logger, int quantidade, int total) => _logCustosConsultados(logger, quantidade, total, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao consultar custos")]
-        private static partial void LogErroAoConsultarCustos(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logErroAoConsultarCustos =
+            LoggerMessage.Define(LogLevel.Error, default, "Erro ao consultar custos");
+        private static void LogErroAoConsultarCustos(ILogger logger, Exception ex) => _logErroAoConsultarCustos(logger, ex);
     }
 }

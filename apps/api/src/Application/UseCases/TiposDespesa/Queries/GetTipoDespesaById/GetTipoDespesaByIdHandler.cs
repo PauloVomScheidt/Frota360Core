@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposDespesa.Queries.GetTipoDespesaById
 {
-    public sealed partial class GetTipoDespesaByIdHandler(ITipoDespesaRepository repository,
+    public sealed class GetTipoDespesaByIdHandler(ITipoDespesaRepository repository,
                                                   ICurrentUserService currentUser,
                                                   ILogger<GetTipoDespesaByIdHandler> logger)
         : IQueryHandler<GetTipoDespesaByIdQuery, TipoDespesaResponse?>
@@ -26,10 +26,12 @@ namespace Frota360.Application.UseCases.TiposDespesa.Queries.GetTipoDespesaById
             return tipo.ToResponse();
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando tipo de despesa Id {Id}")]
-        private static partial void LogBuscandoTipoDeDespesaId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoTipoDeDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando tipo de despesa Id {Id}");
+        private static void LogBuscandoTipoDeDespesaId(ILogger logger, int id) => _logBuscandoTipoDeDespesaId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tipo de despesa nao encontrado. Id {Id}")]
-        private static partial void LogTipoDeDespesaNaoEncontrado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeDespesaNaoEncontrado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tipo de despesa nao encontrado. Id {Id}");
+        private static void LogTipoDeDespesaNaoEncontrado(ILogger logger, int id) => _logTipoDeDespesaNaoEncontrado(logger, id, null);
     }
 }

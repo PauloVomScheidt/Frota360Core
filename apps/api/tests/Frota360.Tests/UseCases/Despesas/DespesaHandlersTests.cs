@@ -5,6 +5,7 @@ using Frota360.Application.UseCases.Despesas.Commands.DeleteDespesa;
 using Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa;
 using Frota360.Application.UseCases.Despesas.Queries.GetAllDespesas;
 using Frota360.Application.UseCases.Despesas.Queries.GetResumoDespesas;
+using Frota360.Application.UseCases.Despesas.Queries.GetDespesaById;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Interfaces.Repositories;
@@ -390,6 +391,27 @@ namespace Frota360.Tests.UseCases.Despesas
             await Assert.ThrowsAsync<InvalidOperationException>(
                 () => handler.HandleAsync(new GetAllDespesasQuery(Consulta(
                     de: new DateTime(2026, 9, 30), ate: new DateTime(2026, 9, 1)))));
+        }
+
+        [Fact]
+        public async Task GetDespesaById_QuandoExiste_DeveDevolverOMapeamento()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovaDespesa(7));
+
+            var resultado = await new GetDespesaByIdHandler(_repository, _currentUser, NullLogger<GetDespesaByIdHandler>.Instance).HandleAsync(new GetDespesaByIdQuery(7));
+
+            Assert.NotNull(resultado);
+            Assert.Equal(7, resultado.Id);
+        }
+
+        [Fact]
+        public async Task GetDespesaById_QuandoNaoExisteNaEmpresa_DeveDevolverNull()
+        {
+            _repository.GetByIdAsync(7, 1).Returns((Despesa?)null);
+
+            var resultado = await new GetDespesaByIdHandler(_repository, _currentUser, NullLogger<GetDespesaByIdHandler>.Instance).HandleAsync(new GetDespesaByIdQuery(7));
+
+            Assert.Null(resultado);
         }
     }
 }

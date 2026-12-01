@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecimento
 {
-    public sealed partial class UpdateAbastecimentoHandler(IAbastecimentoRepository repository,
+    public sealed class UpdateAbastecimentoHandler(IAbastecimentoRepository repository,
                                                    IVeiculoRepository veiculoRepository,
                                                    ITipoCombustivelRepository tipoCombustivelRepository,
                                                    IPostoRepository postoRepository,
@@ -134,22 +134,28 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
             LogQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, odometro);
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando correção do abastecimento Id {Id}")]
-        private static partial void LogIniciandoCorrecaoDoAbastecimentoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoCorrecaoDoAbastecimentoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando correção do abastecimento Id {Id}");
+        private static void LogIniciandoCorrecaoDoAbastecimentoId(ILogger logger, int id) => _logIniciandoCorrecaoDoAbastecimentoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de corrigir abastecimento inexistente. Id {Id}")]
-        private static partial void LogTentativaDeCorrigirAbastecimentoInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeCorrigirAbastecimentoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de corrigir abastecimento inexistente. Id {Id}");
+        private static void LogTentativaDeCorrigirAbastecimentoInexistente(ILogger logger, int id) => _logTentativaDeCorrigirAbastecimentoInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Motorista {UsuarioId} tentou corrigir o abastecimento {Id}, que não é dele")]
-        private static partial void LogMotoristaTentouCorrigirOAbastecimentoQueNao(ILogger logger, int usuarioId, int id);
+        private static readonly Action<ILogger, int, int, Exception?> _logMotoristaTentouCorrigirOAbastecimentoQueNao =
+            LoggerMessage.Define<int, int>(LogLevel.Warning, default, "Motorista {UsuarioId} tentou corrigir o abastecimento {Id}, que não é dele");
+        private static void LogMotoristaTentouCorrigirOAbastecimentoQueNao(ILogger logger, int usuarioId, int id) => _logMotoristaTentouCorrigirOAbastecimentoQueNao(logger, usuarioId, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Abastecimento corrigido com sucesso. Id {Id}")]
-        private static partial void LogAbastecimentoCorrigidoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logAbastecimentoCorrigidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Abastecimento corrigido com sucesso. Id {Id}");
+        private static void LogAbastecimentoCorrigidoComSucesso(ILogger logger, int id) => _logAbastecimentoCorrigidoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao corrigir abastecimento Id {Id}")]
-        private static partial void LogErroAoCorrigirAbastecimentoId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoCorrigirAbastecimentoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao corrigir abastecimento Id {Id}");
+        private static void LogErroAoCorrigirAbastecimentoId(ILogger logger, Exception ex, int id) => _logErroAoCorrigirAbastecimentoId(logger, id, ex);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela correção do abastecimento")]
-        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int anterior, int atual);
+        private static readonly Action<ILogger, int, int, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPela =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela correção do abastecimento");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, atual, null);
     }
 }

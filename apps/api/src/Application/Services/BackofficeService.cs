@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.Services
 {
-    public partial class BackofficeService(IEmpresaRepository empresaRepository,
+    public class BackofficeService(IEmpresaRepository empresaRepository,
                                    IConviteService conviteService,
                                    ITipoManutencaoRepository tipoManutencaoRepository,
                                    ITipoDespesaRepository tipoDespesaRepository,
@@ -108,16 +108,20 @@ namespace Frota360.Application.Services
             LogCatalogoPadraoDeCombustivelSemeadoParaA(logger, empresaId, TiposCombustivelPadrao.Itens.Count);
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Empresa {Id} ({Nome}) provisionada; convite de admin enviado para {Email}")]
-        private static partial void LogEmpresaProvisionada(ILogger logger, int id, string nome, string email);
+        private static readonly Action<ILogger, int, string, string, Exception?> _logEmpresaProvisionada =
+            LoggerMessage.Define<int, string, string>(LogLevel.Information, default, "Empresa {Id} ({Nome}) provisionada; convite de admin enviado para {Email}");
+        private static void LogEmpresaProvisionada(ILogger logger, int id, string nome, string email) => _logEmpresaProvisionada(logger, id, nome, email, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Catálogo padrão de manutenção semeado para a empresa {EmpresaId} ({Quantidade} tipos)")]
-        private static partial void LogCatalogoPadraoDeManutencaoSemeadoParaA(ILogger logger, int empresaId, int quantidade);
+        private static readonly Action<ILogger, int, int, Exception?> _logCatalogoPadraoDeManutencaoSemeadoParaA =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Catálogo padrão de manutenção semeado para a empresa {EmpresaId} ({Quantidade} tipos)");
+        private static void LogCatalogoPadraoDeManutencaoSemeadoParaA(ILogger logger, int empresaId, int quantidade) => _logCatalogoPadraoDeManutencaoSemeadoParaA(logger, empresaId, quantidade, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Catálogo padrão de despesa semeado para a empresa {EmpresaId} ({Quantidade} tipos)")]
-        private static partial void LogCatalogoPadraoDeDespesaSemeadoParaA(ILogger logger, int empresaId, int quantidade);
+        private static readonly Action<ILogger, int, int, Exception?> _logCatalogoPadraoDeDespesaSemeadoParaA =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Catálogo padrão de despesa semeado para a empresa {EmpresaId} ({Quantidade} tipos)");
+        private static void LogCatalogoPadraoDeDespesaSemeadoParaA(ILogger logger, int empresaId, int quantidade) => _logCatalogoPadraoDeDespesaSemeadoParaA(logger, empresaId, quantidade, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Catálogo padrão de combustível semeado para a empresa {EmpresaId} ({Quantidade} tipos)")]
-        private static partial void LogCatalogoPadraoDeCombustivelSemeadoParaA(ILogger logger, int empresaId, int quantidade);
+        private static readonly Action<ILogger, int, int, Exception?> _logCatalogoPadraoDeCombustivelSemeadoParaA =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Catálogo padrão de combustível semeado para a empresa {EmpresaId} ({Quantidade} tipos)");
+        private static void LogCatalogoPadraoDeCombustivelSemeadoParaA(ILogger logger, int empresaId, int quantidade) => _logCatalogoPadraoDeCombustivelSemeadoParaA(logger, empresaId, quantidade, null);
     }
 }

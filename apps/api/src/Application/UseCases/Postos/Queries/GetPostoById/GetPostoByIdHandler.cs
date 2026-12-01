@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Postos.Queries.GetPostoById
 {
-    public sealed partial class GetPostoByIdHandler(IPostoRepository repository,
+    public sealed class GetPostoByIdHandler(IPostoRepository repository,
                                             ICurrentUserService currentUser,
                                             ILogger<GetPostoByIdHandler> logger)
         : IQueryHandler<GetPostoByIdQuery, PostoResponse?>
@@ -26,10 +26,12 @@ namespace Frota360.Application.UseCases.Postos.Queries.GetPostoById
             return posto.ToResponse();
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando posto Id {Id}")]
-        private static partial void LogBuscandoPostoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoPostoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando posto Id {Id}");
+        private static void LogBuscandoPostoId(ILogger logger, int id) => _logBuscandoPostoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Posto nao encontrado. Id {Id}")]
-        private static partial void LogPostoNaoEncontrado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logPostoNaoEncontrado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Posto nao encontrado. Id {Id}");
+        private static void LogPostoNaoEncontrado(ILogger logger, int id) => _logPostoNaoEncontrado(logger, id, null);
     }
 }

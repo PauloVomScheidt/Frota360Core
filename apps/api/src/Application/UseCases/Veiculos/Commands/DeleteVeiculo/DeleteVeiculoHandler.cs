@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
 {
-    public sealed partial class DeleteVeiculoHandler(IVeiculoRepository repository,
+    public sealed class DeleteVeiculoHandler(IVeiculoRepository repository,
                                              IRotaRepository rotaRepository,
                                              IAbastecimentoRepository abastecimentoRepository,
                                              IDespesaRepository despesaRepository,
@@ -64,16 +64,20 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do veículo Id {Id}")]
-        private static partial void LogIniciandoRemocaoDoVeiculoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDoVeiculoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção do veículo Id {Id}");
+        private static void LogIniciandoRemocaoDoVeiculoId(ILogger logger, int id) => _logIniciandoRemocaoDoVeiculoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover veículo inexistente. Id {Id}")]
-        private static partial void LogTentativaDeRemoverVeiculoInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverVeiculoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover veículo inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverVeiculoInexistente(ILogger logger, int id) => _logTentativaDeRemoverVeiculoInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Veículo removido com sucesso. Id {Id}")]
-        private static partial void LogVeiculoRemovidoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logVeiculoRemovidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Veículo removido com sucesso. Id {Id}");
+        private static void LogVeiculoRemovidoComSucesso(ILogger logger, int id) => _logVeiculoRemovidoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover veículo Id {Id}")]
-        private static partial void LogErroAoRemoverVeiculoId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverVeiculoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover veículo Id {Id}");
+        private static void LogErroAoRemoverVeiculoId(ILogger logger, Exception ex, int id) => _logErroAoRemoverVeiculoId(logger, id, ex);
     }
 }

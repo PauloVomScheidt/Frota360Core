@@ -8,7 +8,7 @@ using System.Net.Http.Json;
 namespace Frota360.Infrastructure.Services
 {
     /// <summary>Envio de e-mail transacional via Resend (https://resend.com).</summary>
-    public partial class ResendEmailService(HttpClient httpClient,
+    public class ResendEmailService(HttpClient httpClient,
                                     IConfiguration configuration,
                                     ILogger<ResendEmailService> logger) : IEmailService
     {
@@ -51,10 +51,12 @@ namespace Frota360.Infrastructure.Services
             LogEMailEnviadoPara(logger, para, assunto);
         }
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Falha ao enviar e-mail via Resend. Status {Status} | Resposta: {Corpo}")]
-        private static partial void LogFalhaAoEnviarEMailViaResend(ILogger logger, int status, string corpo);
+        private static readonly Action<ILogger, int, string, Exception?> _logFalhaAoEnviarEMailViaResend =
+            LoggerMessage.Define<int, string>(LogLevel.Error, default, "Falha ao enviar e-mail via Resend. Status {Status} | Resposta: {Corpo}");
+        private static void LogFalhaAoEnviarEMailViaResend(ILogger logger, int status, string corpo) => _logFalhaAoEnviarEMailViaResend(logger, status, corpo, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "E-mail enviado para {Para} | Assunto: {Assunto}")]
-        private static partial void LogEMailEnviadoPara(ILogger logger, string para, string assunto);
+        private static readonly Action<ILogger, string, string, Exception?> _logEMailEnviadoPara =
+            LoggerMessage.Define<string, string>(LogLevel.Information, default, "E-mail enviado para {Para} | Assunto: {Assunto}");
+        private static void LogEMailEnviadoPara(ILogger logger, string para, string assunto) => _logEMailEnviadoPara(logger, para, assunto, null);
     }
 }

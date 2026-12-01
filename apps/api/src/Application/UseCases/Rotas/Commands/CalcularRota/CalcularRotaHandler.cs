@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Commands.CalcularRota
 {
-    public sealed partial class CalcularRotaHandler(IGoogleRoutesClient routesClient,
+    public sealed class CalcularRotaHandler(IGoogleRoutesClient routesClient,
                                             ICurrentUserService currentUser,
                                             IAuditoriaService auditoria,
                                             ILogger<CalcularRotaHandler> logger)
@@ -62,16 +62,20 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CalcularRota
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando cálculo de rota para a empresa {EmpresaId}")]
-        private static partial void LogIniciandoCalculoDeRotaParaAEmpresa(ILogger logger, int empresaId);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoCalculoDeRotaParaAEmpresa =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando cálculo de rota para a empresa {EmpresaId}");
+        private static void LogIniciandoCalculoDeRotaParaAEmpresa(ILogger logger, int empresaId) => _logIniciandoCalculoDeRotaParaAEmpresa(logger, empresaId, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Cálculo de rota não concluído para a empresa {EmpresaId}. Motivo: {Motivo}")]
-        private static partial void LogCalculoDeRotaNaoConcluidoParaA(ILogger logger, int empresaId, string motivo);
+        private static readonly Action<ILogger, int, string, Exception?> _logCalculoDeRotaNaoConcluidoParaA =
+            LoggerMessage.Define<int, string>(LogLevel.Warning, default, "Cálculo de rota não concluído para a empresa {EmpresaId}. Motivo: {Motivo}");
+        private static void LogCalculoDeRotaNaoConcluidoParaA(ILogger logger, int empresaId, string motivo) => _logCalculoDeRotaNaoConcluidoParaA(logger, empresaId, motivo, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Rota calculada para a empresa {EmpresaId}: {Metros} m em {Segundos} s")]
-        private static partial void LogRotaCalculadaParaAEmpresa(ILogger logger, int empresaId, int metros, int segundos);
+        private static readonly Action<ILogger, int, int, int, Exception?> _logRotaCalculadaParaAEmpresa =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Rota calculada para a empresa {EmpresaId}: {Metros} m em {Segundos} s");
+        private static void LogRotaCalculadaParaAEmpresa(ILogger logger, int empresaId, int metros, int segundos) => _logRotaCalculadaParaAEmpresa(logger, empresaId, metros, segundos, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao calcular rota para a empresa {EmpresaId}")]
-        private static partial void LogErroAoCalcularRotaParaAEmpresa(ILogger logger, Exception ex, int empresaId);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoCalcularRotaParaAEmpresa =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao calcular rota para a empresa {EmpresaId}");
+        private static void LogErroAoCalcularRotaParaAEmpresa(ILogger logger, Exception ex, int empresaId) => _logErroAoCalcularRotaParaAEmpresa(logger, empresaId, ex);
     }
 }

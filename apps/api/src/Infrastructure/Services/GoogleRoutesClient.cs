@@ -13,7 +13,7 @@ namespace Frota360.Infrastructure.Services
     /// serviço de terceiro, e derrubar a requisição do usuário porque a Google demorou seria
     /// trocar um recurso ausente por uma tela quebrada.
     /// </summary>
-    public partial class GoogleRoutesClient(HttpClient httpClient,
+    public class GoogleRoutesClient(HttpClient httpClient,
                                     GoogleRoutesSettings settings,
                                     ILogger<GoogleRoutesClient> logger) : IGoogleRoutesClient
     {
@@ -129,28 +129,36 @@ namespace Frota360.Infrastructure.Services
         private sealed record RotaRoutes(int DistanceMeters, string? Duration, PolylineRoutes? Polyline);
         private sealed record PolylineRoutes(string? EncodedPolyline);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "GoogleRoutes:ApiKey não configurada — cálculo de rota indisponível.")]
-        private static partial void LogGoogleRoutes(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logGoogleRoutes =
+            LoggerMessage.Define(LogLevel.Warning, default, "GoogleRoutes:ApiKey não configurada — cálculo de rota indisponível.");
+        private static void LogGoogleRoutes(ILogger logger) => _logGoogleRoutes(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Routes API respondeu {Status} | Corpo: {Corpo}")]
-        private static partial void LogRoutesAPIRespondeu(ILogger logger, int status, string corpo);
+        private static readonly Action<ILogger, int, string, Exception?> _logRoutesAPIRespondeu =
+            LoggerMessage.Define<int, string>(LogLevel.Error, default, "Routes API respondeu {Status} | Corpo: {Corpo}");
+        private static void LogRoutesAPIRespondeu(ILogger logger, int status, string corpo) => _logRoutesAPIRespondeu(logger, status, corpo, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Routes API não encontrou trajeto entre os pontos informados.")]
-        private static partial void LogRoutesAPINaoEncontrouTrajetoEntreOs(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logRoutesAPINaoEncontrouTrajetoEntreOs =
+            LoggerMessage.Define(LogLevel.Information, default, "Routes API não encontrou trajeto entre os pontos informados.");
+        private static void LogRoutesAPINaoEncontrouTrajetoEntreOs(ILogger logger) => _logRoutesAPINaoEncontrouTrajetoEntreOs(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Duração em formato inesperado na resposta da Routes API: {Duracao}")]
-        private static partial void LogDuracaoEmFormatoInesperadoNaRespostaDa(ILogger logger, string duracao);
+        private static readonly Action<ILogger, string, Exception?> _logDuracaoEmFormatoInesperadoNaRespostaDa =
+            LoggerMessage.Define<string>(LogLevel.Error, default, "Duração em formato inesperado na resposta da Routes API: {Duracao}");
+        private static void LogDuracaoEmFormatoInesperadoNaRespostaDa(ILogger logger, string duracao) => _logDuracaoEmFormatoInesperadoNaRespostaDa(logger, duracao, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Trajeto calculado: {Metros} m em {Segundos} s")]
-        private static partial void LogTrajetoCalculado(ILogger logger, int metros, int? segundos);
+        private static readonly Action<ILogger, int, int?, Exception?> _logTrajetoCalculado =
+            LoggerMessage.Define<int, int?>(LogLevel.Information, default, "Trajeto calculado: {Metros} m em {Segundos} s");
+        private static void LogTrajetoCalculado(ILogger logger, int metros, int? segundos) => _logTrajetoCalculado(logger, metros, segundos, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Timeout ao chamar a Routes API.")]
-        private static partial void LogTimeoutAoChamarARoutesAPI(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logTimeoutAoChamarARoutesAPI =
+            LoggerMessage.Define(LogLevel.Error, default, "Timeout ao chamar a Routes API.");
+        private static void LogTimeoutAoChamarARoutesAPI(ILogger logger, Exception ex) => _logTimeoutAoChamarARoutesAPI(logger, ex);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Falha de rede ao chamar a Routes API.")]
-        private static partial void LogFalhaDeRedeAoChamarARoutes(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logFalhaDeRedeAoChamarARoutes =
+            LoggerMessage.Define(LogLevel.Error, default, "Falha de rede ao chamar a Routes API.");
+        private static void LogFalhaDeRedeAoChamarARoutes(ILogger logger, Exception ex) => _logFalhaDeRedeAoChamarARoutes(logger, ex);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Resposta da Routes API em formato inesperado.")]
-        private static partial void LogRespostaDaRoutesAPIEmFormatoInesperado(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logRespostaDaRoutesAPIEmFormatoInesperado =
+            LoggerMessage.Define(LogLevel.Error, default, "Resposta da Routes API em formato inesperado.");
+        private static void LogRespostaDaRoutesAPIEmFormatoInesperado(ILogger logger, Exception ex) => _logRespostaDaRoutesAPIEmFormatoInesperado(logger, ex);
     }
 }

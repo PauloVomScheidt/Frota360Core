@@ -17,7 +17,7 @@ namespace Frota360.Api
     /// dia em que houver mais de uma réplica, duas instâncias subindo juntas disputariam a
     /// mesma migration e este método precisará de trava (advisory lock do Postgres).
     /// </summary>
-    public static partial class MigracaoDeBanco
+    public static class MigracaoDeBanco
     {
         // O depends_on: service_healthy do compose só segura a PRIMEIRA subida. Se o Postgres
         // reiniciar depois, a API sobe sem ele de pé — e com restart: unless-stopped isso
@@ -75,22 +75,28 @@ namespace Frota360.Api
             LogMigrationsAplicadasComSucessoNaUltimaTentativa(app.Logger);
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Migrations no boot desativadas em {Ambiente}: use 'dotnet ef database update'.")]
-        private static partial void LogMigrationsNoBootDesativadasEm(ILogger logger, string ambiente);
+        private static readonly Action<ILogger, string, Exception?> _logMigrationsNoBootDesativadasEm =
+            LoggerMessage.Define<string>(LogLevel.Information, default, "Migrations no boot desativadas em {Ambiente}: use 'dotnet ef database update'.");
+        private static void LogMigrationsNoBootDesativadasEm(ILogger logger, string ambiente) => _logMigrationsNoBootDesativadasEm(logger, ambiente, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Banco já está atualizado, nenhuma migration pendente.")]
-        private static partial void LogBancoJaEstaAtualizadoNenhumaMigrationPendente(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logBancoJaEstaAtualizadoNenhumaMigrationPendente =
+            LoggerMessage.Define(LogLevel.Information, default, "Banco já está atualizado, nenhuma migration pendente.");
+        private static void LogBancoJaEstaAtualizadoNenhumaMigrationPendente(ILogger logger) => _logBancoJaEstaAtualizadoNenhumaMigrationPendente(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Aplicando {Total} migration(s) pendente(s): {Migrations}")]
-        private static partial void LogAplicandoMigrationSPendenteS(ILogger logger, int total, IEnumerable<string> migrations);
+        private static readonly Action<ILogger, int, IEnumerable<string>, Exception?> _logAplicandoMigrationSPendenteS =
+            LoggerMessage.Define<int, IEnumerable<string>>(LogLevel.Information, default, "Aplicando {Total} migration(s) pendente(s): {Migrations}");
+        private static void LogAplicandoMigrationSPendenteS(ILogger logger, int total, IEnumerable<string> migrations) => _logAplicandoMigrationSPendenteS(logger, total, migrations, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Migrations aplicadas com sucesso.")]
-        private static partial void LogMigrationsAplicadasComSucesso(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logMigrationsAplicadasComSucesso =
+            LoggerMessage.Define(LogLevel.Information, default, "Migrations aplicadas com sucesso.");
+        private static void LogMigrationsAplicadasComSucesso(ILogger logger) => _logMigrationsAplicadasComSucesso(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Falha ao aplicar migrations (tentativa {Tentativa}/{Total}). Nova tentativa em {Espera}s.")]
-        private static partial void LogFalhaAoAplicarMigrationsTentativa(ILogger logger, Exception ex, int tentativa, int total, double espera);
+        private static readonly Action<ILogger, int, int, double, Exception?> _logFalhaAoAplicarMigrationsTentativa =
+            LoggerMessage.Define<int, int, double>(LogLevel.Warning, default, "Falha ao aplicar migrations (tentativa {Tentativa}/{Total}). Nova tentativa em {Espera}s.");
+        private static void LogFalhaAoAplicarMigrationsTentativa(ILogger logger, Exception ex, int tentativa, int total, double espera) => _logFalhaAoAplicarMigrationsTentativa(logger, tentativa, total, espera, ex);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Migrations aplicadas com sucesso na última tentativa.")]
-        private static partial void LogMigrationsAplicadasComSucessoNaUltimaTentativa(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logMigrationsAplicadasComSucessoNaUltimaTentativa =
+            LoggerMessage.Define(LogLevel.Information, default, "Migrations aplicadas com sucesso na última tentativa.");
+        private static void LogMigrationsAplicadasComSucessoNaUltimaTentativa(ILogger logger) => _logMigrationsAplicadasComSucessoNaUltimaTentativa(logger, null);
     }
 }

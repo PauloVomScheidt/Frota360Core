@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Postos.Queries.GetAllPostos
 {
-    public sealed partial class GetAllPostosHandler(IPostoRepository repository,
+    public sealed class GetAllPostosHandler(IPostoRepository repository,
                                             ICurrentUserService currentUser,
                                             ILogger<GetAllPostosHandler> logger)
         : IQueryHandler<GetAllPostosQuery, IEnumerable<PostoResponse>>
@@ -22,10 +22,12 @@ namespace Frota360.Application.UseCases.Postos.Queries.GetAllPostos
             return postos.Select(p => p.ToResponse());
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando postos | Apenas ativos {ApenasAtivos}")]
-        private static partial void LogBuscandoPostos(ILogger logger, bool apenasAtivos);
+        private static readonly Action<ILogger, bool, Exception?> _logBuscandoPostos =
+            LoggerMessage.Define<bool>(LogLevel.Information, default, "Buscando postos | Apenas ativos {ApenasAtivos}");
+        private static void LogBuscandoPostos(ILogger logger, bool apenasAtivos) => _logBuscandoPostos(logger, apenasAtivos, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {Quantidade} postos")]
-        private static partial void LogForamEncontradosPostos(ILogger logger, int quantidade);
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosPostos =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {Quantidade} postos");
+        private static void LogForamEncontradosPostos(ILogger logger, int quantidade) => _logForamEncontradosPostos(logger, quantidade, null);
     }
 }

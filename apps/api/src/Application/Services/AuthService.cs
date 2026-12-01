@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.Services
 {
-    public partial class AuthService(IUsuarioRepository repository,
+    public class AuthService(IUsuarioRepository repository,
                              IEmpresaRepository empresaRepository,
                              ITokenService tokenService,
                              IEmailService emailService,
@@ -191,55 +191,72 @@ namespace Frota360.Application.Services
             return refreshToken;
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Tentativa de login para o email {Email}")]
-        private static partial void LogTentativaDeLoginParaOEmail(ILogger logger, string email);
+        private static readonly Action<ILogger, string, Exception?> _logTentativaDeLoginParaOEmail =
+            LoggerMessage.Define<string>(LogLevel.Information, default, "Tentativa de login para o email {Email}");
+        private static void LogTentativaDeLoginParaOEmail(ILogger logger, string email) => _logTentativaDeLoginParaOEmail(logger, email, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de login com usuário inexistente. Email {Email}")]
-        private static partial void LogTentativaDeLoginComUsuarioInexistente(ILogger logger, string email);
+        private static readonly Action<ILogger, string, Exception?> _logTentativaDeLoginComUsuarioInexistente =
+            LoggerMessage.Define<string>(LogLevel.Warning, default, "Tentativa de login com usuário inexistente. Email {Email}");
+        private static void LogTentativaDeLoginComUsuarioInexistente(ILogger logger, string email) => _logTentativaDeLoginComUsuarioInexistente(logger, email, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de login de usuário desativado. Id {Id}")]
-        private static partial void LogTentativaDeLoginDeUsuarioDesativado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeLoginDeUsuarioDesativado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de login de usuário desativado. Id {Id}");
+        private static void LogTentativaDeLoginDeUsuarioDesativado(ILogger logger, int id) => _logTentativaDeLoginDeUsuarioDesativado(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de login com senha inválida. Email {Email}")]
-        private static partial void LogTentativaDeLoginComSenhaInvalida(ILogger logger, string email);
+        private static readonly Action<ILogger, string, Exception?> _logTentativaDeLoginComSenhaInvalida =
+            LoggerMessage.Define<string>(LogLevel.Warning, default, "Tentativa de login com senha inválida. Email {Email}");
+        private static void LogTentativaDeLoginComSenhaInvalida(ILogger logger, string email) => _logTentativaDeLoginComSenhaInvalida(logger, email, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Login realizado com sucesso. Id {Id} | Email {Email}")]
-        private static partial void LogLoginRealizadoComSucesso(ILogger logger, int id, string email);
+        private static readonly Action<ILogger, int, string, Exception?> _logLoginRealizadoComSucesso =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Login realizado com sucesso. Id {Id} | Email {Email}");
+        private static void LogLoginRealizadoComSucesso(ILogger logger, int id, string email) => _logLoginRealizadoComSucesso(logger, id, email, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro durante login do usuário {Email}")]
-        private static partial void LogErroDuranteLoginDoUsuario(ILogger logger, Exception ex, string email);
+        private static readonly Action<ILogger, string, Exception?> _logErroDuranteLoginDoUsuario =
+            LoggerMessage.Define<string>(LogLevel.Error, default, "Erro durante login do usuário {Email}");
+        private static void LogErroDuranteLoginDoUsuario(ILogger logger, Exception ex, string email) => _logErroDuranteLoginDoUsuario(logger, email, ex);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de refresh com token desconhecido")]
-        private static partial void LogTentativaDeRefreshComTokenDesconhecido(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logTentativaDeRefreshComTokenDesconhecido =
+            LoggerMessage.Define(LogLevel.Warning, default, "Tentativa de refresh com token desconhecido");
+        private static void LogTentativaDeRefreshComTokenDesconhecido(ILogger logger) => _logTentativaDeRefreshComTokenDesconhecido(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de refresh com token expirado. Id {Id}")]
-        private static partial void LogTentativaDeRefreshComTokenExpirado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRefreshComTokenExpirado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de refresh com token expirado. Id {Id}");
+        private static void LogTentativaDeRefreshComTokenExpirado(ILogger logger, int id) => _logTentativaDeRefreshComTokenExpirado(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de refresh de usuário desativado. Id {Id}")]
-        private static partial void LogTentativaDeRefreshDeUsuarioDesativado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRefreshDeUsuarioDesativado =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de refresh de usuário desativado. Id {Id}");
+        private static void LogTentativaDeRefreshDeUsuarioDesativado(ILogger logger, int id) => _logTentativaDeRefreshDeUsuarioDesativado(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Token renovado com sucesso. Id {Id}")]
-        private static partial void LogTokenRenovadoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTokenRenovadoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Token renovado com sucesso. Id {Id}");
+        private static void LogTokenRenovadoComSucesso(ILogger logger, int id) => _logTokenRenovadoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao renovar token")]
-        private static partial void LogErroAoRenovarToken(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logErroAoRenovarToken =
+            LoggerMessage.Define(LogLevel.Error, default, "Erro ao renovar token");
+        private static void LogErroAoRenovarToken(ILogger logger, Exception ex) => _logErroAoRenovarToken(logger, ex);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Logout realizado. Id {Id}")]
-        private static partial void LogLogoutRealizado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logLogoutRealizado =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Logout realizado. Id {Id}");
+        private static void LogLogoutRealizado(ILogger logger, int id) => _logLogoutRealizado(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Pedido de reset para e-mail não elegível")]
-        private static partial void LogPedidoDeResetParaEMailNao(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logPedidoDeResetParaEMailNao =
+            LoggerMessage.Define(LogLevel.Information, default, "Pedido de reset para e-mail não elegível");
+        private static void LogPedidoDeResetParaEMailNao(ILogger logger) => _logPedidoDeResetParaEMailNao(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "E-mail de reset de senha enviado. Id {Id}")]
-        private static partial void LogEMailDeResetDeSenhaEnviado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logEMailDeResetDeSenhaEnviado =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "E-mail de reset de senha enviado. Id {Id}");
+        private static void LogEMailDeResetDeSenhaEnviado(ILogger logger, int id) => _logEMailDeResetDeSenhaEnviado(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de redefinição com token inválido ou expirado")]
-        private static partial void LogTentativaDeRedefinicaoComTokenInvalidoOu(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logTentativaDeRedefinicaoComTokenInvalidoOu =
+            LoggerMessage.Define(LogLevel.Warning, default, "Tentativa de redefinição com token inválido ou expirado");
+        private static void LogTentativaDeRedefinicaoComTokenInvalidoOu(ILogger logger) => _logTentativaDeRedefinicaoComTokenInvalidoOu(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de redefinição de senha de usuário desativado. Id {Id}")]
-        private static partial void LogTentativaDeRedefinicaoDeSenhaDeUsuario(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRedefinicaoDeSenhaDeUsuario =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de redefinição de senha de usuário desativado. Id {Id}");
+        private static void LogTentativaDeRedefinicaoDeSenhaDeUsuario(ILogger logger, int id) => _logTentativaDeRedefinicaoDeSenhaDeUsuario(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Senha redefinida com sucesso. Id {Id}")]
-        private static partial void LogSenhaRedefinidaComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logSenhaRedefinidaComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Senha redefinida com sucesso. Id {Id}");
+        private static void LogSenhaRedefinidaComSucesso(ILogger logger, int id) => _logSenhaRedefinidaComSucesso(logger, id, null);
     }
 }

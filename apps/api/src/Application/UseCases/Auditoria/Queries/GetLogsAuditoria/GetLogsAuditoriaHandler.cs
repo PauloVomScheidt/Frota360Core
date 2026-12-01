@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Auditoria.Queries.GetLogsAuditoria
 {
-    public sealed partial class GetLogsAuditoriaHandler(ILogAuditoriaRepository repository,
+    public sealed class GetLogsAuditoriaHandler(ILogAuditoriaRepository repository,
                                                 ICurrentUserService currentUser,
                                                 ILogger<GetLogsAuditoriaHandler> logger)
         : IQueryHandler<GetLogsAuditoriaQuery, ResultadoPaginado<LogAuditoriaResponse>>
@@ -35,10 +35,12 @@ namespace Frota360.Application.UseCases.Auditoria.Queries.GetLogsAuditoria
             };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Consultando auditoria | Página {Pagina} | Entidade {Entidade} | Ação {Acao} | Usuário {UsuarioId}")]
-        private static partial void LogConsultandoAuditoria(ILogger logger, int pagina, string entidade, string acao, int? usuarioId);
+        private static readonly Action<ILogger, int, string, string, int?, Exception?> _logConsultandoAuditoria =
+            LoggerMessage.Define<int, string, string, int?>(LogLevel.Information, default, "Consultando auditoria | Página {Pagina} | Entidade {Entidade} | Ação {Acao} | Usuário {UsuarioId}");
+        private static void LogConsultandoAuditoria(ILogger logger, int pagina, string entidade, string acao, int? usuarioId) => _logConsultandoAuditoria(logger, pagina, entidade, acao, usuarioId, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Auditoria consultada. {Quantidade} registros na página, {Total} no total")]
-        private static partial void LogAuditoriaConsultada(ILogger logger, int quantidade, int total);
+        private static readonly Action<ILogger, int, int, Exception?> _logAuditoriaConsultada =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Auditoria consultada. {Quantidade} registros na página, {Total} no total");
+        private static void LogAuditoriaConsultada(ILogger logger, int quantidade, int total) => _logAuditoriaConsultada(logger, quantidade, total, null);
     }
 }

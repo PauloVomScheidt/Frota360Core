@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas
 {
-    public sealed partial class GetResumoRotasHandler(IRotaRepository repository,
+    public sealed class GetResumoRotasHandler(IRotaRepository repository,
                                               ICurrentUserService currentUser,
                                               ILogger<GetResumoRotasHandler> logger)
         : IQueryHandler<GetResumoRotasQuery, ResumoRotasResponse>
@@ -30,10 +30,12 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas
             return new ResumoRotasResponse { Quantidade = resumo.Quantidade, KmTotal = resumo.KmTotal };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo rotas encerradas | De {De} | Até {Ate}")]
-        private static partial void LogResumindoRotasEncerradas(ILogger logger, DateTime de, DateTime ate);
+        private static readonly Action<ILogger, DateTime, DateTime, Exception?> _logResumindoRotasEncerradas =
+            LoggerMessage.Define<DateTime, DateTime>(LogLevel.Information, default, "Resumindo rotas encerradas | De {De} | Até {Ate}");
+        private static void LogResumindoRotasEncerradas(ILogger logger, DateTime de, DateTime ate) => _logResumindoRotasEncerradas(logger, de, ate, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumo: {Quantidade} rotas encerradas somando {KmTotal} km")]
-        private static partial void LogResumo(ILogger logger, int quantidade, int kmTotal);
+        private static readonly Action<ILogger, int, int, Exception?> _logResumo =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Resumo: {Quantidade} rotas encerradas somando {KmTotal} km");
+        private static void LogResumo(ILogger logger, int quantidade, int kmTotal) => _logResumo(logger, quantidade, kmTotal, null);
     }
 }

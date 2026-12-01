@@ -10,7 +10,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Rotas.Commands.CreateRota
 {
-    public sealed partial class CreateRotaHandler(IRotaRepository repository,
+    public sealed class CreateRotaHandler(IRotaRepository repository,
                                           IUsuarioRepository usuarioRepository,
                                           IVeiculoRepository veiculoRepository,
                                           ICurrentUserService currentUser,
@@ -110,16 +110,20 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CreateRota
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando cadastro da rota {Partida} -> {Chegada}")]
-        private static partial void LogIniciandoCadastroDaRota(ILogger logger, string partida, string chegada);
+        private static readonly Action<ILogger, string, string, Exception?> _logIniciandoCadastroDaRota =
+            LoggerMessage.Define<string, string>(LogLevel.Information, default, "Iniciando cadastro da rota {Partida} -> {Chegada}");
+        private static void LogIniciandoCadastroDaRota(ILogger logger, string partida, string chegada) => _logIniciandoCadastroDaRota(logger, partida, chegada, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela abertura da rota")]
-        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int? anterior, int atual);
+        private static readonly Action<ILogger, int, int?, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPela =
+            LoggerMessage.Define<int, int?, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela abertura da rota");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int? anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, atual, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Rota cadastrada com sucesso. Id {Id} | Partida {Partida} | Chegada {Chegada}")]
-        private static partial void LogRotaCadastradaComSucesso(ILogger logger, int id, string partida, string chegada);
+        private static readonly Action<ILogger, int, string, string, Exception?> _logRotaCadastradaComSucesso =
+            LoggerMessage.Define<int, string, string>(LogLevel.Information, default, "Rota cadastrada com sucesso. Id {Id} | Partida {Partida} | Chegada {Chegada}");
+        private static void LogRotaCadastradaComSucesso(ILogger logger, int id, string partida, string chegada) => _logRotaCadastradaComSucesso(logger, id, partida, chegada, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao cadastrar rota {Partida} -> {Chegada}")]
-        private static partial void LogErroAoCadastrarRota(ILogger logger, Exception ex, string partida, string chegada);
+        private static readonly Action<ILogger, string, string, Exception?> _logErroAoCadastrarRota =
+            LoggerMessage.Define<string, string>(LogLevel.Error, default, "Erro ao cadastrar rota {Partida} -> {Chegada}");
+        private static void LogErroAoCadastrarRota(ILogger logger, Exception ex, string partida, string chegada) => _logErroAoCadastrarRota(logger, partida, chegada, ex);
     }
 }

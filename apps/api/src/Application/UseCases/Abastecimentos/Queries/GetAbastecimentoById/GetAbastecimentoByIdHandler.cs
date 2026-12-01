@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoById
 {
-    public sealed partial class GetAbastecimentoByIdHandler(IAbastecimentoRepository repository,
+    public sealed class GetAbastecimentoByIdHandler(IAbastecimentoRepository repository,
                                                     ICurrentUserService currentUser,
                                                     ILogger<GetAbastecimentoByIdHandler> logger)
         : IQueryHandler<GetAbastecimentoByIdQuery, AbastecimentoResponse?>
@@ -32,10 +32,12 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoB
             return abastecimento.ToResponse();
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando abastecimento Id {Id}")]
-        private static partial void LogBuscandoAbastecimentoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoAbastecimentoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando abastecimento Id {Id}");
+        private static void LogBuscandoAbastecimentoId(ILogger logger, int id) => _logBuscandoAbastecimentoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Motorista {UsuarioId} tentou ler o abastecimento {Id}, que não é dele")]
-        private static partial void LogMotoristaTentouLerOAbastecimentoQueNao(ILogger logger, int usuarioId, int id);
+        private static readonly Action<ILogger, int, int, Exception?> _logMotoristaTentouLerOAbastecimentoQueNao =
+            LoggerMessage.Define<int, int>(LogLevel.Warning, default, "Motorista {UsuarioId} tentou ler o abastecimento {Id}, que não é dele");
+        private static void LogMotoristaTentouLerOAbastecimentoQueNao(ILogger logger, int usuarioId, int id) => _logMotoristaTentouLerOAbastecimentoQueNao(logger, usuarioId, id, null);
     }
 }

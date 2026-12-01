@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimentos
 {
-    public sealed partial class GetAllAbastecimentosHandler(IAbastecimentoRepository repository,
+    public sealed class GetAllAbastecimentosHandler(IAbastecimentoRepository repository,
                                                     ICurrentUserService currentUser,
                                                     ILogger<GetAllAbastecimentosHandler> logger)
         : IQueryHandler<GetAllAbastecimentosQuery, ResultadoPaginado<AbastecimentoResponse>>
@@ -57,10 +57,12 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
                 f.De,
                 f.Ate);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando abastecimentos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}")]
-        private static partial void LogBuscandoAbastecimentos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate);
+        private static readonly Action<ILogger, int, int?, int?, DateTime?, DateTime?, Exception?> _logBuscandoAbastecimentos =
+            LoggerMessage.Define<int, int?, int?, DateTime?, DateTime?>(LogLevel.Information, default, "Buscando abastecimentos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}");
+        private static void LogBuscandoAbastecimentos(ILogger logger, int pagina, int? veiculoId, int? motoristaId, DateTime? de, DateTime? ate) => _logBuscandoAbastecimentos(logger, pagina, veiculoId, motoristaId, de, ate, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {Quantidade} abastecimentos na página, {Total} no total")]
-        private static partial void LogForamEncontradosAbastecimentosNaPaginaNoTotal(ILogger logger, int quantidade, int total);
+        private static readonly Action<ILogger, int, int, Exception?> _logForamEncontradosAbastecimentosNaPaginaNoTotal =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Foram encontrados {Quantidade} abastecimentos na página, {Total} no total");
+        private static void LogForamEncontradosAbastecimentosNaPaginaNoTotal(ILogger logger, int quantidade, int total) => _logForamEncontradosAbastecimentosNaPaginaNoTotal(logger, quantidade, total, null);
     }
 }

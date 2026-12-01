@@ -12,7 +12,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes
     /// odômetro atual — não há coluna para filtrar no banco. Por isso a contagem é feita sobre as
     /// pendentes em memória, um conjunto limitado pela frota.
     /// </summary>
-    public sealed partial class GetResumoManutencoesHandler(IManutencaoRepository repository,
+    public sealed class GetResumoManutencoesHandler(IManutencaoRepository repository,
                                                     ICurrentUserService currentUser,
                                                     ILogger<GetResumoManutencoesHandler> logger)
         : IQueryHandler<GetResumoManutencoesQuery, ResumoManutencoesResponse>
@@ -52,13 +52,16 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo manutenções pendentes")]
-        private static partial void LogResumindoManutencoesPendentes(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logResumindoManutencoesPendentes =
+            LoggerMessage.Define(LogLevel.Information, default, "Resumindo manutenções pendentes");
+        private static void LogResumindoManutencoesPendentes(ILogger logger) => _logResumindoManutencoesPendentes(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumo: {Atrasadas} atrasadas e {Vencendo} vencendo de {Pendentes} pendentes")]
-        private static partial void LogResumo(ILogger logger, int atrasadas, int vencendo, int pendentes);
+        private static readonly Action<ILogger, int, int, int, Exception?> _logResumo =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Resumo: {Atrasadas} atrasadas e {Vencendo} vencendo de {Pendentes} pendentes");
+        private static void LogResumo(ILogger logger, int atrasadas, int vencendo, int pendentes) => _logResumo(logger, atrasadas, vencendo, pendentes, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao resumir manutenções pendentes")]
-        private static partial void LogErroAoResumirManutencoesPendentes(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logErroAoResumirManutencoesPendentes =
+            LoggerMessage.Define(LogLevel.Error, default, "Erro ao resumir manutenções pendentes");
+        private static void LogErroAoResumirManutencoesPendentes(ILogger logger, Exception ex) => _logErroAoResumirManutencoesPendentes(logger, ex);
     }
 }

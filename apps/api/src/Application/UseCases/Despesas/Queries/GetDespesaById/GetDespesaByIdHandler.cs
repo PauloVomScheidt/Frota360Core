@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Despesas.Queries.GetDespesaById
 {
-    public sealed partial class GetDespesaByIdHandler(IDespesaRepository repository,
+    public sealed class GetDespesaByIdHandler(IDespesaRepository repository,
                                               ICurrentUserService currentUser,
                                               ILogger<GetDespesaByIdHandler> logger)
         : IQueryHandler<GetDespesaByIdQuery, DespesaResponse?>
@@ -26,10 +26,12 @@ namespace Frota360.Application.UseCases.Despesas.Queries.GetDespesaById
             return despesa.ToResponse();
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando despesa Id {Id}")]
-        private static partial void LogBuscandoDespesaId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoDespesaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando despesa Id {Id}");
+        private static void LogBuscandoDespesaId(ILogger logger, int id) => _logBuscandoDespesaId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Despesa não encontrada. Id {Id}")]
-        private static partial void LogDespesaNaoEncontrada(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logDespesaNaoEncontrada =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Despesa não encontrada. Id {Id}");
+        private static void LogDespesaNaoEncontrada(ILogger logger, int id) => _logDespesaNaoEncontrada(logger, id, null);
     }
 }

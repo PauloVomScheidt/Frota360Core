@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecimento
 {
-    public sealed partial class DeleteAbastecimentoHandler(IAbastecimentoRepository repository,
+    public sealed class DeleteAbastecimentoHandler(IAbastecimentoRepository repository,
                                                    ICurrentUserService currentUser,
                                                    IAuditoriaService auditoria,
                                                    ILogger<DeleteAbastecimentoHandler> logger)
@@ -48,16 +48,20 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecime
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do abastecimento Id {Id}")]
-        private static partial void LogIniciandoRemocaoDoAbastecimentoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDoAbastecimentoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção do abastecimento Id {Id}");
+        private static void LogIniciandoRemocaoDoAbastecimentoId(ILogger logger, int id) => _logIniciandoRemocaoDoAbastecimentoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover abastecimento inexistente. Id {Id}")]
-        private static partial void LogTentativaDeRemoverAbastecimentoInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverAbastecimentoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover abastecimento inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverAbastecimentoInexistente(ILogger logger, int id) => _logTentativaDeRemoverAbastecimentoInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Abastecimento removido com sucesso. Id {Id}")]
-        private static partial void LogAbastecimentoRemovidoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logAbastecimentoRemovidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Abastecimento removido com sucesso. Id {Id}");
+        private static void LogAbastecimentoRemovidoComSucesso(ILogger logger, int id) => _logAbastecimentoRemovidoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover abastecimento Id {Id}")]
-        private static partial void LogErroAoRemoverAbastecimentoId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverAbastecimentoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover abastecimento Id {Id}");
+        private static void LogErroAoRemoverAbastecimentoId(ILogger logger, Exception ex, int id) => _logErroAoRemoverAbastecimentoId(logger, id, ex);
     }
 }

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoAnterior
 {
-    public sealed partial class GetAbastecimentoAnteriorHandler(IAbastecimentoRepository repository,
+    public sealed class GetAbastecimentoAnteriorHandler(IAbastecimentoRepository repository,
                                                         ICurrentUserService currentUser,
                                                         ILogger<GetAbastecimentoAnteriorHandler> logger)
         : IQueryHandler<GetAbastecimentoAnteriorQuery, AbastecimentoAnteriorResponse?>
@@ -34,10 +34,12 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoA
             };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando abastecimento anterior | Veículo {VeiculoId} | Odômetro {Odometro}")]
-        private static partial void LogBuscandoAbastecimentoAnterior(ILogger logger, int veiculoId, int odometro);
+        private static readonly Action<ILogger, int, int, Exception?> _logBuscandoAbastecimentoAnterior =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Buscando abastecimento anterior | Veículo {VeiculoId} | Odômetro {Odometro}");
+        private static void LogBuscandoAbastecimentoAnterior(ILogger logger, int veiculoId, int odometro) => _logBuscandoAbastecimentoAnterior(logger, veiculoId, odometro, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Nenhum abastecimento anterior abaixo de {Odometro} km")]
-        private static partial void LogNenhumAbastecimentoAnteriorAbaixoDeKm(ILogger logger, int odometro);
+        private static readonly Action<ILogger, int, Exception?> _logNenhumAbastecimentoAnteriorAbaixoDeKm =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Nenhum abastecimento anterior abaixo de {Odometro} km");
+        private static void LogNenhumAbastecimentoAnteriorAbaixoDeKm(ILogger logger, int odometro) => _logNenhumAbastecimentoAnteriorAbaixoDeKm(logger, odometro, null);
     }
 }

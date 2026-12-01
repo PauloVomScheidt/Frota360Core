@@ -5,6 +5,7 @@ using Frota360.Application.UseCases.Postos.Commands.CreatePosto;
 using Frota360.Application.UseCases.Postos.Commands.DeletePosto;
 using Frota360.Application.UseCases.Postos.Commands.UpdatePosto;
 using Frota360.Application.UseCases.Postos.Queries.GetAllPostos;
+using Frota360.Application.UseCases.Postos.Queries.GetPostoById;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Interfaces.Repositories;
@@ -151,6 +152,27 @@ namespace Frota360.Tests.UseCases.Postos
             await handler.HandleAsync(new GetAllPostosQuery(ApenasAtivos: true));
 
             await _repository.Received(1).GetAllAsync(1, true);
+        }
+
+        [Fact]
+        public async Task GetPostoById_QuandoExiste_DeveDevolverOMapeamento()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovoPosto(7));
+
+            var resultado = await new GetPostoByIdHandler(_repository, _currentUser, NullLogger<GetPostoByIdHandler>.Instance).HandleAsync(new GetPostoByIdQuery(7));
+
+            Assert.NotNull(resultado);
+            Assert.Equal(7, resultado.Id);
+        }
+
+        [Fact]
+        public async Task GetPostoById_QuandoNaoExisteNaEmpresa_DeveDevolverNull()
+        {
+            _repository.GetByIdAsync(7, 1).Returns((Posto?)null);
+
+            var resultado = await new GetPostoByIdHandler(_repository, _currentUser, NullLogger<GetPostoByIdHandler>.Instance).HandleAsync(new GetPostoByIdQuery(7));
+
+            Assert.Null(resultado);
         }
     }
 }

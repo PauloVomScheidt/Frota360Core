@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Motoristas.Queries.GetMotoristaById
 {
-    public sealed partial class GetMotoristaByIdHandler(IUsuarioRepository repository, ICurrentUserService currentUser, ILogger<GetMotoristaByIdHandler> logger)
+    public sealed class GetMotoristaByIdHandler(IUsuarioRepository repository, ICurrentUserService currentUser, ILogger<GetMotoristaByIdHandler> logger)
         : IQueryHandler<GetMotoristaByIdQuery, MotoristaResponse?>
     {
         public async Task<MotoristaResponse?> HandleAsync(GetMotoristaByIdQuery query, CancellationToken cancellationToken = default)
@@ -18,7 +18,8 @@ namespace Frota360.Application.UseCases.Motoristas.Queries.GetMotoristaById
             return motorista?.ToMotoristaResponse();
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando o motorista Id {Id}")]
-        private static partial void LogBuscandoOMotoristaId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logBuscandoOMotoristaId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Buscando o motorista Id {Id}");
+        private static void LogBuscandoOMotoristaId(ILogger logger, int id) => _logBuscandoOMotoristaId(logger, id, null);
     }
 }

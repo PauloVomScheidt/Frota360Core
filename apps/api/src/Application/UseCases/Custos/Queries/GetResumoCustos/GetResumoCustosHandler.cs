@@ -13,7 +13,7 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
     /// colunas e o custo por km é derivado. A divisão fica fora do SQL de propósito: é onde
     /// mora o zero no denominador.
     /// </summary>
-    public sealed partial class GetResumoCustosHandler(ICustoRepository repository,
+    public sealed class GetResumoCustosHandler(ICustoRepository repository,
                                                ICurrentUserService currentUser,
                                                ILogger<GetResumoCustosHandler> logger)
         : IQueryHandler<GetResumoCustosQuery, ResumoCustosResponse>
@@ -176,13 +176,16 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
         private static decimal? PorLitro(int km, decimal litros)
             => km > 0 && litros > 0 ? Math.Round(km / litros, 1, MidpointRounding.AwayFromZero) : null;
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo custos | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}")]
-        private static partial void LogResumindoCustos(ILogger logger, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate);
+        private static readonly Action<ILogger, int?, int?, string, DateTime?, DateTime?, Exception?> _logResumindoCustos =
+            LoggerMessage.Define<int?, int?, string, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo custos | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
+        private static void LogResumindoCustos(ILogger logger, int? veiculoId, int? motoristaId, string origem, DateTime? de, DateTime? ate) => _logResumindoCustos(logger, veiculoId, motoristaId, origem, de, ate, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Custos resumidos. Total {Total} em {Veiculos} veículos, {SemCusto} manutenções sem custo informado")]
-        private static partial void LogCustosResumidos(ILogger logger, decimal total, int veiculos, int semCusto);
+        private static readonly Action<ILogger, decimal, int, int, Exception?> _logCustosResumidos =
+            LoggerMessage.Define<decimal, int, int>(LogLevel.Information, default, "Custos resumidos. Total {Total} em {Veiculos} veículos, {SemCusto} manutenções sem custo informado");
+        private static void LogCustosResumidos(ILogger logger, decimal total, int veiculos, int semCusto) => _logCustosResumidos(logger, total, veiculos, semCusto, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao resumir custos")]
-        private static partial void LogErroAoResumirCustos(ILogger logger, Exception ex);
+        private static readonly Action<ILogger, Exception?> _logErroAoResumirCustos =
+            LoggerMessage.Define(LogLevel.Error, default, "Erro ao resumir custos");
+        private static void LogErroAoResumirCustos(ILogger logger, Exception ex) => _logErroAoResumirCustos(logger, ex);
     }
 }

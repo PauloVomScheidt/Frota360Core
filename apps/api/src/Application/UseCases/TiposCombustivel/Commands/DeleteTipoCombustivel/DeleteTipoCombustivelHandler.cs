@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposCombustivel.Commands.DeleteTipoCombustivel
 {
-    public sealed partial class DeleteTipoCombustivelHandler(ITipoCombustivelRepository repository,
+    public sealed class DeleteTipoCombustivelHandler(ITipoCombustivelRepository repository,
                                                      IAbastecimentoRepository abastecimentoRepository,
                                                      ICurrentUserService currentUser,
                                                      IAuditoriaService auditoria,
@@ -49,16 +49,20 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.DeleteTipoComb
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do tipo de combustível Id {Id}")]
-        private static partial void LogIniciandoRemocaoDoTipoDeCombustivelId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDoTipoDeCombustivelId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção do tipo de combustível Id {Id}");
+        private static void LogIniciandoRemocaoDoTipoDeCombustivelId(ILogger logger, int id) => _logIniciandoRemocaoDoTipoDeCombustivelId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover tipo de combustível inexistente. Id {Id}")]
-        private static partial void LogTentativaDeRemoverTipoDeCombustivelInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverTipoDeCombustivelInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover tipo de combustível inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverTipoDeCombustivelInexistente(ILogger logger, int id) => _logTentativaDeRemoverTipoDeCombustivelInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de combustível removido com sucesso. Id {Id}")]
-        private static partial void LogTipoDeCombustivelRemovidoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeCombustivelRemovidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Tipo de combustível removido com sucesso. Id {Id}");
+        private static void LogTipoDeCombustivelRemovidoComSucesso(ILogger logger, int id) => _logTipoDeCombustivelRemovidoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover tipo de combustível Id {Id}")]
-        private static partial void LogErroAoRemoverTipoDeCombustivelId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverTipoDeCombustivelId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover tipo de combustível Id {Id}");
+        private static void LogErroAoRemoverTipoDeCombustivelId(ILogger logger, Exception ex, int id) => _logErroAoRemoverTipoDeCombustivelId(logger, id, ex);
     }
 }

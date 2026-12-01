@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposManutencao.Queries.GetAllTiposManutencao
 {
-    public sealed partial class GetAllTiposManutencaoHandler(ITipoManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllTiposManutencaoHandler> logger)
+    public sealed class GetAllTiposManutencaoHandler(ITipoManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllTiposManutencaoHandler> logger)
         : IQueryHandler<GetAllTiposManutencaoQuery, IEnumerable<TipoManutencaoResponse>>
     {
         public async Task<IEnumerable<TipoManutencaoResponse>> HandleAsync(GetAllTiposManutencaoQuery query, CancellationToken cancellationToken = default)
@@ -20,10 +20,12 @@ namespace Frota360.Application.UseCases.TiposManutencao.Queries.GetAllTiposManut
             return tipos.Select(t => t.ToResponse());
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando tipos de manutenção | ApenasAtivos {ApenasAtivos}")]
-        private static partial void LogBuscandoTiposDeManutencao(ILogger logger, bool apenasAtivos);
+        private static readonly Action<ILogger, bool, Exception?> _logBuscandoTiposDeManutencao =
+            LoggerMessage.Define<bool>(LogLevel.Information, default, "Buscando tipos de manutenção | ApenasAtivos {ApenasAtivos}");
+        private static void LogBuscandoTiposDeManutencao(ILogger logger, bool apenasAtivos) => _logBuscandoTiposDeManutencao(logger, apenasAtivos, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {QuantidadeTipos} tipos de manutenção")]
-        private static partial void LogForamEncontradosTiposDeManutencao(ILogger logger, int quantidadeTipos);
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosTiposDeManutencao =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {QuantidadeTipos} tipos de manutenção");
+        private static void LogForamEncontradosTiposDeManutencao(ILogger logger, int quantidadeTipos) => _logForamEncontradosTiposDeManutencao(logger, quantidadeTipos, null);
     }
 }

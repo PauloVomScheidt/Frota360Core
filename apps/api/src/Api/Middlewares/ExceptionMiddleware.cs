@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace Frota360.Api.Middlewares
 {
-    public partial class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddleware> logger)
+    public class ExceptionMiddleware(RequestDelegate next, ILogger<ExceptionMiddleware> logger)
     {
         private static readonly JsonSerializerOptions OpcoesJson = new()
         {
@@ -66,7 +66,8 @@ namespace Frota360.Api.Middlewares
             return false;
         }
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro não tratado. Método: {Metodo} | Rota: {Rota} | Mensagem: {Mensagem}")]
-        private static partial void LogErroNaoTratado(ILogger logger, Exception ex, string metodo, Microsoft.AspNetCore.Http.PathString rota, string mensagem);
+        private static readonly Action<ILogger, string, Microsoft.AspNetCore.Http.PathString, string, Exception?> _logErroNaoTratado =
+            LoggerMessage.Define<string, Microsoft.AspNetCore.Http.PathString, string>(LogLevel.Error, default, "Erro não tratado. Método: {Metodo} | Rota: {Rota} | Mensagem: {Mensagem}");
+        private static void LogErroNaoTratado(ILogger logger, Exception ex, string metodo, Microsoft.AspNetCore.Http.PathString rota, string mensagem) => _logErroNaoTratado(logger, metodo, rota, mensagem, ex);
     }
 }

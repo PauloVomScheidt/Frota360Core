@@ -15,7 +15,7 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas
     /// a rota em andamento e <c>ativo=false</c> paginado para o histórico. Antes ela baixava tudo
     /// e separava no cliente.
     /// </summary>
-    public sealed partial class GetMinhasRotasHandler(IRotaRepository repository, ICurrentUserService currentUser, ILogger<GetMinhasRotasHandler> logger)
+    public sealed class GetMinhasRotasHandler(IRotaRepository repository, ICurrentUserService currentUser, ILogger<GetMinhasRotasHandler> logger)
         : IQueryHandler<GetMinhasRotasQuery, ResultadoPaginado<RotaResponse>>
     {
         public async Task<ResultadoPaginado<RotaResponse>> HandleAsync(
@@ -40,10 +40,12 @@ namespace Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas
             };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando as rotas do motorista {MotoristaId} | Página {Pagina} | Ativo {Ativo}")]
-        private static partial void LogBuscandoAsRotasDoMotorista(ILogger logger, int motoristaId, int pagina, bool? ativo);
+        private static readonly Action<ILogger, int, int, bool?, Exception?> _logBuscandoAsRotasDoMotorista =
+            LoggerMessage.Define<int, int, bool?>(LogLevel.Information, default, "Buscando as rotas do motorista {MotoristaId} | Página {Pagina} | Ativo {Ativo}");
+        private static void LogBuscandoAsRotasDoMotorista(ILogger logger, int motoristaId, int pagina, bool? ativo) => _logBuscandoAsRotasDoMotorista(logger, motoristaId, pagina, ativo, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontradas {Quantidade} rotas do motorista {MotoristaId}, {Total} no total")]
-        private static partial void LogForamEncontradasRotasDoMotoristaNoTotal(ILogger logger, int quantidade, int motoristaId, int total);
+        private static readonly Action<ILogger, int, int, int, Exception?> _logForamEncontradasRotasDoMotoristaNoTotal =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Foram encontradas {Quantidade} rotas do motorista {MotoristaId}, {Total} no total");
+        private static void LogForamEncontradasRotasDoMotoristaNoTotal(ILogger logger, int quantidade, int motoristaId, int total) => _logForamEncontradasRotasDoMotoristaNoTotal(logger, quantidade, motoristaId, total, null);
     }
 }

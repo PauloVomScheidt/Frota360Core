@@ -8,7 +8,7 @@ namespace Frota360.Infrastructure.Services
     /// Implementação de desenvolvimento: não envia nada, apenas loga o conteúdo
     /// (o link de convite/reset aparece no console). Usada quando Resend:ApiKey não está configurada.
     /// </summary>
-    public partial class LogEmailService(ILogger<LogEmailService> logger) : IEmailService
+    public class LogEmailService(ILogger<LogEmailService> logger) : IEmailService
     {
         public Task EnviarAsync(string para, string assunto, CorpoDeEmail corpo)
         {
@@ -17,7 +17,8 @@ namespace Frota360.Infrastructure.Services
             return Task.CompletedTask;
         }
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "[EMAIL DEV] Para: {Para} | Assunto: {Assunto}{Quebra}{Corpo}")]
-        private static partial void LogEMAILDEVPara(ILogger logger, string para, string assunto, string quebra, string corpo);
+        private static readonly Action<ILogger, string, string, string, string, Exception?> _logEMAILDEVPara =
+            LoggerMessage.Define<string, string, string, string>(LogLevel.Warning, default, "[EMAIL DEV] Para: {Para} | Assunto: {Assunto}{Quebra}{Corpo}");
+        private static void LogEMAILDEVPara(ILogger logger, string para, string assunto, string quebra, string corpo) => _logEMAILDEVPara(logger, para, assunto, quebra, corpo, null);
     }
 }

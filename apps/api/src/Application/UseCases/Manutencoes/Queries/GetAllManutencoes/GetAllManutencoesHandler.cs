@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
 {
-    public sealed partial class GetAllManutencoesHandler(IManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllManutencoesHandler> logger)
+    public sealed class GetAllManutencoesHandler(IManutencaoRepository repository, ICurrentUserService currentUser, ILogger<GetAllManutencoesHandler> logger)
         : IQueryHandler<GetAllManutencoesQuery, ResultadoPaginado<ManutencaoResponse>>
     {
         public async Task<ResultadoPaginado<ManutencaoResponse>> HandleAsync(
@@ -39,10 +39,12 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
             };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando manutenções | Página {Pagina} | Veículo {VeiculoId} | Status {Status} | De {De} | Até {Ate}")]
-        private static partial void LogBuscandoManutencoes(ILogger logger, int pagina, int? veiculoId, Frota360.Domain.Enums.StatusManutencao? status, DateTime? de, DateTime? ate);
+        private static readonly Action<ILogger, int, int?, Frota360.Domain.Enums.StatusManutencao?, DateTime?, DateTime?, Exception?> _logBuscandoManutencoes =
+            LoggerMessage.Define<int, int?, Frota360.Domain.Enums.StatusManutencao?, DateTime?, DateTime?>(LogLevel.Information, default, "Buscando manutenções | Página {Pagina} | Veículo {VeiculoId} | Status {Status} | De {De} | Até {Ate}");
+        private static void LogBuscandoManutencoes(ILogger logger, int pagina, int? veiculoId, Frota360.Domain.Enums.StatusManutencao? status, DateTime? de, DateTime? ate) => _logBuscandoManutencoes(logger, pagina, veiculoId, status, de, ate, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontradas {Quantidade} manutenções na página, {Total} no total")]
-        private static partial void LogForamEncontradasManutencoesNaPaginaNoTotal(ILogger logger, int quantidade, int total);
+        private static readonly Action<ILogger, int, int, Exception?> _logForamEncontradasManutencoesNaPaginaNoTotal =
+            LoggerMessage.Define<int, int>(LogLevel.Information, default, "Foram encontradas {Quantidade} manutenções na página, {Total} no total");
+        private static void LogForamEncontradasManutencoesNaPaginaNoTotal(ILogger logger, int quantidade, int total) => _logForamEncontradasManutencoesNaPaginaNoTotal(logger, quantidade, total, null);
     }
 }

@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposDespesa.Queries.GetAllTiposDespesa
 {
-    public sealed partial class GetAllTiposDespesaHandler(ITipoDespesaRepository repository,
+    public sealed class GetAllTiposDespesaHandler(ITipoDespesaRepository repository,
                                                   ICurrentUserService currentUser,
                                                   ILogger<GetAllTiposDespesaHandler> logger)
         : IQueryHandler<GetAllTiposDespesaQuery, IEnumerable<TipoDespesaResponse>>
@@ -22,10 +22,12 @@ namespace Frota360.Application.UseCases.TiposDespesa.Queries.GetAllTiposDespesa
             return tipos.Select(t => t.ToResponse());
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando tipos de despesa | Apenas ativos {ApenasAtivos}")]
-        private static partial void LogBuscandoTiposDeDespesa(ILogger logger, bool apenasAtivos);
+        private static readonly Action<ILogger, bool, Exception?> _logBuscandoTiposDeDespesa =
+            LoggerMessage.Define<bool>(LogLevel.Information, default, "Buscando tipos de despesa | Apenas ativos {ApenasAtivos}");
+        private static void LogBuscandoTiposDeDespesa(ILogger logger, bool apenasAtivos) => _logBuscandoTiposDeDespesa(logger, apenasAtivos, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {Quantidade} tipos de despesa")]
-        private static partial void LogForamEncontradosTiposDeDespesa(ILogger logger, int quantidade);
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosTiposDeDespesa =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {Quantidade} tipos de despesa");
+        private static void LogForamEncontradosTiposDeDespesa(ILogger logger, int quantidade) => _logForamEncontradosTiposDeDespesa(logger, quantidade, null);
     }
 }

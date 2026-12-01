@@ -14,7 +14,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
     /// aproveita a quilometragem informada para manter o veículo atualizado — é o momento
     /// em que alguém olhou o odômetro de verdade.
     /// </summary>
-    public sealed partial class ConcluirManutencaoHandler(IManutencaoRepository repository,
+    public sealed class ConcluirManutencaoHandler(IManutencaoRepository repository,
                                                   IVeiculoRepository veiculoRepository,
                                                   ICurrentUserService currentUser,
                                                   IAuditoriaService auditoria,
@@ -104,19 +104,24 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
             return (veiculo.Placa, anterior);
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando conclusão da manutenção Id {Id}")]
-        private static partial void LogIniciandoConclusaoDaManutencaoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoConclusaoDaManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando conclusão da manutenção Id {Id}");
+        private static void LogIniciandoConclusaoDaManutencaoId(ILogger logger, int id) => _logIniciandoConclusaoDaManutencaoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de concluir manutenção inexistente. Id {Id}")]
-        private static partial void LogTentativaDeConcluirManutencaoInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeConcluirManutencaoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de concluir manutenção inexistente. Id {Id}");
+        private static void LogTentativaDeConcluirManutencaoInexistente(ILogger logger, int id) => _logTentativaDeConcluirManutencaoInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Manutenção concluída com sucesso. Id {Id} | Realizada em {Km} km")]
-        private static partial void LogManutencaoConcluidaComSucesso(ILogger logger, int id, int? km);
+        private static readonly Action<ILogger, int, int?, Exception?> _logManutencaoConcluidaComSucesso =
+            LoggerMessage.Define<int, int?>(LogLevel.Information, default, "Manutenção concluída com sucesso. Id {Id} | Realizada em {Km} km");
+        private static void LogManutencaoConcluidaComSucesso(ILogger logger, int id, int? km) => _logManutencaoConcluidaComSucesso(logger, id, km, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao concluir manutenção Id {Id}")]
-        private static partial void LogErroAoConcluirManutencaoId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoConcluirManutencaoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao concluir manutenção Id {Id}");
+        private static void LogErroAoConcluirManutencaoId(ILogger logger, Exception ex, int id) => _logErroAoConcluirManutencaoId(logger, id, ex);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela conclusão da manutenção")]
-        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int anterior, int atual);
+        private static readonly Action<ILogger, int, int, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPela =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pela conclusão da manutenção");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPela(ILogger logger, int veiculoId, int anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, atual, null);
     }
 }

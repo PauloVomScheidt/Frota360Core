@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Postos.Commands.DeletePosto
 {
-    public sealed partial class DeletePostoHandler(IPostoRepository repository,
+    public sealed class DeletePostoHandler(IPostoRepository repository,
                                            IAbastecimentoRepository abastecimentoRepository,
                                            ICurrentUserService currentUser,
                                            IAuditoriaService auditoria,
@@ -49,16 +49,20 @@ namespace Frota360.Application.UseCases.Postos.Commands.DeletePosto
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando remoção do posto Id {Id}")]
-        private static partial void LogIniciandoRemocaoDoPostoId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoRemocaoDoPostoId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando remoção do posto Id {Id}");
+        private static void LogIniciandoRemocaoDoPostoId(ILogger logger, int id) => _logIniciandoRemocaoDoPostoId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de remover posto inexistente. Id {Id}")]
-        private static partial void LogTentativaDeRemoverPostoInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeRemoverPostoInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de remover posto inexistente. Id {Id}");
+        private static void LogTentativaDeRemoverPostoInexistente(ILogger logger, int id) => _logTentativaDeRemoverPostoInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Posto removido com sucesso. Id {Id}")]
-        private static partial void LogPostoRemovidoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logPostoRemovidoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Posto removido com sucesso. Id {Id}");
+        private static void LogPostoRemovidoComSucesso(ILogger logger, int id) => _logPostoRemovidoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao remover posto Id {Id}")]
-        private static partial void LogErroAoRemoverPostoId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoRemoverPostoId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao remover posto Id {Id}");
+        private static void LogErroAoRemoverPostoId(ILogger logger, Exception ex, int id) => _logErroAoRemoverPostoId(logger, id, ex);
     }
 }

@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.Services
 {
-    public partial class UsuarioService(IUsuarioRepository repository,
+    public class UsuarioService(IUsuarioRepository repository,
                                 IEmpresaRepository empresaRepository,
                                 ICurrentUserService currentUser,
                                 IAuditoriaService auditoria,
@@ -175,13 +175,16 @@ namespace Frota360.Application.Services
             DataInclusao = u.DataInclusao
         };
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Usuário {Id} atualizou o próprio perfil")]
-        private static partial void LogUsuarioAtualizouOProprioPerfil(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logUsuarioAtualizouOProprioPerfil =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Usuário {Id} atualizou o próprio perfil");
+        private static void LogUsuarioAtualizouOProprioPerfil(ILogger logger, int id) => _logUsuarioAtualizouOProprioPerfil(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Role do usuário {Id} alterada para {Role}")]
-        private static partial void LogRoleDoUsuarioAlteradaPara(ILogger logger, int id, string role);
+        private static readonly Action<ILogger, int, string, Exception?> _logRoleDoUsuarioAlteradaPara =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Role do usuário {Id} alterada para {Role}");
+        private static void LogRoleDoUsuarioAlteradaPara(ILogger logger, int id, string role) => _logRoleDoUsuarioAlteradaPara(logger, id, role, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Usuário {Id} {Acao}")]
-        private static partial void LogUsuario(ILogger logger, int id, string acao);
+        private static readonly Action<ILogger, int, string, Exception?> _logUsuario =
+            LoggerMessage.Define<int, string>(LogLevel.Information, default, "Usuário {Id} {Acao}");
+        private static void LogUsuario(ILogger logger, int id, string acao) => _logUsuario(logger, id, acao, null);
     }
 }

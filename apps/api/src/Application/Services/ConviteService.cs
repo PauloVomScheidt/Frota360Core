@@ -11,7 +11,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.Services
 {
-    public partial class ConviteService(IConviteRepository conviteRepository,
+    public class ConviteService(IConviteRepository conviteRepository,
                                 IUsuarioRepository usuarioRepository,
                                 IEmpresaRepository empresaRepository,
                                 ITokenService tokenService,
@@ -199,19 +199,24 @@ namespace Frota360.Application.Services
             link: link,
             aviso: "Se você não esperava este convite, ignore este e-mail.");
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Convite criado para {Email} como {Role} na empresa {EmpresaId}")]
-        private static partial void LogConviteCriadoParaComoNaEmpresa(ILogger logger, string email, string role, int empresaId);
+        private static readonly Action<ILogger, string, string, int, Exception?> _logConviteCriadoParaComoNaEmpresa =
+            LoggerMessage.Define<string, string, int>(LogLevel.Information, default, "Convite criado para {Email} como {Role} na empresa {EmpresaId}");
+        private static void LogConviteCriadoParaComoNaEmpresa(ILogger logger, string email, string role, int empresaId) => _logConviteCriadoParaComoNaEmpresa(logger, email, role, empresaId, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Consulta de convite inválido, utilizado ou expirado")]
-        private static partial void LogConsultaDeConviteInvalidoUtilizadoOuExpirado(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logConsultaDeConviteInvalidoUtilizadoOuExpirado =
+            LoggerMessage.Define(LogLevel.Warning, default, "Consulta de convite inválido, utilizado ou expirado");
+        private static void LogConsultaDeConviteInvalidoUtilizadoOuExpirado(ILogger logger) => _logConsultaDeConviteInvalidoUtilizadoOuExpirado(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de aceite de convite inválido, utilizado ou expirado")]
-        private static partial void LogTentativaDeAceiteDeConviteInvalidoUtilizado(ILogger logger);
+        private static readonly Action<ILogger, Exception?> _logTentativaDeAceiteDeConviteInvalidoUtilizado =
+            LoggerMessage.Define(LogLevel.Warning, default, "Tentativa de aceite de convite inválido, utilizado ou expirado");
+        private static void LogTentativaDeAceiteDeConviteInvalidoUtilizado(ILogger logger) => _logTentativaDeAceiteDeConviteInvalidoUtilizado(logger, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Convite aceito. Usuário {Id} criado na empresa {EmpresaId} como {Role}")]
-        private static partial void LogConviteAceito(ILogger logger, int id, int empresaId, string role);
+        private static readonly Action<ILogger, int, int, string, Exception?> _logConviteAceito =
+            LoggerMessage.Define<int, int, string>(LogLevel.Information, default, "Convite aceito. Usuário {Id} criado na empresa {EmpresaId} como {Role}");
+        private static void LogConviteAceito(ILogger logger, int id, int empresaId, string role) => _logConviteAceito(logger, id, empresaId, role, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Convite {Id} cancelado")]
-        private static partial void LogConviteCancelado(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logConviteCancelado =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Convite {Id} cancelado");
+        private static void LogConviteCancelado(ILogger logger, int id) => _logConviteCancelado(logger, id, null);
     }
 }

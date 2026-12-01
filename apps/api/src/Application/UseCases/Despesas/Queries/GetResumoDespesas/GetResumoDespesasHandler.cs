@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Despesas.Queries.GetResumoDespesas
 {
-    public sealed partial class GetResumoDespesasHandler(IDespesaRepository repository,
+    public sealed class GetResumoDespesasHandler(IDespesaRepository repository,
                                                  ICurrentUserService currentUser,
                                                  ILogger<GetResumoDespesasHandler> logger)
         : IQueryHandler<GetResumoDespesasQuery, ResumoDespesasResponse>
@@ -33,10 +33,12 @@ namespace Frota360.Application.UseCases.Despesas.Queries.GetResumoDespesas
             };
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumindo despesas | Veículo {VeiculoId} | Tipo {TipoId} | De {De} | Até {Ate}")]
-        private static partial void LogResumindoDespesas(ILogger logger, int? veiculoId, int? tipoId, DateTime? de, DateTime? ate);
+        private static readonly Action<ILogger, int?, int?, DateTime?, DateTime?, Exception?> _logResumindoDespesas =
+            LoggerMessage.Define<int?, int?, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo despesas | Veículo {VeiculoId} | Tipo {TipoId} | De {De} | Até {Ate}");
+        private static void LogResumindoDespesas(ILogger logger, int? veiculoId, int? tipoId, DateTime? de, DateTime? ate) => _logResumindoDespesas(logger, veiculoId, tipoId, de, ate, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Resumo: {Quantidade} despesas somando {ValorTotal}")]
-        private static partial void LogResumo(ILogger logger, int quantidade, decimal valorTotal);
+        private static readonly Action<ILogger, int, decimal, Exception?> _logResumo =
+            LoggerMessage.Define<int, decimal>(LogLevel.Information, default, "Resumo: {Quantidade} despesas somando {ValorTotal}");
+        private static void LogResumo(ILogger logger, int quantidade, decimal valorTotal) => _logResumo(logger, quantidade, valorTotal, null);
     }
 }

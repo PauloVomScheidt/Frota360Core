@@ -9,7 +9,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecimento
 {
-    public sealed partial class CreateAbastecimentoHandler(IAbastecimentoRepository repository,
+    public sealed class CreateAbastecimentoHandler(IAbastecimentoRepository repository,
                                                    IVeiculoRepository veiculoRepository,
                                                    IUsuarioRepository usuarioRepository,
                                                    IRotaRepository rotaRepository,
@@ -160,16 +160,20 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
             return anterior;
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando lançamento de abastecimento do veículo {VeiculoId}")]
-        private static partial void LogIniciandoLancamentoDeAbastecimentoDoVeiculo(ILogger logger, int veiculoId);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoLancamentoDeAbastecimentoDoVeiculo =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando lançamento de abastecimento do veículo {VeiculoId}");
+        private static void LogIniciandoLancamentoDeAbastecimentoDoVeiculo(ILogger logger, int veiculoId) => _logIniciandoLancamentoDeAbastecimentoDoVeiculo(logger, veiculoId, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Abastecimento lançado com sucesso. Id {Id} | Veículo {VeiculoId} | {Litros} L | R$ {Valor}")]
-        private static partial void LogAbastecimentoLancadoComSucesso(ILogger logger, int id, int veiculoId, decimal litros, decimal valor);
+        private static readonly Action<ILogger, int, int, decimal, decimal, Exception?> _logAbastecimentoLancadoComSucesso =
+            LoggerMessage.Define<int, int, decimal, decimal>(LogLevel.Information, default, "Abastecimento lançado com sucesso. Id {Id} | Veículo {VeiculoId} | {Litros} L | R$ {Valor}");
+        private static void LogAbastecimentoLancadoComSucesso(ILogger logger, int id, int veiculoId, decimal litros, decimal valor) => _logAbastecimentoLancadoComSucesso(logger, id, veiculoId, litros, valor, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao lançar abastecimento do veículo {VeiculoId}")]
-        private static partial void LogErroAoLancarAbastecimentoDoVeiculo(ILogger logger, Exception ex, int veiculoId);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoLancarAbastecimentoDoVeiculo =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao lançar abastecimento do veículo {VeiculoId}");
+        private static void LogErroAoLancarAbastecimentoDoVeiculo(ILogger logger, Exception ex, int veiculoId) => _logErroAoLancarAbastecimentoDoVeiculo(logger, veiculoId, ex);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo abastecimento")]
-        private static partial void LogQuilometragemDoVeiculoAtualizadaDeParaPelo(ILogger logger, int veiculoId, int anterior, int atual);
+        private static readonly Action<ILogger, int, int, int, Exception?> _logQuilometragemDoVeiculoAtualizadaDeParaPelo =
+            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Quilometragem do veículo {VeiculoId} atualizada de {Anterior} para {Atual} pelo abastecimento");
+        private static void LogQuilometragemDoVeiculoAtualizadaDeParaPelo(ILogger logger, int veiculoId, int anterior, int atual) => _logQuilometragemDoVeiculoAtualizadaDeParaPelo(logger, veiculoId, anterior, atual, null);
     }
 }

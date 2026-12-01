@@ -8,7 +8,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposCombustivel.Commands.UpdateTipoCombustivel
 {
-    public sealed partial class UpdateTipoCombustivelHandler(ITipoCombustivelRepository repository,
+    public sealed class UpdateTipoCombustivelHandler(ITipoCombustivelRepository repository,
                                                  ICurrentUserService currentUser,
                                                  IAuditoriaService auditoria,
                                                  ILogger<UpdateTipoCombustivelHandler> logger)
@@ -58,16 +58,20 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Commands.UpdateTipoComb
             }
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Iniciando atualização do tipo de combustível Id {Id}")]
-        private static partial void LogIniciandoAtualizacaoDoTipoDeCombustivelId(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logIniciandoAtualizacaoDoTipoDeCombustivelId =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Iniciando atualização do tipo de combustível Id {Id}");
+        private static void LogIniciandoAtualizacaoDoTipoDeCombustivelId(ILogger logger, int id) => _logIniciandoAtualizacaoDoTipoDeCombustivelId(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Warning, Message = "Tentativa de atualizar tipo de combustível inexistente. Id {Id}")]
-        private static partial void LogTentativaDeAtualizarTipoDeCombustivelInexistente(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeAtualizarTipoDeCombustivelInexistente =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de atualizar tipo de combustível inexistente. Id {Id}");
+        private static void LogTentativaDeAtualizarTipoDeCombustivelInexistente(ILogger logger, int id) => _logTentativaDeAtualizarTipoDeCombustivelInexistente(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Tipo de combustível atualizado com sucesso. Id {Id}")]
-        private static partial void LogTipoDeCombustivelAtualizadoComSucesso(ILogger logger, int id);
+        private static readonly Action<ILogger, int, Exception?> _logTipoDeCombustivelAtualizadoComSucesso =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Tipo de combustível atualizado com sucesso. Id {Id}");
+        private static void LogTipoDeCombustivelAtualizadoComSucesso(ILogger logger, int id) => _logTipoDeCombustivelAtualizadoComSucesso(logger, id, null);
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Erro ao atualizar tipo de combustível Id {Id}")]
-        private static partial void LogErroAoAtualizarTipoDeCombustivelId(ILogger logger, Exception ex, int id);
+        private static readonly Action<ILogger, int, Exception?> _logErroAoAtualizarTipoDeCombustivelId =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Erro ao atualizar tipo de combustível Id {Id}");
+        private static void LogErroAoAtualizarTipoDeCombustivelId(ILogger logger, Exception ex, int id) => _logErroAoAtualizarTipoDeCombustivelId(logger, id, ex);
     }
 }

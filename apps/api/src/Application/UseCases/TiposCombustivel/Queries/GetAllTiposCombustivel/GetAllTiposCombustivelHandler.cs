@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 
 namespace Frota360.Application.UseCases.TiposCombustivel.Queries.GetAllTiposCombustivel
 {
-    public sealed partial class GetAllTiposCombustivelHandler(ITipoCombustivelRepository repository,
+    public sealed class GetAllTiposCombustivelHandler(ITipoCombustivelRepository repository,
                                                   ICurrentUserService currentUser,
                                                   ILogger<GetAllTiposCombustivelHandler> logger)
         : IQueryHandler<GetAllTiposCombustivelQuery, IEnumerable<TipoCombustivelResponse>>
@@ -22,10 +22,12 @@ namespace Frota360.Application.UseCases.TiposCombustivel.Queries.GetAllTiposComb
             return tipos.Select(t => t.ToResponse());
         }
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Buscando tipos de combustível | Apenas ativos {ApenasAtivos}")]
-        private static partial void LogBuscandoTiposDeCombustivel(ILogger logger, bool apenasAtivos);
+        private static readonly Action<ILogger, bool, Exception?> _logBuscandoTiposDeCombustivel =
+            LoggerMessage.Define<bool>(LogLevel.Information, default, "Buscando tipos de combustível | Apenas ativos {ApenasAtivos}");
+        private static void LogBuscandoTiposDeCombustivel(ILogger logger, bool apenasAtivos) => _logBuscandoTiposDeCombustivel(logger, apenasAtivos, null);
 
-        [LoggerMessage(Level = LogLevel.Information, Message = "Foram encontrados {Quantidade} tipos de combustível")]
-        private static partial void LogForamEncontradosTiposDeCombustivel(ILogger logger, int quantidade);
+        private static readonly Action<ILogger, int, Exception?> _logForamEncontradosTiposDeCombustivel =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Foram encontrados {Quantidade} tipos de combustível");
+        private static void LogForamEncontradosTiposDeCombustivel(ILogger logger, int quantidade) => _logForamEncontradosTiposDeCombustivel(logger, quantidade, null);
     }
 }

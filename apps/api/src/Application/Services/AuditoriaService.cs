@@ -7,7 +7,7 @@ using System.Text.Json;
 
 namespace Frota360.Application.Services
 {
-    public partial class AuditoriaService(ILogAuditoriaRepository repository,
+    public class AuditoriaService(ILogAuditoriaRepository repository,
                                   ICurrentUserService currentUser,
                                   ILogger<AuditoriaService> logger) : IAuditoriaService
     {
@@ -71,7 +71,8 @@ namespace Frota360.Application.Services
             return lista is null || lista.Count == 0 ? null : JsonSerializer.Serialize(lista);
         }
 
-        [LoggerMessage(Level = LogLevel.Error, Message = "Falha ao registrar auditoria de {Acao} em {Entidade} {EntidadeId}")]
-        private static partial void LogFalhaAoRegistrarAuditoriaDeEm(ILogger logger, Exception ex, string acao, string entidade, int? entidadeId);
+        private static readonly Action<ILogger, string, string, int?, Exception?> _logFalhaAoRegistrarAuditoriaDeEm =
+            LoggerMessage.Define<string, string, int?>(LogLevel.Error, default, "Falha ao registrar auditoria de {Acao} em {Entidade} {EntidadeId}");
+        private static void LogFalhaAoRegistrarAuditoriaDeEm(ILogger logger, Exception ex, string acao, string entidade, int? entidadeId) => _logFalhaAoRegistrarAuditoriaDeEm(logger, acao, entidade, entidadeId, ex);
     }
 }
