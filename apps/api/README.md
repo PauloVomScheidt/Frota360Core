@@ -231,6 +231,7 @@ Base: `api/v1/{controller}`. A versão também é aceita via header `api-version
 |---|---|---|
 | POST | `/auth/login`, `/auth/refresh`, `/auth/esqueci-senha`, `/auth/redefinir-senha` | anônimo, 5 req/min |
 | POST | `/auth/logout` | autenticado |
+| POST | `/auth/alterar-senha` — confere a senha atual e derruba as outras sessões | autenticado, 5 req/min |
 | POST | `/backoffice/empresa` | header `X-Backoffice-Key` |
 | GET/POST/DELETE | `/convite`, `/convite/{id}` | Admin |
 | POST | `/convite/aceitar` | anônimo |

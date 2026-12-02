@@ -1,6 +1,7 @@
 import { http, unwrap } from './http'
 import { tokenStorage } from './tokenStorage'
 import type {
+  AlterarSenhaRequest,
   ApiResponse,
   EsqueciSenhaRequest,
   LoginRequest,
@@ -35,4 +36,15 @@ export async function esqueciSenha(body: EsqueciSenhaRequest): Promise<string> {
 /** Troca a senha pelo token do e-mail; derruba as sessões antigas no servidor. */
 export async function redefinirSenha(body: RedefinirSenhaRequest): Promise<void> {
   await http.post<ApiResponse<null>>('/auth/redefinir-senha', body)
+}
+
+/**
+ * Troca a senha do usuário logado. O servidor derruba as outras sessões e devolve cookies
+ * novos para esta, por isso a sessão local é regravada como no login.
+ */
+export async function alterarSenha(body: AlterarSenhaRequest): Promise<SessaoResponse> {
+  const { data } = await http.post<ApiResponse<SessaoResponse>>('/auth/alterar-senha', body)
+  const sessao = unwrap(data)
+  tokenStorage.setSession(sessao)
+  return sessao
 }

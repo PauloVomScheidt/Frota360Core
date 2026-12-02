@@ -83,7 +83,7 @@ Admin cria convite (token aleatório de 64 bytes, **só o hash SHA vai ao banco*
 **Convite de motorista não tem nada de especial:** é e-mail + `Role = Motorista`, como qualquer outra role. O aceite (`POST /convite/aceitar`) aceita ainda `CPF` e `DataNascimento` **opcionais**, que a própria pessoa informa. Em branco viram nulo, e não string vazia: o índice único filtrado `(EmpresaId, CPF)` depende disso para não colidir entre quem não informou. Depois do aceite, esses mesmos campos se corrigem em `PUT /usuario/perfil` (§4.2).
 
 ### 3. Auth
-Login BCrypt → JWT de 1h (claims `sub`, `email`, `name`, `jti`, `empresaId`, `role`) + refresh token de 7 dias rotacionado a cada uso (hash no banco). `esqueci-senha` responde neutro sempre (não revela se o e-mail existe), token de 30 min; redefinir senha **derruba o refresh token**. Todos esses endpoints têm rate limit de 5/min por IP.
+Login BCrypt → JWT de 1h (claims `sub`, `email`, `name`, `jti`, `empresaId`, `role`) + refresh token de 7 dias rotacionado a cada uso (hash no banco). `esqueci-senha` responde neutro sempre (não revela se o e-mail existe) — **inclusive quando o envio falha**: o `AuthService` captura a exceção do `IEmailService` e só loga, porque um erro ali apareceria apenas para e-mail cadastrado —, token de 30 min; redefinir senha **derruba o refresh token**. Todos esses endpoints têm rate limit de 5/min por IP.
 
 **Token e refresh token nunca chegam ao corpo da resposta nem a `localStorage`/`sessionStorage` do front** (mitiga exfiltração por XSS — era o achado do React Doctor `auth-token-in-web-storage`). `Login`, `Refresh` e `Convite.Aceitar` devolvem só `SessaoResponse` (nome/e-mail/role e, desde 28/09/2026, `NomeEmpresa` — o front o exibe no cabeçalho) no JSON; os dois segredos saem em cookie `HttpOnly; Secure; SameSite=None` (`Frota360.Api.Services.SessaoCookies`, nomes em `Domain.Common.CookiesDeSessao`), com validade espelhando a do próprio token (1h) e do refresh (7 dias). `SameSite=None` porque front e API vivem em origens diferentes (portas em dev, domínios em produção) — exige `Secure`, e as duas bindings de dev (7271/5062) e a de produção já falam HTTPS. `JwtBearerEvents.OnMessageReceived` lê o JWT do cookie quando não há header `Authorization` (que continua funcionando para Scalar/curl/clientes externos). `POST /auth/refresh` não recebe mais corpo: o refresh token vem só do cookie, que o navegador anexa sozinho — JavaScript nunca o vê. `Logout` limpa os dois cookies além de revogar o refresh token no banco.
 
@@ -494,7 +494,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 1. **Auditoria não derruba negócio.** `AuditoriaService` roda depois de o repositório já ter feito `SaveChangesAsync`, portanto fora daquela transação, e engole a exceção em log de erro. Perder uma linha de trilha é ruim; devolver 500 numa edição que já foi persistida é pior.
 2. **Nada de segredo no diff.** Ele é montado à mão, campo a campo, por `AlteracoesBuilder` — chamado **antes** de a entidade ser mutada, já que os handlers a alteram in-place. Hash de senha, refresh token, token de reset e de convite nunca entram.
 
-**Os 35 pontos de registro:**
+**Os 36 pontos de registro:**
 
 | Origem | Entidade · Ação | Diff |
 |---|---|---|
@@ -512,6 +512,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `Create/Update/DeleteTipoCombustivelHandler` | TipoCombustivel · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeletePostoHandler` | Posto · Criou/Atualizou/Excluiu | ✅ no update (nome, CNPJ, cidade, ativo) |
 | `UsuarioService.AtualizarPerfilAsync` | Usuario · Atualizou | ✅ nome, CPF e nascimento — o ator é também o objeto |
+| `AuthService.AlterarSenhaAsync` | Usuario · Atualizou | — (nunca o hash) — "Alterou a própria senha" |
 | `UsuarioService.AlterarRoleAsync` | Usuario · AlterouPermissao | ✅ papel anterior → novo |
 | `UsuarioService.DefinirAtivoAsync` | Usuario · Ativou/Desativou | — |
 | `ConviteService.CriarParaEmpresaAsync` / `CancelarAsync` | Convite · Criou/Cancelou | — |
@@ -560,6 +561,7 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 |---|---|---|
 | POST | `/auth/login`, `/refresh`, `/esqueci-senha`, `/redefinir-senha` | anônimo, 5 req/min |
 | POST | `/auth/logout` | autenticado |
+| POST | `/auth/alterar-senha` — confere a senha atual (errada → 422), grava a nova, rotaciona o refresh token (as outras sessões caem) e devolve cookies novos + `SessaoResponse` | **qualquer autenticado**, 5 req/min |
 | POST | `/backoffice/empresa` | `X-Backoffice-Key` |
 | GET/POST/DELETE | `/convite`, `/convite/{id}` | Admin |
 | POST | `/convite/consultar` — empresa, e-mail e papel do convite, sem consumi-lo | anônimo |

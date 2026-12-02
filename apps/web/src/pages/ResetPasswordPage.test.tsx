@@ -71,6 +71,18 @@ describe('ResetPasswordPage — regras de senha (auth/senha.ts)', () => {
   })
 })
 
+describe('ResetPasswordPage — mostrar senha', () => {
+  it('o olho de cada campo alterna só aquele campo', async () => {
+    const { user } = telaDeRedefinicao()
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar confirmar nova senha' }))
+
+    expect(screen.getByLabelText('Confirmar nova senha')).toHaveAttribute('type', 'text')
+    expect(screen.getByLabelText('Nova senha')).toHaveAttribute('type', 'password')
+    expect(screen.getByRole('button', { name: 'Ocultar confirmar nova senha' })).toBeInTheDocument()
+  })
+})
+
 describe('ResetPasswordPage — sucesso', () => {
   it('envia token e senha, avisa que as sessões caíram e leva ao login', async () => {
     const pedido = capturar('post', '/auth/redefinir-senha', sucesso)

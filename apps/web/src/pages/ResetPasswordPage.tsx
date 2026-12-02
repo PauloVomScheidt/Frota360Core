@@ -6,6 +6,7 @@ import { mensagensDeErro } from '../api/errors'
 import { validarSenha } from '../auth/senha'
 import { ErrorList } from '../components/AppLayout'
 import { AuthHeading, AuthScreen } from '../components/AuthScreen'
+import { CampoSenha } from '../components/CampoSenha'
 import { ArrowLeftIcon } from '../components/icons'
 
 /** Rota `/redefinir-senha?token=...` — destino do link enviado por e-mail. */
@@ -95,34 +96,24 @@ export function ResetPasswordPage() {
       />
 
       <div className="flex flex-col gap-3.5">
-        <div className="field">
-          <label htmlFor="novaSenha">Nova senha</label>
-          <input
-            id="novaSenha"
-            className="input"
-            type="password"
-            placeholder="Crie uma senha"
-            autoComplete="new-password"
-            required
-            style={{ borderRadius: 0 }}
-            value={novaSenha}
-            onChange={(e) => setNovaSenha(e.target.value)}
-          />
-        </div>
-        <div className="field">
-          <label htmlFor="confirmar">Confirmar nova senha</label>
-          <input
-            id="confirmar"
-            className="input"
-            type="password"
-            placeholder="Repita a senha"
-            autoComplete="new-password"
-            required
-            style={{ borderRadius: 0 }}
-            value={confirmar}
-            onChange={(e) => setConfirmar(e.target.value)}
-          />
-        </div>
+        <CampoSenha
+          id="novaSenha"
+          rotulo="Nova senha"
+          placeholder="Crie uma senha"
+          autoComplete="new-password"
+          required
+          valor={novaSenha}
+          onChange={setNovaSenha}
+        />
+        <CampoSenha
+          id="confirmar"
+          rotulo="Confirmar nova senha"
+          placeholder="Repita a senha"
+          autoComplete="new-password"
+          required
+          valor={confirmar}
+          onChange={setConfirmar}
+        />
       </div>
 
       <ErrorList mensagens={erros} />

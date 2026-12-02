@@ -57,6 +57,7 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | :---- | :---- | :---- |
 | POST | `/auth/login`, `/auth/refresh`, `/auth/esqueci-senha`, `/auth/redefinir-senha` | Anônimo, 5 req/min |
 | POST | `/auth/logout` | Todos |
+| POST | `/auth/alterar-senha` | Todos (a própria senha; 5 req/min) |
 | POST | `/backoffice/empresa` | Cabeçalho `X-Backoffice-Key` |
 | POST | `/convite/consultar`, `/convite/aceitar` | Anônimo |
 | GET · POST · DELETE | `/convite`, `/convite/{id}` | Admin |

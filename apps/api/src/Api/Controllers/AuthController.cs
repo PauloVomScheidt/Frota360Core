@@ -19,7 +19,8 @@ namespace Frota360.Api.Controllers
                             IValidator<LoginRequest> loginValidator,
                             IValidator<RefreshTokenRequest> refreshValidator,
                             IValidator<EsqueciSenhaRequest> esqueciSenhaValidator,
-                            IValidator<RedefinirSenhaRequest> redefinirSenhaValidator) : ControllerBase
+                            IValidator<RedefinirSenhaRequest> redefinirSenhaValidator,
+                            IValidator<AlterarSenhaRequest> alterarSenhaValidator) : ControllerBase
     {
         /// <summary>Autentica um usuário. Token JWT e refresh token saem em cookie HttpOnly, não no corpo.</summary>
         /// <response code="200">Login realizado com sucesso</response>
@@ -126,6 +127,45 @@ namespace Frota360.Api.Controllers
             return Ok(ApiResponse<object>.Ok(null!, "Senha redefinida com sucesso. Faça login com a nova senha."));
         }
 
+        /// <summary>
+        /// Troca a senha do usuário logado, conferindo a atual. As outras sessões caem; esta
+        /// recebe um par de cookies novo. (Qualquer autenticado)
+        /// </summary>
+        /// <response code="200">Senha alterada com sucesso</response>
+        /// <response code="400">Dados inválidos</response>
+        /// <response code="401">Não autenticado</response>
+        /// <response code="404">Usuário do token não existe mais ou está desativado</response>
+        /// <response code="422">Senha atual incorreta</response>
+        [Authorize]
+        [HttpPost("alterar-senha")]
+        [EnableRateLimiting("auth")]
+        [ProducesResponseType<ApiResponse<SessaoResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> AlterarSenha([FromBody] AlterarSenhaRequest request)
+        {
+            if (!TryObterUsuarioId(out var usuarioId))
+                return Unauthorized(ApiResponse<object>.Fail("Não autorizado."));
+
+            var validation = await alterarSenhaValidator.ValidateAsync(request);
+
+            if (!validation.IsValid)
+            {
+                var erros = validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}");
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.", erros));
+            }
+
+            var response = await authService.AlterarSenhaAsync(usuarioId, request);
+
+            if (response is null)
+                return NotFound(ApiResponse<object>.Fail("Usuário não encontrado."));
+
+            SessaoCookies.Emitir(Response, response.Token, response.RefreshToken);
+            return Ok(ApiResponse<SessaoResponse>.Ok(response.ToSessaoResponse(), "Senha alterada com sucesso."));
+        }
+
         /// <summary>Encerra a sessão do usuário, revogando o refresh token.</summary>
         /// <response code="200">Logout realizado com sucesso</response>
         /// <response code="401">Não autenticado</response>
@@ -135,16 +175,21 @@ namespace Frota360.Api.Controllers
         [ProducesResponseType(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Logout()
         {
-            var sub = User.FindFirstValue(ClaimTypes.NameIdentifier)
-                      ?? User.FindFirstValue("sub");
-
-            if (!int.TryParse(sub, out var usuarioId))
+            if (!TryObterUsuarioId(out var usuarioId))
                 return Unauthorized(ApiResponse<object>.Fail("Não autorizado."));
 
             await authService.LogoutAsync(usuarioId);
             SessaoCookies.Limpar(Response);
 
             return Ok(ApiResponse<object>.Ok(null!, "Logout realizado com sucesso."));
+        }
+
+        private bool TryObterUsuarioId(out int usuarioId)
+        {
+            var sub = User.FindFirstValue(ClaimTypes.NameIdentifier)
+                      ?? User.FindFirstValue("sub");
+
+            return int.TryParse(sub, out usuarioId);
         }
     }
 }

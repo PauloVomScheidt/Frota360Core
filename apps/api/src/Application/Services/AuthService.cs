@@ -14,6 +14,7 @@ namespace Frota360.Application.Services
                              IEmpresaRepository empresaRepository,
                              ITokenService tokenService,
                              IEmailService emailService,
+                             IAuditoriaService auditoria,
                              FrontendSettings frontendSettings,
                              ILogger<AuthService> logger) : IAuthService
     {
@@ -129,11 +130,21 @@ namespace Frota360.Application.Services
 
             var link = $"{frontendSettings.BaseUrl.TrimEnd('/')}/redefinir-senha?token={Uri.EscapeDataString(token)}";
 
-            await emailService.EnviarAsync(usuario.Email, "Redefinição de senha — Frota360", CorpoDeEmail.ComLink(
-                chamada: "Recebemos um pedido para redefinir a senha da sua conta no Frota360.",
-                acao: "Criar uma nova senha (link válido por 30 minutos)",
-                link: link,
-                aviso: "Se você não fez este pedido, ignore este e-mail — sua senha continua a mesma."));
+            // Falha no envio não pode virar erro na resposta: só aconteceria para e-mail
+            // cadastrado, e a diferença revelaria quais contas existem.
+            try
+            {
+                await emailService.EnviarAsync(usuario.Email, "Redefinição de senha — Frota360", CorpoDeEmail.ComLink(
+                    chamada: "Recebemos um pedido para redefinir a senha da sua conta no Frota360.",
+                    acao: "Criar uma nova senha (link válido por 30 minutos)",
+                    link: link,
+                    aviso: "Se você não fez este pedido, ignore este e-mail — sua senha continua a mesma."));
+            }
+            catch (Exception ex)
+            {
+                LogFalhaAoEnviarEMailDeResetDeSenha(logger, ex, usuario.Id);
+                return;
+            }
 
             LogEMailDeResetDeSenhaEnviado(logger, usuario.Id);
         }
@@ -167,6 +178,33 @@ namespace Frota360.Application.Services
             LogSenhaRedefinidaComSucesso(logger, usuario.Id);
 
             return true;
+        }
+
+        public async Task<AuthResponse?> AlterarSenhaAsync(int usuarioId, AlterarSenhaRequest request)
+        {
+            var usuario = await repository.GetByIdAsync(usuarioId);
+
+            if (usuario is null || !usuario.Ativo)
+                return null;
+
+            if (!BCrypt.Net.BCrypt.Verify(request.SenhaAtual, usuario.SenhaHash))
+            {
+                LogTentativaDeAlterarSenhaComSenhaAtualInvalida(logger, usuario.Id);
+                throw new InvalidOperationException("A senha atual está incorreta.");
+            }
+
+            usuario.SenhaHash = BCrypt.Net.BCrypt.HashPassword(request.NovaSenha);
+            usuario.ResetSenhaTokenHash = null;
+            usuario.ResetSenhaExpiraEm = null;
+
+            var refreshToken = await RotacionarRefreshTokenAsync(usuario);
+
+            LogSenhaAlteradaPeloUsuario(logger, usuario.Id);
+
+            await auditoria.RegistrarAsync(EntidadesAuditadas.Usuario, AcoesAuditoria.Atualizou, usuario.Id,
+                "Alterou a própria senha");
+
+            return await MontarRespostaAsync(usuario, refreshToken);
         }
 
         private async Task<AuthResponse> MontarRespostaAsync(Usuario usuario, string refreshToken) => new()
@@ -247,6 +285,10 @@ namespace Frota360.Application.Services
             LoggerMessage.Define<int>(LogLevel.Information, default, "E-mail de reset de senha enviado. Id {Id}");
         private static void LogEMailDeResetDeSenhaEnviado(ILogger logger, int id) => _logEMailDeResetDeSenhaEnviado(logger, id, null);
 
+        private static readonly Action<ILogger, int, Exception?> _logFalhaAoEnviarEMailDeResetDeSenha =
+            LoggerMessage.Define<int>(LogLevel.Error, default, "Falha ao enviar o e-mail de reset de senha; a resposta segue neutra. Id {Id}");
+        private static void LogFalhaAoEnviarEMailDeResetDeSenha(ILogger logger, Exception ex, int id) => _logFalhaAoEnviarEMailDeResetDeSenha(logger, id, ex);
+
         private static readonly Action<ILogger, Exception?> _logTentativaDeRedefinicaoComTokenInvalidoOu =
             LoggerMessage.Define(LogLevel.Warning, default, "Tentativa de redefinição com token inválido ou expirado");
         private static void LogTentativaDeRedefinicaoComTokenInvalidoOu(ILogger logger) => _logTentativaDeRedefinicaoComTokenInvalidoOu(logger, null);
@@ -258,5 +300,13 @@ namespace Frota360.Application.Services
         private static readonly Action<ILogger, int, Exception?> _logSenhaRedefinidaComSucesso =
             LoggerMessage.Define<int>(LogLevel.Information, default, "Senha redefinida com sucesso. Id {Id}");
         private static void LogSenhaRedefinidaComSucesso(ILogger logger, int id) => _logSenhaRedefinidaComSucesso(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logTentativaDeAlterarSenhaComSenhaAtualInvalida =
+            LoggerMessage.Define<int>(LogLevel.Warning, default, "Tentativa de alterar a senha com a senha atual inválida. Id {Id}");
+        private static void LogTentativaDeAlterarSenhaComSenhaAtualInvalida(ILogger logger, int id) => _logTentativaDeAlterarSenhaComSenhaAtualInvalida(logger, id, null);
+
+        private static readonly Action<ILogger, int, Exception?> _logSenhaAlteradaPeloUsuario =
+            LoggerMessage.Define<int>(LogLevel.Information, default, "Senha alterada pelo próprio usuário. Id {Id}");
+        private static void LogSenhaAlteradaPeloUsuario(ILogger logger, int id) => _logSenhaAlteradaPeloUsuario(logger, id, null);
     }
 }

@@ -14,5 +14,12 @@ namespace Frota360.Application.Interfaces
 
         /// <summary>Troca a senha a partir de um token de reset válido e revoga a sessão ativa. False se inválido/expirado.</summary>
         Task<bool> RedefinirSenhaAsync(RedefinirSenhaRequest request);
+
+        /// <summary>
+        /// Troca a senha do usuário logado conferindo a atual, e rotaciona o refresh token: as
+        /// outras sessões caem e esta segue com o par novo. Null se o usuário não existe ou está
+        /// desativado; lança se a senha atual não confere.
+        /// </summary>
+        Task<AuthResponse?> AlterarSenhaAsync(int usuarioId, AlterarSenhaRequest request);
     }
 }

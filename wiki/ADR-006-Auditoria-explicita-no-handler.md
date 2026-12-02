@@ -1,4 +1,4 @@
-# ADR-006 — Auditoria registrada explicitamente em cada handler
+﻿# ADR-006 — Auditoria registrada explicitamente em cada handler
 
 **Situação:** Aceita · **Data:** 28/08/2026
 
@@ -18,7 +18,7 @@ Com várias pessoas e quatro papéis alterando os mesmos registros, "quem mudou 
 * A trilha registra **a intenção de negócio**, que um `UPDATE` no banco não expressa, e não registra ruído técnico (o hash do refresh token muda a cada login).
 * **Auditoria não derruba negócio.** O registro roda depois de a escrita estar salva e engole a própria falha (com log de erro): perder uma linha de trilha é ruim; devolver 500 numa edição já persistida é pior.
 * **Nada de segredo no diff**: ele é montado à mão, e hash de senha e tokens nunca entram.
-* O custo é disciplina: todo handler de escrita novo precisa registrar, e os testes de cada handler provam o registro. São 35 pontos de registro hoje.
+* O custo é disciplina: todo handler de escrita novo precisa registrar, e os testes de cada handler provam o registro. São 36 pontos de registro hoje.
 * Os três índices da tabela (`(EmpresaId, DataHora)`, por registro e por pessoa) correspondem às três consultas da tela.
 * Retenção declarada de 12 meses; o expurgo ainda não está automatizado.
 

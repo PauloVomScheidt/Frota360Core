@@ -1,5 +1,6 @@
 ﻿using Frota360.Application.Common;
 using Frota360.Application.DTOs.Usuario.Request;
+using Frota360.Application.Interfaces;
 using Frota360.Application.Services;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
@@ -18,10 +19,71 @@ namespace Frota360.Tests.Services
         private readonly IEmpresaRepository _empresaRepository = Substitute.For<IEmpresaRepository>();
         private readonly ITokenService _tokenService = Substitute.For<ITokenService>();
         private readonly IEmailService _emailService = Substitute.For<IEmailService>();
+        private readonly IAuditoriaService _auditoria = Substitute.For<IAuditoriaService>();
 
         private AuthService CriarServico() =>
-            new(_repository, _empresaRepository, _tokenService, _emailService,
+            new(_repository, _empresaRepository, _tokenService, _emailService, _auditoria,
                 new FrontendSettings("http://localhost:5173"), NullLogger<AuthService>.Instance);
+
+        private static Usuario UsuarioComSenha(string senha, bool ativo = true) => new()
+        {
+            Id = 5,
+            Nome = "Ana",
+            Email = "ana@email.com",
+            Ativo = ativo,
+            SenhaHash = BCrypt.Net.BCrypt.HashPassword(senha),
+            RefreshTokenHash = "hash-antigo"
+        };
+
+        private static AlterarSenhaRequest TrocaDeSenha(string atual) => new()
+        {
+            SenhaAtual = atual,
+            NovaSenha = "NovaSenha456",
+            ConfirmacaoSenha = "NovaSenha456"
+        };
+
+        [Fact]
+        public async Task AlterarSenha_ComSenhaAtualCorreta_DeveGravarNovoHashRotacionarSessaoEAuditar()
+        {
+            var usuario = UsuarioComSenha("SenhaForte123");
+            _repository.GetByIdAsync(5).Returns(usuario);
+            _tokenService.GerarToken(usuario).Returns("token-novo");
+            _tokenService.GerarRefreshToken().Returns("refresh-novo");
+
+            var resposta = await CriarServico().AlterarSenhaAsync(5, TrocaDeSenha("SenhaForte123"));
+
+            Assert.Equal("refresh-novo", resposta!.RefreshToken);
+            Assert.True(BCrypt.Net.BCrypt.Verify("NovaSenha456", usuario.SenhaHash));
+            Assert.Equal(HashDe("refresh-novo"), usuario.RefreshTokenHash);
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Usuario, AcoesAuditoria.Atualizou, 5,
+                "Alterou a própria senha", Arg.Any<IEnumerable<AlteracaoCampo>?>());
+        }
+
+        [Fact]
+        public async Task AlterarSenha_ComSenhaAtualErrada_DeveLancarSemGravar()
+        {
+            var usuario = UsuarioComSenha("SenhaForte123");
+            var hashOriginal = usuario.SenhaHash;
+            _repository.GetByIdAsync(5).Returns(usuario);
+
+            var erro = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CriarServico().AlterarSenhaAsync(5, TrocaDeSenha("Errada999")));
+
+            Assert.Equal("A senha atual está incorreta.", erro.Message);
+            Assert.Equal(hashOriginal, usuario.SenhaHash);
+            await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
+            await _auditoria.DidNotReceiveWithAnyArgs().RegistrarAsync(default!, default!, default, default!);
+        }
+
+        [Fact]
+        public async Task AlterarSenha_UsuarioInexistenteOuDesativado_DeveRetornarNull()
+        {
+            _repository.GetByIdAsync(5).Returns(UsuarioComSenha("SenhaForte123", ativo: false));
+
+            Assert.Null(await CriarServico().AlterarSenhaAsync(5, TrocaDeSenha("SenhaForte123")));
+            Assert.Null(await CriarServico().AlterarSenhaAsync(9, TrocaDeSenha("SenhaForte123")));
+            await _repository.DidNotReceiveWithAnyArgs().UpdateAsync(default!);
+        }
 
         private static string HashDe(string refreshToken) =>
             Convert.ToBase64String(SHA256.HashData(Encoding.UTF8.GetBytes(refreshToken)));
@@ -247,6 +309,19 @@ namespace Frota360.Tests.Services
                 u.ResetSenhaExpiraEm > DateTime.Now));
             await _emailService.Received(1).EnviarAsync("ana@email.com",
                 Arg.Any<string>(), Arg.Is<CorpoDeEmail>(c => c.Html.Contains("token-reset") && c.Texto.Contains("token-reset")));
+        }
+
+        [Fact]
+        public async Task EsqueciSenha_FalhaNoEnvio_NaoDeveLancar()
+        {
+            _repository.GetByEmailAsync("ana@email.com").Returns(new Usuario { Id = 1, Email = "ana@email.com", Ativo = true });
+            _tokenService.GerarRefreshToken().Returns("token-reset");
+            _emailService.EnviarAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CorpoDeEmail>())
+                .Returns(Task.FromException(new InvalidOperationException("Não foi possível enviar o e-mail.")));
+
+            await CriarServico().EsqueciSenhaAsync(new EsqueciSenhaRequest { Email = "ana@email.com" });
+
+            await _emailService.Received(1).EnviarAsync("ana@email.com", Arg.Any<string>(), Arg.Any<CorpoDeEmail>());
         }
 
         [Fact]
