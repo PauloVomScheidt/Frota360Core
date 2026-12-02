@@ -109,10 +109,84 @@ describe('PerfilPage — salvar', () => {
     expect(screen.queryByText('Perfil atualizado com sucesso.')).not.toBeInTheDocument()
   })
 
+  it('o header não tem mais o botão de notificações', async () => {
+    montar()
+    await waitFor(() => expect(campo('Nome completo')).toHaveValue('Ana Souza'))
+    expect(screen.queryByRole('button', { name: 'Notificações' })).not.toBeInTheDocument()
+  })
+
   it('perfil sem CPF nem nascimento abre com os campos vazios', async () => {
     montar(fabricarPerfil({ id: 7, nome: 'Bruno Lima', cpf: null, dataNascimento: null, cnpjEmpresa: null }), 'Admin')
     await waitFor(() => expect(campo('Nome completo')).toHaveValue('Bruno Lima'))
     expect(campo('CPF (opcional)')).toHaveValue('')
     expect(screen.queryByText(/CNPJ/)).not.toBeInTheDocument()
+  })
+})
+
+describe('PerfilPage — alterar senha', () => {
+  async function preencherSenhas(
+    user: Awaited<ReturnType<typeof montar>>['user'],
+    senhas: { atual?: string; nova?: string; confirmacao?: string } = {},
+  ) {
+    const { atual = 'SenhaForte123', nova = 'NovaSenha456', confirmacao = nova } = senhas
+    if (atual) await user.type(campo('Senha atual'), atual)
+    await user.type(campo('Nova senha'), nova)
+    await user.type(campo('Confirmar nova senha'), confirmacao)
+    await user.click(screen.getByRole('button', { name: 'Alterar senha' }))
+  }
+
+  it('o POST leva as três senhas, limpa os campos e confirma na tela', async () => {
+    const alterar = capturar('post', '/auth/alterar-senha', responderJson(fabricarSessao({ nome: 'Ana Souza' })))
+    const { user } = montar()
+
+    await preencherSenhas(user)
+
+    expect(await screen.findByText('Senha alterada com sucesso.')).toBeInTheDocument()
+    expect(alterar[0].corpo).toEqual({
+      senhaAtual: 'SenhaForte123',
+      novaSenha: 'NovaSenha456',
+      confirmacaoSenha: 'NovaSenha456',
+    })
+    expect(campo('Senha atual')).toHaveValue('')
+    expect(campo('Nova senha')).toHaveValue('')
+    expect(campo('Confirmar nova senha')).toHaveValue('')
+  })
+
+  it('o olho de cada campo alterna entre mostrar e ocultar só aquele campo', async () => {
+    const { user } = montar()
+    await user.type(campo('Nova senha'), 'NovaSenha456')
+    expect(campo('Nova senha')).toHaveAttribute('type', 'password')
+
+    await user.click(screen.getByRole('button', { name: 'Mostrar nova senha' }))
+    expect(campo('Nova senha')).toHaveAttribute('type', 'text')
+    expect(campo('Senha atual')).toHaveAttribute('type', 'password')
+
+    await user.click(screen.getByRole('button', { name: 'Ocultar nova senha' }))
+    expect(campo('Nova senha')).toHaveAttribute('type', 'password')
+  })
+
+  it('senha atual errada (422) aparece com a mensagem literal', async () => {
+    capturar('post', '/auth/alterar-senha', responderErro(422, ['A senha atual está incorreta.']))
+    const { user } = montar()
+
+    await preencherSenhas(user, { atual: 'Errada999' })
+
+    expect(await screen.findByText('A senha atual está incorreta.')).toBeInTheDocument()
+    expect(screen.queryByText('Senha alterada com sucesso.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['sem a senha atual', { atual: '' }, 'Informe a senha atual.'],
+    ['confirmação diferente', { confirmacao: 'OutraSenha789' }, 'As senhas não conferem.'],
+    ['nova igual à atual', { nova: 'SenhaForte123' }, 'A nova senha deve ser diferente da atual.'],
+    ['nova senha fraca', { nova: 'fraca' }, 'A senha deve ter no mínimo 6 caracteres.'],
+  ])('%s é recusado no cliente', async (_, senhas, mensagem) => {
+    const alterar = capturar('post', '/auth/alterar-senha', responderJson(fabricarSessao()))
+    const { user } = montar()
+
+    await preencherSenhas(user, senhas)
+
+    expect(screen.getByText(mensagem)).toBeInTheDocument()
+    expect(alterar).toHaveLength(0)
   })
 })

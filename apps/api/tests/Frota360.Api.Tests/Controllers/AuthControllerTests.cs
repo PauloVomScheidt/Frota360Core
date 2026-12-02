@@ -19,9 +19,11 @@ namespace Frota360.Api.Tests.Controllers
         {
             var controller = valido
                 ? new AuthController(_authService, Validacao.Aceita<LoginRequest>(), Validacao.Aceita<RefreshTokenRequest>(),
-                    Validacao.Aceita<EsqueciSenhaRequest>(), Validacao.Aceita<RedefinirSenhaRequest>())
+                    Validacao.Aceita<EsqueciSenhaRequest>(), Validacao.Aceita<RedefinirSenhaRequest>(),
+                    Validacao.Aceita<AlterarSenhaRequest>())
                 : new AuthController(_authService, Validacao.Recusa<LoginRequest>(), Validacao.Recusa<RefreshTokenRequest>(),
-                    Validacao.Recusa<EsqueciSenhaRequest>(), Validacao.Recusa<RedefinirSenhaRequest>());
+                    Validacao.Recusa<EsqueciSenhaRequest>(), Validacao.Recusa<RedefinirSenhaRequest>(),
+                    Validacao.Recusa<AlterarSenhaRequest>());
 
             controller.ControllerContext = new ControllerContext { HttpContext = _http };
             return controller;
@@ -134,6 +136,42 @@ namespace Frota360.Api.Tests.Controllers
             await _authService.Received(1).LogoutAsync(42);
             Assert.Equal(2, CookiesEmitidos().Length);
             Assert.All(CookiesEmitidos(), c => Assert.Contains("expires=Thu, 01 Jan 1970", c));
+        }
+
+        [Fact]
+        public async Task AlterarSenha_DeveUsarOUsuarioDoTokenERenovarOsCookies()
+        {
+            _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "42")], "Bearer"));
+            var request = new AlterarSenhaRequest { SenhaAtual = "SenhaForte123", NovaSenha = "NovaSenha456", ConfirmacaoSenha = "NovaSenha456" };
+            _authService.AlterarSenhaAsync(42, request).Returns(Sessao());
+
+            Resposta.Ok<SessaoResponse>(await Controller().AlterarSenha(request), "Senha alterada com sucesso.");
+            Assert.Contains(CookiesEmitidos(), c => c.StartsWith($"{CookiesDeSessao.Refresh}=refresh;"));
+        }
+
+        [Fact]
+        public async Task AlterarSenha_UsuarioNaoEncontrado_DeveResponder404SemCookie()
+        {
+            _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "42")], "Bearer"));
+
+            Resposta.Falha(await Controller().AlterarSenha(new AlterarSenhaRequest()), StatusCodes.Status404NotFound, "Usuário não encontrado.");
+            Assert.Empty(CookiesEmitidos());
+        }
+
+        [Fact]
+        public async Task AlterarSenha_ComDadosInvalidos_DeveResponder400SemChamarOServico()
+        {
+            _http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", "42")], "Bearer"));
+
+            Resposta.Invalido(await Controller(valido: false).AlterarSenha(new AlterarSenhaRequest()));
+            await _authService.DidNotReceiveWithAnyArgs().AlterarSenhaAsync(default, default!);
+        }
+
+        [Fact]
+        public async Task AlterarSenha_SemIdentificacaoDoUsuario_DeveResponder401()
+        {
+            Resposta.Falha(await Controller().AlterarSenha(new AlterarSenhaRequest()), StatusCodes.Status401Unauthorized, "Não autorizado.");
+            await _authService.DidNotReceiveWithAnyArgs().AlterarSenhaAsync(default, default!);
         }
 
         [Fact]

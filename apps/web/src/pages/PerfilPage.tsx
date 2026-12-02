@@ -1,13 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { alterarSenha } from '../api/auth'
 import { usuariosApi } from '../api/usuarios'
 import { mensagensDeErro } from '../api/errors'
 import { tokenStorage } from '../api/tokenStorage'
+import { validarSenha } from '../auth/senha'
 import { notificarMudancaDeSessao, useSession } from '../auth/useSession'
 import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
+import { CampoSenha } from '../components/CampoSenha'
 import { formatCnpj, mascaraCpf, paraInputDate, somenteDigitos } from '../lib/format'
 
 const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const estiloBloco = { border: '1px solid var(--color-divider)', background: 'var(--color-surface)' }
 
 /**
  * Rota `/perfil` — a única tela sem gate de papel: qualquer autenticado edita o próprio
@@ -96,7 +100,7 @@ export function PerfilPage() {
       <form
         onSubmit={handleSubmit}
         className="flex max-w-[520px] flex-col gap-4 p-5"
-        style={{ border: '1px solid var(--color-divider)', background: 'var(--color-surface)' }}
+        style={estiloBloco}
       >
         <div className="field">
           <label htmlFor="nome">Nome completo</label>
@@ -180,6 +184,98 @@ export function PerfilPage() {
           </button>
         </div>
       </form>
+
+      <AlterarSenhaForm />
     </AppLayout>
+  )
+}
+
+function AlterarSenhaForm() {
+  const [senhaAtual, setSenhaAtual] = useState('')
+  const [novaSenha, setNovaSenha] = useState('')
+  const [confirmacao, setConfirmacao] = useState('')
+  const [errosLocais, setErrosLocais] = useState<string[]>([])
+  const [alterada, setAlterada] = useState(false)
+
+  const alterarMutation = useMutation({
+    mutationFn: alterarSenha,
+    onSuccess: () => {
+      setAlterada(true)
+      setSenhaAtual('')
+      setNovaSenha('')
+      setConfirmacao('')
+      notificarMudancaDeSessao()
+    },
+  })
+
+  function handleSubmit(e: FormEvent) {
+    e.preventDefault()
+    setAlterada(false)
+
+    const erros: string[] = []
+    if (!senhaAtual) erros.push('Informe a senha atual.')
+    erros.push(...validarSenha(novaSenha, confirmacao))
+    if (senhaAtual && novaSenha === senhaAtual) erros.push('A nova senha deve ser diferente da atual.')
+
+    setErrosLocais(erros)
+    if (erros.length > 0) return
+
+    alterarMutation.mutate({ senhaAtual, novaSenha, confirmacaoSenha: confirmacao })
+  }
+
+  const erros =
+    errosLocais.length > 0
+      ? errosLocais
+      : alterarMutation.isError
+        ? mensagensDeErro(alterarMutation.error, 'Não foi possível alterar a senha.')
+        : []
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      aria-labelledby="titulo-alterar-senha"
+      className="mt-6 flex max-w-[520px] flex-col gap-4 p-5"
+      style={estiloBloco}
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="titulo-alterar-senha" className="text-lg font-semibold" style={{ fontFamily: 'var(--font-heading)' }}>
+          Alterar senha
+        </h2>
+        <span className="text-[13px]" style={{ color: mutedText }}>
+          Mínimo de 6 caracteres, com ao menos 1 letra maiúscula e 1 número. Os outros dispositivos conectados serão
+          desconectados.
+        </span>
+      </div>
+
+      <CampoSenha
+        id="senhaAtual"
+        rotulo="Senha atual"
+        autoComplete="current-password"
+        valor={senhaAtual}
+        onChange={setSenhaAtual}
+      />
+      <CampoSenha id="novaSenha" rotulo="Nova senha" autoComplete="new-password" valor={novaSenha} onChange={setNovaSenha} />
+      <CampoSenha
+        id="confirmacaoSenha"
+        rotulo="Confirmar nova senha"
+        autoComplete="new-password"
+        valor={confirmacao}
+        onChange={setConfirmacao}
+      />
+
+      <ErrorList mensagens={erros} />
+
+      {alterada && !alterarMutation.isError && (
+        <span className="text-[13px]" style={{ color: 'var(--color-accent-700)' }}>
+          Senha alterada com sucesso.
+        </span>
+      )}
+
+      <div>
+        <button type="submit" className="btn btn-primary" disabled={alterarMutation.isPending}>
+          {alterarMutation.isPending ? 'Alterando…' : 'Alterar senha'}
+        </button>
+      </div>
+    </form>
   )
 }

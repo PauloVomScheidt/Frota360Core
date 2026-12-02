@@ -62,6 +62,13 @@ export interface RedefinirSenhaRequest {
   novaSenha: string
 }
 
+/** `POST /auth/alterar-senha` — o alvo sai do token. Senha atual errada → 422. */
+export interface AlterarSenhaRequest {
+  senhaAtual: string
+  novaSenha: string
+  confirmacaoSenha: string
+}
+
 // ---------- Convites ----------
 
 export interface CriarConviteRequest {

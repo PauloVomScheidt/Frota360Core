@@ -8,7 +8,6 @@ import { iniciais } from '../lib/format'
 import { gravarPreferencia, lerPreferenciaBooleana } from '../lib/preferencias'
 import { LogoMark, Wordmark } from './Logo'
 import {
-  BellIcon,
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -276,9 +275,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </span>
             </div>
           )}
-          <button type="button" className="btn btn-icon" aria-label="Notificações">
-            <BellIcon />
-          </button>
           {/* O bloco do avatar é o caminho para `/perfil` — a tela onde a pessoa corrige os
               próprios dados. Sem gate de papel: vale para todas as roles. */}
           <NavLink

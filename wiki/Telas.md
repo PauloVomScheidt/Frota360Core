@@ -22,7 +22,7 @@ O front tem duas faces: o **painel de gestão** (Admin, Supervisor, Operador), q
 | `/minhas-rotas` | Minhas rotas | Motorista |
 | `/tipos-manutencao`, `/tipos-despesa`, `/tipos-combustivel`, `/postos` | Catálogos | Admin e Supervisor |
 | `/usuarios`, `/convites`, `/auditoria` | Administração | Admin |
-| `/perfil` | Meu cadastro | Todos |
+| `/perfil` | Meu cadastro e troca de senha | Todos |
 
 Os botões de cada tela aparecem conforme o papel, mas quem decide é a API: uma ação fora do papel responde 403 mesmo que alguém a dispare por fora da interface.
 

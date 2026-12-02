@@ -137,14 +137,17 @@ Divide a tela em painel de marca (escondido abaixo de `md`) e formulário.
 
 ### 3.3 `/esqueci-senha`
 
-Formulário de um campo. `POST /auth/esqueci-senha` responde **sempre 200 neutro**, e a tela reflete isso: após enviar, mostra a mensagem da própria API (ou o texto padrão de 30 minutos de validade) sem confirmar se o e-mail existe.
+Dois estados. `POST /auth/esqueci-senha` responde **sempre 200 neutro** — inclusive quando o envio do e-mail falha, que só fica no log da API —, e a tela reflete isso:
+
+1. **Formulário** de um campo (o e-mail vai com `trim`). Erro (429 do rate limit, rede) aparece no `ErrorList` e o formulário continua com o que foi digitado.
+2. **Confirmação "Verifique seu e-mail"**, que substitui o formulário no sucesso: "se houver uma conta para *e-mail*…", validade de 30 minutos e dica de spam, **idêntica** para e-mail cadastrado ou não. Ações: "Voltar para login" (principal), **"Reenviar e-mail"** — bloqueado por `ESPERA_REENVIO_SEGUNDOS` (60 s, com contagem no botão) porque o endpoint aceita 5 pedidos por minuto, e depois do reenvio avisa para usar o link mais recente (o token anterior é sobrescrito) — e **"Usar outro e-mail"**, que volta ao formulário com o endereço preenchido para correção.
 
 ### 3.4 `/redefinir-senha?token=…`
 
 Três estados:
 
 1. **Sem token na URL** → tela "Link inválido" com botão para pedir outro.
-2. **Formulário** → nova senha + confirmação, validadas no cliente por [`validarSenha`](apps/web/src/auth/senha.ts) (≥ 6 caracteres, 1 maiúscula, 1 número, iguais) antes de chamar a API.
+2. **Formulário** → nova senha + confirmação, cada uma num `CampoSenha` (`components/CampoSenha.tsx`, o mesmo de `/perfil`) com o olho de mostrar/ocultar, validadas no cliente por [`validarSenha`](apps/web/src/auth/senha.ts) (≥ 6 caracteres, 1 maiúscula, 1 número, iguais) antes de chamar a API.
 3. **Sucesso** → avisa que as sessões antigas foram encerradas e redireciona para `/login` em 2,5 s.
 
 ### 3.5 `/convite?token=…`
@@ -173,7 +176,7 @@ Todas as telas autenticadas são embrulhadas por `AppLayout` ([`apps/web/src/com
 - **Header** com o **nome da empresa** à esquerda (ícone de prédio, `nomeEmpresa` da sessão, truncado com o nome inteiro no `title`), o avatar de iniciais, nome e papel do usuário — o bloco inteiro é o link para `/perfil` — e o botão de sair (`POST /auth/logout` → limpa tokens, limpa o cache do React Query, vai para `/login`). Abaixo de `sm` o nome e o papel do usuário somem (fica o avatar), para a empresa caber. Sessão gravada antes de 28/09/2026 não tem `nomeEmpresa`: o bloco não aparece até o próximo refresh de token, sem erro.
 - `PageHeader` padroniza título, subtítulo e o botão de ação da página.
 
-O sino de notificações é decorativo — não há funcionalidade por trás dele ainda.
+O header não tem botão de notificações: o sino decorativo, sem funcionalidade por trás, foi removido em 02/12/2026.
 
 ---
 
@@ -460,7 +463,7 @@ Cache: **`['auditoria', filtro]`**, no padrão de `['manutencoes', filtro]`. **S
 
 ### 5.11 `/perfil` (qualquer autenticado)
 
-Formulário único, sem tabela: **nome, CPF e data de nascimento** do próprio usuário. É o caminho do direito de correção da LGPD (Art. 18, III) e a única tela alcançável por todas as roles — inclusive o Motorista, que é justamente quem tem CPF. Chega-se a ela pelo bloco do avatar no header.
+Dois formulários, sem tabela: **nome, CPF e data de nascimento** do próprio usuário e, abaixo, **Alterar senha**. É o caminho do direito de correção da LGPD (Art. 18, III) e a única tela alcançável por todas as roles — inclusive o Motorista, que é justamente quem tem CPF. Chega-se a ela pelo bloco do avatar no header.
 
 - Carrega por `GET /usuario/perfil` (`['perfil']`) e salva por `PUT /usuario/perfil`. Nenhum id trafega: o alvo é o dono do token.
 - **E-mail, papel e empresa aparecem como texto, não como campo**, com a razão escrita ao lado: o e-mail é a chave de acesso, o papel é concedido pelo administrador e a empresa (com o CNPJ formatado por `formatCnpj`) é a conta à qual o acesso pertence. Mostrá-los evita a pergunta de onde alterar; deixá-los editáveis prometeria o que a API não faz. A resposta de `/usuario/perfil` é o `PerfilResponse` (`UsuarioResponse` + `nomeEmpresa`/`cnpjEmpresa`).
@@ -468,6 +471,8 @@ Formulário único, sem tabela: **nome, CPF e data de nascimento** do próprio u
 - CPF já usado por outro usuário da mesma empresa → **422**, exibido no `ErrorList`.
 - O formulário é preenchido a partir da query com um **ajuste de estado durante o render** guardado pelo `id` já carregado, e não num `useEffect`: a fonte é o próprio estado do componente, e a guarda impede que um refetch descarte o que está sendo digitado.
 - No sucesso, invalida `['perfil']`, `['motoristas']` e `['usuarios']` (as duas listas exibem nome e CPF) **e** corrige o nome guardado na sessão via `tokenStorage.atualizarNome` + `notificarMudancaDeSessao` — sem isso o header exibiria o nome antigo até o token girar, porque o claim `name` do JWT não é reemitido na hora.
+- **Alterar senha** (`AlterarSenhaForm`, no mesmo arquivo) pede senha atual, nova senha e confirmação — cada uma num `CampoSenha` (`components/CampoSenha.tsx`, compartilhado com `/redefinir-senha`), com o olho de mostrar/ocultar do login, independente por campo —, e envia `POST /auth/alterar-senha`. No cliente, `validarSenha` (`auth/senha.ts`, as mesmas regras do convite e do reset) confere força e confirmação, e a nova não pode ser igual à atual; a senha atual quem confere é o servidor — errada → **422** "A senha atual está incorreta.", exibida no `ErrorList` do bloco. A rota tem rate limit de 5 req/min.
+- No sucesso o servidor rotaciona o refresh token: **as outras sessões caem e esta continua**, com cookies novos. `alterarSenha` (`api/auth.ts`) regrava a sessão local como o login faz, e a tela limpa os três campos. Não invalida chave de cache nenhuma.
 
 ---
 
@@ -524,6 +529,7 @@ Cruzamentos que não são óbvios, conferidos no código:
 | | `POST /auth/refresh` | interceptor de 401 (axios cru) |
 | | `POST /auth/esqueci-senha` | ForgotPasswordPage |
 | | `POST /auth/redefinir-senha` | ResetPasswordPage |
+| | `POST /auth/alterar-senha` (**qualquer autenticado**) | PerfilPage — senha atual + nova + confirmação; senha atual errada → 422; devolve `SessaoResponse` e cookies novos |
 | **convite** | `POST /convite` (Admin) | ConvitesPage — a resposta traz `linkConvite` em claro |
 | | `GET /convite` (Admin) | ConvitesPage |
 | | `DELETE /convite/{id}` (Admin) | cancelar pendente (utilizado → 422) |
@@ -585,6 +591,7 @@ Cruzamentos que não são óbvios, conferidos no código:
 | Usuários e convites | ✅ | — | — | — |
 | Ver a trilha de auditoria | ✅ | — | — | — |
 | Editar o **próprio** cadastro (`/perfil`) | ✅ | ✅ | ✅ | ✅ |
+| Trocar a **própria** senha (`/perfil`) | ✅ | ✅ | ✅ | ✅ |
 
 ⚠️ **Os catálogos de combustível e posto são o único caso em que a tela é mais restrita que o endpoint.** A **leitura** de `/tipocombustivel` e `/posto` é aberta a todos os papéis na API — o motorista precisa dela para lançar abastecimento —, mas as telas `/tipos-combustivel` e `/postos` são de Admin/Supervisor. A linha acima descreve a tela, não o endpoint.
 
