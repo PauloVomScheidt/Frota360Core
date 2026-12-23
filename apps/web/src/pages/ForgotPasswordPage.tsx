@@ -7,7 +7,7 @@ import { ErrorList } from '../components/AppLayout'
 import { AuthHeading, AuthScreen } from '../components/AuthScreen'
 import { ArrowLeftIcon } from '../components/icons'
 
-/** Espera entre reenvios — o endpoint aceita 5 pedidos por minuto por IP. */
+/** Espera entre reenvios — o endpoint aceita 10 pedidos por minuto por IP. */
 export const ESPERA_REENVIO_SEGUNDOS = 60
 
 const textoSuave = 'var(--color-text-muted)'

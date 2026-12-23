@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
-import { fabricarRota, paginado } from '../test/fabricas'
+import { fabricarRota, fabricarVeiculo, paginado } from '../test/fabricas'
 import { porTextoCompleto } from '../test/consultas'
 import { PONTOS_FALSOS } from '../test/googleMapsFalso'
 import { renderizar } from '../test/renderizar'
@@ -272,6 +272,42 @@ describe('RotasPage — abrir rota', () => {
 })
 
 describe('RotasPage — editar', () => {
+  describe('veículo em rota no seletor', () => {
+    const OCUPADO = fabricarVeiculo({ id: 1, nomeVeiculo: 'Caminhão 1', placa: 'ABC1D01', emRota: true })
+    const DA_ROTA = fabricarVeiculo({ id: 2, nomeVeiculo: 'Caminhão 2', placa: 'ABC1D02', emRota: true })
+    const LIVRE = fabricarVeiculo({ id: 3, nomeVeiculo: 'Caminhão 3', placa: 'ABC1D03' })
+    const opcao = (dialogo: HTMLElement, nome: RegExp) => within(dialogo).findByRole('option', { name: nome })
+
+    async function editar(rota: string) {
+      const { user } = montar()
+      capturar('get', '/veiculo', responderJson([OCUPADO, DA_ROTA, LIVRE]))
+      await user.click(within(await linha(rota)).getByRole('button', { name: /Editar/ }))
+      return screen.getByRole('dialog', { name: 'Editar rota' })
+    }
+
+    it('na rota nova, quem está em rota aparece desabilitado', async () => {
+      const { user } = montar()
+      capturar('get', '/veiculo', responderJson([OCUPADO, DA_ROTA, LIVRE]))
+      const dialogo = await abrirNova(user)
+
+      expect(await opcao(dialogo, /ABC1D01.*em rota/)).toBeDisabled()
+      expect(await opcao(dialogo, /ABC1D03/)).toBeEnabled()
+    })
+
+    it('ao editar uma rota aberta, o veículo dela continua disponível', async () => {
+      const dialogo = await editar('Joinville → Curitiba')
+
+      expect(await opcao(dialogo, /ABC1D02/)).toBeEnabled()
+      expect(await opcao(dialogo, /ABC1D01.*em rota/)).toBeDisabled()
+    })
+
+    it('ao editar uma rota encerrada, nenhum veículo é bloqueado', async () => {
+      const dialogo = await editar('Blumenau → Itajaí')
+
+      expect(await opcao(dialogo, /ABC1D02/)).toBeEnabled()
+    })
+  })
+
   it('rota com traçado salvo abre com ele e NÃO recalcula; o PUT não leva kmInicial', async () => {
     const atualizar = capturar('put', '/rota/:id', responderJson(ENCERRADA))
     const { user, calculo } = montar()

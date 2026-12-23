@@ -42,6 +42,10 @@ namespace Frota360.Application.UseCases.Rotas.Commands.UpdateRota
                 var veiculo = await veiculoRepository.GetByIdAsync(request.CodigoVeiculo, currentUser.EmpresaId)
                     ?? throw new InvalidOperationException($"Veículo {request.CodigoVeiculo} não encontrado.");
 
+                if (rota.Ativo && rota.DataFim is null)
+                    await RegrasDeRota.ExigirVeiculoEMotoristaLivresAsync(
+                        repository, currentUser.EmpresaId, veiculo.Id, motorista.Id, rota.Id);
+
                 // O diff sai antes da mutação. O motorista entra pelo nome, não pelo id:
                 // "de João para Maria" é o que o Admin precisa ler na tela.
                 var alteracoes = new AlteracoesBuilder()

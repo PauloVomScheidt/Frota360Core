@@ -69,7 +69,7 @@ Após todas as alterações realizadas, atualizar as documentações de contexto
 
 O aprofundamento vive em `docs/contexto-api.md` e `docs/contexto-web.md` — atualize o lado correspondente, e **os dois** quando a mudança atravessa a fronteira (endpoint, envelope, papel, regra de negócio visível na tela).
 
-**A Wiki é a visão para fora** (cliente, parceiro, quem chega ao projeto) e vive em `wiki/`. Requisitos (RF/RNF) e regras numeradas (RN01–RN21, citadas no código pelo número) têm como fonte `wiki/Requisitos.md`: mudou requisito, regra numerada, endpoint, decisão de arquitetura ou o processo de deploy/testes, atualize a página correspondente no mesmo PR. Decisão nova vira um ADR (`wiki/ADR-0NN-*.md` + linha em `Decisoes-de-Arquitetura.md`). **Nunca edite pela interface da Wiki** — o `wiki.yml` espelha a pasta e apaga o que não estiver nela. Regras de formato em `wiki/README.md`.
+**A Wiki é a visão para fora** (cliente, parceiro, quem chega ao projeto) e vive em `wiki/`. Requisitos (RF/RNF) e regras numeradas (RN01–RN22, citadas no código pelo número) têm como fonte `wiki/Requisitos.md`: mudou requisito, regra numerada, endpoint, decisão de arquitetura ou o processo de deploy/testes, atualize a página correspondente no mesmo PR. Decisão nova vira um ADR (`wiki/ADR-0NN-*.md` + linha em `Decisoes-de-Arquitetura.md`). **Nunca edite pela interface da Wiki** — o `wiki.yml` espelha a pasta e apaga o que não estiver nela. Regras de formato em `wiki/README.md`.
 
 ## O contrato entre API e front
 

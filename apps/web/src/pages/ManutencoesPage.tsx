@@ -299,6 +299,7 @@ function TabelaDoHistorico({
   pending,
   error,
   isSuccess,
+  onCorrigir,
   onExcluir,
 }: {
   manutencoes: ManutencaoResponse[]
@@ -307,8 +308,11 @@ function TabelaDoHistorico({
   pending: boolean
   error: unknown
   isSuccess: boolean
+  onCorrigir?: (m: ManutencaoResponse) => void
   onExcluir?: (m: ManutencaoResponse) => void
 }) {
+  const mostrarAcoes = Boolean(onCorrigir || onExcluir)
+
   return (
     <table className="table">
       <thead>
@@ -318,12 +322,12 @@ function TabelaDoHistorico({
           <th>Concluída em</th>
           <th>Quilometragem</th>
           {mostrarCusto && <th>Custo</th>}
-          {onExcluir && <th style={{ textAlign: 'right' }}>Ações</th>}
+          {mostrarAcoes && <th style={{ textAlign: 'right' }}>Ações</th>}
         </tr>
       </thead>
       <tbody>
         <TableStates
-          colSpan={4 + Number(mostrarCusto) + Number(Boolean(onExcluir))}
+          colSpan={4 + Number(mostrarCusto) + Number(mostrarAcoes)}
           pending={pending}
           error={error}
           empty={isSuccess && manutencoes.length === 0}
@@ -344,9 +348,16 @@ function TabelaDoHistorico({
             {mostrarCusto && (
               <td>{m.custo != null ? formatMoeda(m.custo) : <span className="tag tag-warning">Sem custo</span>}</td>
             )}
-            {onExcluir && (
+            {mostrarAcoes && (
               <td>
-                <RowActions descricao={descreverParaAcao(m)} onExcluir={() => onExcluir(m)} />
+                <div className="flex items-center justify-end gap-1">
+                  {onCorrigir && (
+                    <button type="button" className="btn btn-p btn-secondary" onClick={() => onCorrigir(m)}>
+                      Corrigir
+                    </button>
+                  )}
+                  <RowActions descricao={descreverParaAcao(m)} onExcluir={onExcluir && (() => onExcluir(m))} />
+                </div>
               </td>
             )}
           </tr>
@@ -414,7 +425,7 @@ function ResumoDasManutencoes({
   )
 }
 
-/** Diálogo de conclusão — quilometragem, data, custo e observação da execução. */
+/** Quilometragem, data, custo e observação da execução — ao concluir a pendente ou ao corrigir a concluída. */
 function ConclusaoManutencaoFormulario({
   paraConcluir,
   form,
@@ -432,12 +443,14 @@ function ConclusaoManutencaoFormulario({
   pending: boolean
   erros: string[]
 }) {
+  const corrigindo = paraConcluir.status === 'Realizada'
+
   return (
     <FormDialog
-      titulo="Concluir manutenção"
+      titulo={corrigindo ? 'Corrigir conclusão' : 'Concluir manutenção'}
       descricao={`${paraConcluir.tipoManutencaoNome} — ${paraConcluir.veiculoPlaca} (${paraConcluir.veiculoNome}). Se a quilometragem informada for maior que a atual do veículo, o odômetro dele é atualizado.`}
-      textoConfirmar="Concluir"
-      textoPendente="Concluindo…"
+      textoConfirmar={corrigindo ? 'Salvar alterações' : 'Concluir'}
+      textoPendente={corrigindo ? 'Salvando…' : 'Concluindo…'}
       pending={pending}
       erros={erros}
       onSubmit={onSubmit}
@@ -620,18 +633,28 @@ function useManutencoesController() {
   })
 
   const concluirMutation = useMutation({
-    mutationFn: ({ id, body }: { id: number; body: ConcluirManutencaoRequest }) =>
-      manutencoesApi.concluir(id, body),
+    mutationFn: ({ manutencao, body }: { manutencao: ManutencaoResponse; body: ConcluirManutencaoRequest }) =>
+      manutencao.status === 'Realizada'
+        ? manutencoesApi.corrigirConclusao(manutencao.id, body)
+        : manutencoesApi.concluir(manutencao.id, body),
     onSuccess: () => {
       fecharConclusao()
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
-      // Concluir pode ter avançado o odômetro do veículo, o que muda `atrasada` e
+      // Concluir ou corrigir pode ter avançado o odômetro do veículo, o que muda `atrasada` e
       // `kmRestantes` das outras manutenções dele — e a quilometragem na tela de veículos.
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
       // É aqui que o custo da manutenção entra no sistema.
       queryClient.invalidateQueries({ queryKey: ['custos'] })
     },
-    onError: (error) => setErrosConclusao(mensagensDeErro(error, 'Não foi possível concluir a manutenção.')),
+    onError: (error, { manutencao }) =>
+      setErrosConclusao(
+        mensagensDeErro(
+          error,
+          manutencao.status === 'Realizada'
+            ? 'Não foi possível corrigir a conclusão.'
+            : 'Não foi possível concluir a manutenção.',
+        ),
+      ),
   })
 
   const excluirMutation = useMutation({
@@ -665,7 +688,7 @@ function useManutencoesController() {
     e.preventDefault()
     if (!paraConcluir) return
     concluirMutation.mutate({
-      id: paraConcluir.id,
+      manutencao: paraConcluir,
       body: {
         quilometragemRealizada: Number(formConclusao.quilometragemRealizada),
         dataRealizacao: formConclusao.dataRealizacao,
@@ -712,6 +735,17 @@ function useManutencoesController() {
       quilometragemRealizada: String(m.quilometragemAtualVeiculo),
       dataRealizacao: hojeInputDate(),
       custo: '',
+      observacao: m.observacao ?? '',
+    })
+    setErrosConclusao([])
+  }
+
+  function abrirCorrecao(m: ManutencaoResponse) {
+    setParaConcluir(m)
+    setFormConclusao({
+      quilometragemRealizada: String(m.quilometragemRealizada ?? ''),
+      dataRealizacao: paraInputDate(m.dataRealizacao),
+      custo: m.custo == null ? '' : String(m.custo),
       observacao: m.observacao ?? '',
     })
     setErrosConclusao([])
@@ -775,6 +809,7 @@ function useManutencoesController() {
     abrirEdicao,
     fecharForm,
     abrirConclusao,
+    abrirCorrecao,
     fecharConclusao,
     semTipos,
     semCadastrosBase,
@@ -927,6 +962,7 @@ export function ManutencoesPage() {
               pending={c.historicoQuery.isPending}
               error={c.historicoQuery.error}
               isSuccess={c.historicoQuery.isSuccess}
+              onCorrigir={c.podeCadastrar ? c.abrirCorrecao : undefined}
               onExcluir={onExcluir}
             />
           ) : (

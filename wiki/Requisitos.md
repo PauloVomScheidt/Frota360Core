@@ -64,7 +64,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | :---- | :---- | :---- |
 | RF20 | Catálogo de tipos de manutenção por empresa, com intervalo de km opcional | ✅ |
 | RF21 | Agendamento por quilometragem prevista e data prevista opcional | ✅ |
-| RF22 | Conclusão com quilometragem, data e custo | ✅ |
+| RF22 | Conclusão com quilometragem, data e custo, que podem ser corrigidos depois | ✅ |
 | RF23 | Sinalização de manutenções atrasadas e das que vencem em até 500 km | ✅ |
 | RF24 | Motorista consulta as manutenções sem ver o custo | ✅ |
 
@@ -103,7 +103,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RNF04 | Segurança | Senhas em BCrypt; tokens de convite, redefinição e refresh só como hash | Revisão de código; `AuthServiceTests` | ✅ |
 | RNF05 | Segurança | Apenas login, sessão, senha, convite e health checks são anônimos | Atributos `[Authorize]`/`[AllowAnonymous]` nos controllers | ✅ |
 | RNF06 | Segurança | Chave do JWT com 32+ caracteres, fora do repositório; sem ela a API não inicia | `InjecaoDeDependenciaTests` | ✅ |
-| RNF07 | Segurança | Rate limit de 5/min nas rotas de autenticação e 200/min no geral, por IP | Configuração em `Program.cs` | ✅ |
+| RNF07 | Segurança | Rate limit de 10/min nas rotas de autenticação, 30/min na renovação de sessão e 200/min no geral, por IP | `LimiteDeRequisicoesTests` | ✅ |
 | RNF08 | Segurança | Isolamento total entre empresas | Testes de escopo em todo handler; [ADR-002](ADR-002-Multi-tenant-por-claim) | ✅ |
 | RNF09 | Disponibilidade | 99% em horário comercial, com `/health` e `/health/detail` | Monitor de disponibilidade | ⏳ |
 | RNF10 | Implantação | Containerizado; stack de produção ensaiável localmente | Job `docker` do CI; [Deploy](Deploy#ensaio-local) | ✅ |
@@ -145,6 +145,7 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN19 | Distância e duração do trajeto recusadas fora de 5–180 km/h de média | `RegrasDeTrajeto` |
 | RN20 | Convite vale 7 dias e uma única vez; um novo invalida os pendentes do mesmo e-mail | `ConviteService` |
 | RN21 | O tipo de despesa define se o motorista é obrigatório; quando é, a despesa não é lançada nem corrigida sem ele | `RegrasDeDespesa` |
+| RN22 | Um veículo e um motorista têm, cada um, no máximo uma rota aberta | `RegrasDeRota` + índices únicos parciais em `Rota` |
 
 ## Fora do escopo
 

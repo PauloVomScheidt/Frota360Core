@@ -117,6 +117,7 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * Não consigo agendar duas manutenções pendentes iguais (mesmo veículo, tipo e km).
 * A manutenção aparece como **atrasada** quando o odômetro ou a data passam do previsto, e como **vencendo** quando faltam até 500 km.
 * Ao concluir, informo km, data e custo, e o odômetro do veículo avança se for o caso.
+* Se concluí com um dado errado ou sem o custo, corrijo a conclusão, e a auditoria guarda o que mudou.
 
 *Cobre:* RF20, RF21, RF22, RF23, RN12, RN14, RN17.
 
@@ -154,11 +155,12 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 **Como** gestão, **quero** abrir, acompanhar, corrigir e encerrar rotas **para** saber quem está com qual veículo e quanto rodou.
 
 * Abrir exige motorista e veículo da empresa e um odômetro inicial maior ou igual ao atual do veículo.
+* Veículo ou motorista que já está em rota não abre outra antes de encerrar a atual.
 * Os endereços têm autocomplete, e posso calcular distância, duração e trajeto no mapa.
 * Encerrar exige odômetro final maior ou igual ao inicial e data de fim não anterior à de início.
 * Ao encerrar, o km percorrido é calculado e a ficha do veículo é atualizada.
 
-*Cobre:* RF15, RF16, RF17, RF18, RN06, RN07, RN10, RN12, RN19.
+*Cobre:* RF15, RF16, RF17, RF18, RN06, RN07, RN10, RN12, RN19, RN22.
 
 ### US15 — Lançar despesas avulsas
 **Como** gestão, **quero** lançar pedágio, multa, IPVA e seguro **para** que entrem no custo do veículo.

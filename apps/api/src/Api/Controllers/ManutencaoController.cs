@@ -4,6 +4,7 @@ using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Manutencao.Request;
 using Frota360.Application.DTOs.Manutencao.Response;
 using Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao;
+using Frota360.Application.UseCases.Manutencoes.Commands.CorrigirConclusao;
 using Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
@@ -173,6 +174,40 @@ namespace Frota360.Api.Controllers
                 return NotFound(ApiResponse<object>.Fail($"Manutenção {id} não encontrada."));
 
             return Ok(ApiResponse<ManutencaoResponse>.Ok(concluida, "Manutenção concluída com sucesso."));
+        }
+
+        /// <summary>
+        /// Corrige os dados de uma manutenção já concluída: km real, data, custo e observação.
+        /// Veículo e tipo não mudam, e o odômetro do veículo só avança. (Admin, Supervisor)
+        /// </summary>
+        /// <response code="200">Conclusão corrigida com sucesso</response>
+        /// <response code="400">Dados inválidos</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="404">Manutenção não encontrada</response>
+        /// <response code="422">Manutenção não está concluída</response>
+        [HttpPut("{id:int}/conclusao")]
+        [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
+        [ProducesResponseType<ApiResponse<ManutencaoResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> CorrigirConclusao(int id, [FromBody] ConcluirManutencaoRequest request)
+        {
+            var validation = await concluirValidator.ValidateAsync(request);
+
+            if (!validation.IsValid)
+            {
+                var erros = validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}");
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.", erros));
+            }
+
+            var corrigida = await dispatcher.SendAsync(new CorrigirConclusaoCommand(id, request));
+
+            if (corrigida is null)
+                return NotFound(ApiResponse<object>.Fail($"Manutenção {id} não encontrada."));
+
+            return Ok(ApiResponse<ManutencaoResponse>.Ok(corrigida, "Conclusão corrigida com sucesso."));
         }
 
         /// <summary>Remove uma manutenção. (Admin, Supervisor)</summary>

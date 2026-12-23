@@ -197,6 +197,7 @@ O contrário também acontece: `Rota.KmPercorrido` **é** gravado, porque é fat
 | `Veiculo` | Único em `(EmpresaId, Placa)` | RN02 |
 | `Empresa` | Único em `CNPJ` quando existe | — |
 | `Convite` | Único em `TokenHash` | RN20 |
+| `Rota` | Único em `(EmpresaId, CodigoVeiculo)` e em `(EmpresaId, CodigoMotorista)` enquanto a rota está aberta | RN22 |
 | Catálogos (`TipoManutencao`, `TipoDespesa`, `TipoCombustivel`, `Posto`) | Único em `(EmpresaId, Nome)` | — |
 | `Rota`, `Manutencao`, `Abastecimento`, `Despesa` | Chaves estrangeiras `Restrict` para veículo e usuário | RN08 — histórico não some em cascata |
 | `Abastecimento.RotaId` | Chave estrangeira `SetNull` | Excluir a rota não apaga o gasto |

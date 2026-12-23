@@ -3,6 +3,7 @@ using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Manutencao.Request;
 using Frota360.Application.DTOs.Manutencao.Response;
 using Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao;
+using Frota360.Application.UseCases.Manutencoes.Commands.CorrigirConclusao;
 using Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
@@ -70,6 +71,7 @@ namespace Frota360.Api.Tests.Controllers
             Resposta.Invalido(await controller.Create(new CreateManutencaoRequest()));
             Resposta.Invalido(await controller.Update(7, new UpdateManutencaoRequest()));
             Resposta.Invalido(await controller.Concluir(7, new ConcluirManutencaoRequest()));
+            Resposta.Invalido(await controller.CorrigirConclusao(7, new ConcluirManutencaoRequest()));
             Assert.Empty(_dispatcher.ReceivedCalls());
         }
 
@@ -91,6 +93,16 @@ namespace Frota360.Api.Tests.Controllers
 
             Resposta.Ok<ManutencaoResponse>(await Controller().Concluir(7, request), "Manutenção concluída com sucesso.");
             Resposta.NaoEncontrado(await Controller().Concluir(8, request), "Manutenção 8 não encontrada.");
+        }
+
+        [Fact]
+        public async Task CorrigirConclusao_DeveDevolverAManutencaoCorrigidaOu404()
+        {
+            var request = new ConcluirManutencaoRequest();
+            _dispatcher.SendAsync(Arg.Is<CorrigirConclusaoCommand>(c => c.Id == 7 && c.Data == request)).Returns(new ManutencaoResponse { Id = 7 });
+
+            Resposta.Ok<ManutencaoResponse>(await Controller().CorrigirConclusao(7, request), "Conclusão corrigida com sucesso.");
+            Resposta.NaoEncontrado(await Controller().CorrigirConclusao(8, request), "Manutenção 8 não encontrada.");
         }
 
         [Fact]

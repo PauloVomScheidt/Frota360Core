@@ -28,8 +28,7 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// lançamento de abastecimento usa para vincular a viagem.
         ///
         /// Existe para o handler não precisar baixar o histórico inteiro do motorista só para
-        /// achar uma linha. Nada impede duas rotas abertas no mesmo veículo (ver
-        /// <c>GetVeiculosEmRotaAsync</c>), então devolve a mais recente.
+        /// achar uma linha. É no máximo uma por motorista (RN22).
         /// </summary>
         Task<Rota?> GetRotaAbertaDoMotoristaAsync(int empresaId, int motoristaId);
 
@@ -57,8 +56,11 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// </summary>
         Task<IReadOnlyCollection<int>> GetVeiculosEmRotaAsync(int empresaId);
 
-        /// <summary>O mesmo, para um veículo só: leitura e correção de um registro.</summary>
-        Task<bool> ExisteRotaAtivaComVeiculoAsync(int empresaId, int veiculoId);
+        /// <summary>
+        /// O mesmo, para um veículo só. <paramref name="ignorarId"/> deixa de fora a própria rota
+        /// quando ela é que está sendo editada.
+        /// </summary>
+        Task<bool> ExisteRotaAtivaComVeiculoAsync(int empresaId, int veiculoId, int? ignorarId = null);
 
         Task<Rota> AddAsync(Rota rota);
         Task<Rota?> GetByIdAsync(int id, int empresaId);

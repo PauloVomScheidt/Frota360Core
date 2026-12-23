@@ -25,7 +25,7 @@ namespace Frota360.Api.Controllers
         /// <response code="401">API key ausente ou inválida</response>
         /// <response code="422">CNPJ ou e-mail já cadastrado</response>
         [HttpPost("empresa")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Autenticacao)]
         [ProducesResponseType<ApiResponse<EmpresaProvisionadaResponse>>(StatusCodes.Status201Created)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]

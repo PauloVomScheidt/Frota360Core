@@ -144,6 +144,15 @@ namespace Frota360.Infrastructure.Data
                 // este o cobre como prefixo.
                 entity.HasIndex(r => new { r.EmpresaId, r.Ativo, r.CodigoVeiculo });
 
+                // RN22: no máximo uma rota aberta por veículo e por motorista. O handler dá a
+                // mensagem amigável; os índices fecham a corrida entre duas aberturas simultâneas.
+                entity.HasIndex(r => new { r.EmpresaId, r.CodigoVeiculo })
+                      .IsUnique()
+                      .HasFilter("\"Ativo\" AND \"DataFim\" IS NULL");
+                entity.HasIndex(r => new { r.EmpresaId, r.CodigoMotorista })
+                      .IsUnique()
+                      .HasFilter("\"Ativo\" AND \"DataFim\" IS NULL");
+
                 // O motorista é um Usuario. Restrict porque usuário nunca é excluído,
                 // só desativado — o histórico de rotas fica inapagável por acidente.
                 entity.HasOne(r => r.Motorista)

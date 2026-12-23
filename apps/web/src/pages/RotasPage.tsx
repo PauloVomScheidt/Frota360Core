@@ -87,6 +87,10 @@ function RotaFormulario({
   const motoristaForaDaLista =
     editando && !motoristas.some((m) => m.id === editando.codigoMotorista) ? editando : null
 
+  // Rota encerrada é histórico: corrigir o veículo dela não coloca ninguém em rota.
+  const ocupado = (v: VeiculoResponse) =>
+    v.emRota && (!editando || (editando.ativo && v.id !== editando.codigoVeiculo))
+
   return (
     <FormDialog
       titulo={editando ? 'Editar rota' : 'Nova rota'}
@@ -154,8 +158,8 @@ function RotaFormulario({
           >
             <option value="">Selecione…</option>
             {veiculos.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.placa} — {v.nomeVeiculo} ({formatKm(v.quilometragem)})
+              <option key={v.id} value={v.id} disabled={ocupado(v)}>
+                {v.placa} — {v.nomeVeiculo} ({formatKm(v.quilometragem)}){ocupado(v) && ' — em rota'}
               </option>
             ))}
           </select>

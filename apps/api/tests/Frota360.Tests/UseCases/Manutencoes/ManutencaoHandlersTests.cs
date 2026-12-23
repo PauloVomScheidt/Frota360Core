@@ -2,6 +2,7 @@
 using Frota360.Application.DTOs.Manutencao.Request;
 using Frota360.Application.Interfaces;
 using Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao;
+using Frota360.Application.UseCases.Manutencoes.Commands.CorrigirConclusao;
 using Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
@@ -261,6 +262,135 @@ namespace Frota360.Tests.UseCases.Manutencoes
 
             Assert.Null(resposta);
             await _repository.DidNotReceive().UpdateAsync(Arg.Any<Manutencao>());
+        }
+
+        private CorrigirConclusaoHandler CorrigirHandler() =>
+            new(_repository, _veiculoRepository, _currentUser, _auditoria, NullLogger<CorrigirConclusaoHandler>.Instance);
+
+        private (Manutencao Manutencao, Veiculo Veiculo) PrepararConcluida()
+        {
+            var veiculo = NovoVeiculo(quilometragem: 61_230);
+            var concluida = NovaManutencao(5, StatusManutencao.Realizada);
+            concluida.QuilometragemRealizada = 61_230;
+            concluida.DataRealizacao = new DateTime(2026, 3, 12);
+            concluida.Observacao = "Trocado filtro junto";
+
+            _repository.GetByIdAsync(5, 1).Returns(concluida);
+            _repository.UpdateAsync(Arg.Any<Manutencao>()).Returns(ci => ci.Arg<Manutencao>());
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(veiculo);
+            return (concluida, veiculo);
+        }
+
+        private static ConcluirManutencaoRequest Correcao(int km = 61_230, decimal? custo = null, string? observacao = "Trocado filtro junto") => new()
+        {
+            QuilometragemRealizada = km,
+            DataRealizacao = new DateTime(2026, 3, 12),
+            Custo = custo,
+            Observacao = observacao
+        };
+
+        [Fact]
+        public async Task CorrigirConclusao_InformandoOCustoQueFaltava_DeveGravarEAuditarSoOCusto()
+        {
+            PrepararConcluida();
+
+            var resposta = await CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, Correcao(custo: 380m)));
+
+            Assert.Equal("Realizada", resposta!.Status);
+            Assert.Equal(380m, resposta.Custo);
+            await _auditoria.Received(1).RegistrarAsync(
+                EntidadesAuditadas.Manutencao, AcoesAuditoria.Atualizou, 5, Arg.Any<string>(),
+                Arg.Is<IEnumerable<AlteracaoCampo>>(a => a.Count() == 1 && a.Single().Campo == "Custo" && a.Single().De == null && a.Single().Para == "380"));
+        }
+
+        [Fact]
+        public async Task CorrigirConclusao_ComKmMaior_DeveAvancarEAuditarOOdometro()
+        {
+            var (_, veiculo) = PrepararConcluida();
+
+            await CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, Correcao(km: 62_000)));
+
+            Assert.Equal(62_000, veiculo.Quilometragem);
+            await _auditoria.Received(1).RegistrarAsync(
+                EntidadesAuditadas.Manutencao, AcoesAuditoria.Atualizou, 5, Arg.Any<string>(),
+                Arg.Is<IEnumerable<AlteracaoCampo>>(a => a.Any(c =>
+                    c.Campo == "Odômetro do veículo ABC1D23" && c.De == "61230" && c.Para == "62000")));
+        }
+
+        [Fact]
+        public async Task CorrigirConclusao_ComKmMenor_NaoDeveReduzirOOdometro()
+        {
+            var (concluida, veiculo) = PrepararConcluida();
+
+            await CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, Correcao(km: 60_000)));
+
+            Assert.Equal(60_000, concluida.QuilometragemRealizada);
+            Assert.Equal(61_230, veiculo.Quilometragem);
+            await _veiculoRepository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
+        }
+
+        [Fact]
+        public async Task CorrigirConclusao_NoMesmoDia_DevePreservarAHoraENaoAuditarAData()
+        {
+            var (concluida, _) = PrepararConcluida();
+            concluida.DataRealizacao = new DateTime(2026, 3, 12, 15, 0, 50);
+
+            await CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, Correcao(custo: 380m)));
+
+            Assert.Equal(new DateTime(2026, 3, 12, 15, 0, 50), concluida.DataRealizacao);
+            await _auditoria.Received(1).RegistrarAsync(
+                EntidadesAuditadas.Manutencao, AcoesAuditoria.Atualizou, 5, Arg.Any<string>(),
+                Arg.Is<IEnumerable<AlteracaoCampo>>(a => a.Single().Campo == "Custo"));
+        }
+
+        [Fact]
+        public async Task CorrigirConclusao_ComOutraData_DeveGravarEAuditarAData()
+        {
+            var (concluida, _) = PrepararConcluida();
+            var request = Correcao();
+            request.DataRealizacao = new DateTime(2026, 3, 10);
+
+            await CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, request));
+
+            Assert.Equal(new DateTime(2026, 3, 10), concluida.DataRealizacao);
+            await _auditoria.Received(1).RegistrarAsync(
+                EntidadesAuditadas.Manutencao, AcoesAuditoria.Atualizou, 5, Arg.Any<string>(),
+                Arg.Is<IEnumerable<AlteracaoCampo>>(a => a.Single().Campo == "Data de realização"));
+        }
+
+        [Fact]
+        public async Task CorrigirConclusao_ComObservacaoVazia_DeveApagarAAtual()
+        {
+            var (concluida, _) = PrepararConcluida();
+
+            await CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, Correcao(observacao: " ")));
+
+            Assert.Null(concluida.Observacao);
+        }
+
+        [Theory]
+        [InlineData(StatusManutencao.Pendente)]
+        [InlineData(StatusManutencao.Cancelada)]
+        public async Task CorrigirConclusao_QuandoNaoConcluida_DeveRecusar(StatusManutencao status)
+        {
+            _repository.GetByIdAsync(5, 1).Returns(NovaManutencao(5, status));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, Correcao())));
+
+            Assert.Equal("Só é possível corrigir uma manutenção concluída.", ex.Message);
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Manutencao>());
+        }
+
+        [Fact]
+        public async Task CorrigirConclusao_DeOutraEmpresa_DeveRetornarNullSemAuditar()
+        {
+            _repository.GetByIdAsync(5, 1).Returns((Manutencao?)null);
+
+            Assert.Null(await CorrigirHandler().HandleAsync(new CorrigirConclusaoCommand(5, Correcao())));
+
+            await _repository.Received(1).GetByIdAsync(5, 1);
+            Assert.Empty(_auditoria.ReceivedCalls());
         }
 
         [Fact]

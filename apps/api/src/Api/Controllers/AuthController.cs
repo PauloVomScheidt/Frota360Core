@@ -26,7 +26,7 @@ namespace Frota360.Api.Controllers
         /// <response code="200">Login realizado com sucesso</response>
         /// <response code="401">Credenciais inválidas</response>
         [HttpPost("login")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Autenticacao)]
         [ProducesResponseType<ApiResponse<SessaoResponse>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Login([FromBody] LoginRequest request)
@@ -52,7 +52,7 @@ namespace Frota360.Api.Controllers
         /// <response code="200">Token renovado com sucesso</response>
         /// <response code="401">Refresh token inválido ou expirado</response>
         [HttpPost("refresh")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Refresh)]
         [ProducesResponseType<ApiResponse<SessaoResponse>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]
         public async Task<IActionResult> Refresh()
@@ -83,7 +83,7 @@ namespace Frota360.Api.Controllers
         /// <summary>Solicita o reset de senha; se o e-mail estiver cadastrado, envia o link por e-mail.</summary>
         /// <response code="200">Pedido registrado (resposta idêntica exista o e-mail ou não)</response>
         [HttpPost("esqueci-senha")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Autenticacao)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> EsqueciSenha([FromBody] EsqueciSenhaRequest request)
@@ -106,7 +106,7 @@ namespace Frota360.Api.Controllers
         /// <response code="200">Senha redefinida com sucesso</response>
         /// <response code="400">Token inválido, expirado ou dados inválidos</response>
         [HttpPost("redefinir-senha")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Autenticacao)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> RedefinirSenha([FromBody] RedefinirSenhaRequest request)
@@ -138,7 +138,7 @@ namespace Frota360.Api.Controllers
         /// <response code="422">Senha atual incorreta</response>
         [Authorize]
         [HttpPost("alterar-senha")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Autenticacao)]
         [ProducesResponseType<ApiResponse<SessaoResponse>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status401Unauthorized)]

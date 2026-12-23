@@ -17,7 +17,7 @@ namespace Frota360.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.7")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -507,6 +507,14 @@ namespace Frota360.Infrastructure.Migrations
                     b.HasIndex("CodigoMotorista");
 
                     b.HasIndex("CodigoVeiculo");
+
+                    b.HasIndex("EmpresaId", "CodigoMotorista")
+                        .IsUnique()
+                        .HasFilter("\"Ativo\" AND \"DataFim\" IS NULL");
+
+                    b.HasIndex("EmpresaId", "CodigoVeiculo")
+                        .IsUnique()
+                        .HasFilter("\"Ativo\" AND \"DataFim\" IS NULL");
 
                     b.HasIndex("EmpresaId", "Ativo", "CodigoVeiculo");
 
