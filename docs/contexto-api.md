@@ -734,16 +734,15 @@ documentada na própria classe: aplicação automática, sem revisão humana nem
 **4. `caddy_data` precisa ser persistido.** É onde ficam os certificados. Sem o volume, cada
 redeploy pede certificado novo e o Let's Encrypt corta em 5 emissões duplicadas por semana.
 
+**5. O backup do Postgres roda fora do compose.** Um timer do systemd faz `pg_dump` a cada 6 horas
+e envia ao S3 (`scripts/backup-postgres.sh`, `infra/systemd/`), instalado pelo `deploy-ec2.sh`. A
+role da instância só tem `s3:PutObject`, então restaurar exige uma URL pré-assinada. O alerta é por
+**ausência** de sucesso (`frota360_backup_ultimo_sucesso`), o que cobre também timer parado. Ver
+[deploy.md](deploy.md) (§ Backup do Postgres) e o [ADR-014](../wiki/ADR-014-Backup-do-PostgreSQL-no-S3.md).
+
 ### Dívida técnica
 
-**Backup do Postgres — não existe. É o maior risco isolado do deploy.** O banco roda em
-container numa instância única, com volume EBS e nenhum dump, snapshot ou réplica. Corrupção do
-volume ou um `DELETE` errado são irreversíveis. O caminho decidido é `pg_dump` diário
-comprimido para um bucket S3 com lifecycle, mais o roteiro de restauração **testado ao menos
-uma vez** — restore que nunca foi exercitado não é backup. Precisa estar resolvido **antes do
-primeiro dado real do cliente**.
-
-Outras pendências conhecidas:
+Pendências conhecidas:
 
 - **Monitor de disponibilidade.** O check externo de `/health` (Synthetic Monitoring) é configurado
   no Grafana Cloud, fora do repositório — ver [deploy.md](deploy.md) (§ Monitoramento).

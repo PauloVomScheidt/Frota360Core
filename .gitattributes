@@ -64,3 +64,5 @@
 
 # Scripts executados na EC2 precisam de LF mesmo quando editados no Windows
 *.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf

@@ -6,9 +6,10 @@
 
 | Peça | Onde | Observação |
 | :---- | :---- | :---- |
-| API + PostgreSQL + Caddy | AWS EC2 t3.medium, sa-east-1, Docker Compose, IP elástico | Só as portas 80 e 443 são públicas; sem SSH |
+| API + PostgreSQL + Caddy | AWS EC2 t3a.small, sa-east-1, Docker Compose, IP elástico | Só as portas 80 e 443 são públicas; sem SSH |
 | Front (estático) | S3 privado + CloudFront | Com fallback de SPA |
 | Imagem da API | GitHub Container Registry (GHCR) | Marcada com o SHA do commit |
+| Backup do banco | S3 privado, a cada 6 horas, guardado por 30 dias | A instância só grava; restauração testada ([ADR-014](ADR-014-Backup-do-PostgreSQL-no-S3)) |
 | DNS | Cloudflare (domínio `frota360app.com.br`) | `api` e `app` sem proxy |
 | E-mail | Resend, domínio `send.frota360app.com.br` | — |
 
@@ -140,5 +141,4 @@ curl -X POST https://api.frota360app.com.br/api/v1/backoffice/empresa \
 | :---- | :---- |
 | Teste de rollback | Fazer um rollback de verdade pelo pipeline |
 | Verificação do domínio no Resend | Pendente |
-| **Backup do PostgreSQL** | Planejado: `pg_dump` diário comprimido para S3 com ciclo de vida, e a restauração testada ao menos uma vez — antes do primeiro dado real do cliente |
 | Monitor de disponibilidade | Check externo de `/health` no Grafana Cloud ([Monitoramento](Monitoramento#próxima-etapa)) |

@@ -10,7 +10,7 @@ A arquitetura e o **porquê** de cada decisão estão em [contexto-api.md](conte
 
 | Peça | Onde | Observação |
 |---|---|---|
-| API + Postgres + Caddy | EC2 t3.medium, sa-east-1, Docker Compose | única superfície pública: 80 e 443 |
+| API + Postgres + Caddy | EC2 t3a.small (2 GB + 1 GB de swap), sa-east-1, Docker Compose | única superfície pública: 80 e 443 |
 | Front (Vite, estático) | S3 + CloudFront | bucket privado, acesso só pelo CloudFront (OAC) |
 | Imagem da API | GHCR (`ghcr.io/paulovomscheidt/frota360-api`) | marcada com o SHA do commit |
 
@@ -28,6 +28,8 @@ roda em container. É a configuração que cabe no orçamento de créditos.
 | Bucket do front | `frota360-web-655503101397` |
 | CloudFront | `E4G8OKLS3JMPD` (`dasgc9msn858p.cloudfront.net`), plano flat-rate **Free** |
 | Certificado do front | ACM em **us-east-1** (o CloudFront só aceita de lá) |
+| Bucket de backup | `frota360-backup-655503101397`, privado e versionado, expira em 30 dias |
+| Permissão de backup | política inline `backup-somente-gravacao` na role `frota360-ec2`: só `s3:PutObject` em `postgres/*` |
 | Role do pipeline | `frota360-deploy`, assumida por OIDC; política inline `deploy-minimo` |
 
 Não há porta SSH. O shell da instância é pelo **Session Manager** (EC2 → Connect → *SSM
@@ -54,7 +56,8 @@ O `scripts/deploy-ec2.sh`, na instância:
 3. `up -d --wait`, que espera o healthcheck da API (e as migrations, que rodam no boot);
 4. **se a nova versão não ficar saudável, volta a API para a versão anterior** e falha o job;
 5. reinicia o Caddy só se o `Caddyfile` mudou (montado como arquivo, ele não enxerga o checkout);
-6. grava o SHA em `/opt/frota360/.versao-implantada`.
+6. instala o script e o timer de backup (§ Backup do Postgres);
+7. grava o SHA em `/opt/frota360/.versao-implantada`.
 
 ### Configuração no GitHub (uma vez)
 
@@ -136,24 +139,60 @@ docker compose -f docker-compose.prod.yml logs -f api
 
 ### Trocar o tamanho da instância
 
+Feito em 23/12/2026, de `t3.medium` para `t3a.small`, para cortar o custo de ~US$ 57 para ~US$ 30
+por mês. A API ficou cerca de 8 minutos fora do ar.
+
 Os `mem_limit` do compose somam 1,4 GB para caber numa máquina de 2 GB. Em 23/12/2026 os três
 containers usavam cerca de 260 MB, e a CPU ficou em 1,5% de média em 30 dias. A API fica fora do
 ar enquanto a instância está parada; o IP elástico e o disco permanecem.
 
 1. Conferir que o compose com os limites atuais já foi implantado e que nenhum deploy está rodando.
-2. Na instância, criar 1 GB de swap, que absorve picos sem derrubar processo:
+2. Numa instância nova, criar 1 GB de swap, que absorve picos sem derrubar processo (a atual já tem):
    ```bash
    sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile
    sudo mkswap /swapfile && sudo swapon /swapfile
    echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
    ```
-3. Parar a instância, criar um snapshot do volume (o banco está nele) e esperar concluir.
+3. Parar a instância e criar um snapshot do volume (o banco está nele). Não é preciso esperar
+   concluir: ele registra o disco no instante do pedido, e a cópia segue em segundo plano.
 4. *Actions → Instance settings → Change instance type* → `t3a.small`, e iniciar.
 5. Conferir `https://api.frota360app.com.br/health`, `free -m` e `docker stats --no-stream`.
 
 Para voltar: parar, escolher `t3.medium` e iniciar. Não troque para `t4g`: é ARM, e o pipeline só
-publica imagem amd64. Depois da troca, atualize o tipo aqui e em `wiki/Deploy.md`, e apague o
-snapshot quando houver backup.
+publica imagem amd64. Depois da troca, atualize o tipo aqui e em `wiki/Deploy.md`. O snapshot
+`snap-025a37343827ce40a`, de antes da troca, já pode ser apagado: o backup existe.
+
+## Backup do Postgres
+
+O `frota360-backup.timer` roda `scripts/backup-postgres.sh` às 0h, 6h, 12h e 18h: `pg_dump` no
+formato custom, conferência do arquivo, envio ao S3 e uma métrica para o Grafana. O deploy instala
+os dois a partir de `scripts/` e `infra/systemd/`; não os edite na instância. O porquê está no
+[ADR-014](../wiki/ADR-014-Backup-do-PostgreSQL-no-S3.md).
+
+```bash
+systemctl list-timers frota360-backup.timer     # próxima execução
+journalctl -u frota360-backup -n 20             # resultado das últimas
+sudo systemctl start frota360-backup            # backup agora (faça antes de mexer no banco)
+```
+
+### Restaurar
+
+A instância não lê o bucket. No console do S3, escolha o arquivo em `postgres/`, use *Object
+actions → Share with a presigned URL* e, na instância:
+
+```bash
+sudo -i && cd /opt/frota360 && umask 077
+curl -o /var/tmp/banco.dump '<URL gerada>'
+systemctl start frota360-backup                 # guarda o estado atual antes de sobrescrever
+docker stop frota360-api
+docker exec frota360-db sh -c 'dropdb -U "$POSTGRES_USER" --force "$POSTGRES_DB" && createdb -U "$POSTGRES_USER" "$POSTGRES_DB"'
+docker exec -i frota360-db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --exit-on-error' < /var/tmp/banco.dump
+docker start frota360-api && rm /var/tmp/banco.dump
+```
+
+Se o banco atual estiver corrompido, o backup preventivo falha: siga sem ele. Para só conferir uma
+cópia, restaure num `postgres:17` descartável (`docker run --network none`) em vez do banco real.
+Testado assim em 23/12/2026: 14 tabelas, contagens iguais às de produção.
 
 ## Ensaio local (faça antes de mexer em compose, Dockerfile ou middleware)
 
@@ -289,5 +328,3 @@ passa a validação do certificado.
 - HSTS: o `Caddyfile` começa com `max-age=86400` de propósito. Suba para `31536000` **depois**
   de algumas semanas estável — um max-age longo com o domínio ainda instável tranca os
   navegadores em HTTPS pelo período inteiro.
-- **Backup do Postgres (pendência mais séria).** Não existe. Ver [contexto-api.md](contexto-api.md)
-  (§ Dívida técnica). Precisa estar resolvido **antes do primeiro dado real do cliente**.
