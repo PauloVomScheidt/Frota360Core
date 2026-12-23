@@ -134,6 +134,27 @@ docker compose -f docker-compose.prod.yml ps
 docker compose -f docker-compose.prod.yml logs -f api
 ```
 
+### Trocar o tamanho da instância
+
+Os `mem_limit` do compose somam 1,4 GB para caber numa máquina de 2 GB. Em 23/12/2026 os três
+containers usavam cerca de 260 MB, e a CPU ficou em 1,5% de média em 30 dias. A API fica fora do
+ar enquanto a instância está parada; o IP elástico e o disco permanecem.
+
+1. Conferir que o compose com os limites atuais já foi implantado e que nenhum deploy está rodando.
+2. Na instância, criar 1 GB de swap, que absorve picos sem derrubar processo:
+   ```bash
+   sudo fallocate -l 1G /swapfile && sudo chmod 600 /swapfile
+   sudo mkswap /swapfile && sudo swapon /swapfile
+   echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+   ```
+3. Parar a instância, criar um snapshot do volume (o banco está nele) e esperar concluir.
+4. *Actions → Instance settings → Change instance type* → `t3a.small`, e iniciar.
+5. Conferir `https://api.frota360app.com.br/health`, `free -m` e `docker stats --no-stream`.
+
+Para voltar: parar, escolher `t3.medium` e iniciar. Não troque para `t4g`: é ARM, e o pipeline só
+publica imagem amd64. Depois da troca, atualize o tipo aqui e em `wiki/Deploy.md`, e apague o
+snapshot quando houver backup.
+
 ## Ensaio local (faça antes de mexer em compose, Dockerfile ou middleware)
 
 Sobe a **mesma** stack de produção, trocando apenas o Caddyfile por um que serve HTTP em
@@ -146,7 +167,7 @@ idêntico: rede, ausência de portas publicadas, migrations no boot,
 #    Precisa conter ARQUIVO_ENV=.env.local e API_TAG=local
 
 # 2. A porta 80 e a 5432 precisam estar livres
-docker stop pg-frota360
+docker stop frota360-postgres
 
 docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file .env.local up -d --build
 docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file .env.local logs -f api
@@ -173,7 +194,7 @@ O que conferir — cada item prova uma correção específica:
 | Persistência | `down` e `up` de novo | contagens iguais |
 
 Para desfazer o ensaio: `... down -v` (o `-v` apaga o volume descartável) e
-`docker start pg-frota360` para recuperar o banco de desenvolvimento.
+`docker start frota360-postgres` para recuperar o banco de desenvolvimento.
 
 ## Variáveis
 

@@ -3,11 +3,7 @@
 > Documento **único** de referência do front-end (React + Vite): arquitetura, rotas, endpoints consumidos, o que cada tela faz e as armadilhas conhecidas.
 > Complementa [`contexto-api.md`](contexto-api.md): lá está o contrato do servidor, aqui está o que a aplicação faz com ele.
 > **Caminhos**: relativos à raiz do monorepo — o código do front vive em `apps/web/`, e os comandos `npm` rodam de lá.
-> Última atualização: 2026-12-22 — **redesign completo** ([ADR-013](../wiki/ADR-013-Novo-design-system.md)): design system novo com modo claro e escuro (§8), menu em Operação / Financeiro / Parametrização / Controle com o botão "Lançar" (§4), manutenção como centro do dashboard (§5.1), fila e histórico em `/manutencoes` (§5.5), gráfico de volta em `/custos` (§5.9.2), telas de acesso e landing refeitas (§3). Nenhum endpoint, papel ou regra de negócio mudou.
->
-> Anterior: 2026-09-28 — dashboard redesenhado como triagem, com o novo `GET /manutencao/resumo`; `/minhas-rotas` ganhou o "Meu mês" (§5.9).
->
-> Anterior: 2026-09-04 — **as quatro listas transacionais passaram a paginar no servidor** (`/abastecimento`, `/despesa`, `/manutencao`, `/rota`), de forma obrigatória. Com elas vieram os agregados que os rodapés passaram a exigir (`/abastecimento/resumo`, `/despesa/resumo`, `/rota/resumo`), a placa desnormalizada em `RotaResponse`, o filtro `?ativo=` e o `GET /abastecimento/anterior` — que de quebra corrige o km/l inflado que o motorista via. As dez listas limitadas pela frota seguem paginando no cliente (§8.2).
+> As mudanças de cada versão estão no histórico do Git; as decisões, nos [ADRs](../wiki/Decisoes-de-Arquitetura.md).
 
 ---
 
@@ -50,7 +46,7 @@ Não existe cadastro de motorista separado: **um motorista é um usuário com a 
 
 ## 2. Mapa de rotas
 
-Definido em [`apps/web/src/App.tsx`](apps/web/src/App.tsx). Qualquer rota desconhecida cai em `/`.
+Definido em [`apps/web/src/App.tsx`](../apps/web/src/App.tsx). Qualquer rota desconhecida cai em `/`.
 
 | Rota | Tela | Acesso |
 |---|---|---|
@@ -79,7 +75,7 @@ Definido em [`apps/web/src/App.tsx`](apps/web/src/App.tsx). Qualquer rota descon
 
 "Gestão" significa **todos os papéis menos `Motorista`**. Ele tem `/minhas-rotas` como home e mais duas telas em leitura: veículos e manutenções — saber o estado do caminhão faz parte do trabalho.
 
-Os guardas estão em [`apps/web/src/components/RequireAuth.tsx`](apps/web/src/components/RequireAuth.tsx) e são **dois**: `RequireAuth`, que redireciona para `/login` quando não há sessão (guardando a origem em `location.state.from`), e `RequirePode`, que recebe um predicado de `auth/permissions.ts`. Como o JWT vive num cookie `HttpOnly` invisível ao JS, `RequireAuth` decide pela identidade em cache (`useSession`), não por um token lido do storage — o 401 do servidor cobre o caso de cookie ausente/expirado que o guard não vê.
+Os guardas estão em [`apps/web/src/components/RequireAuth.tsx`](../apps/web/src/components/RequireAuth.tsx) e são **dois**: `RequireAuth`, que redireciona para `/login` quando não há sessão (guardando a origem em `location.state.from`), e `RequirePode`, que recebe um predicado de `auth/permissions.ts`. Como o JWT vive num cookie `HttpOnly` invisível ao JS, `RequireAuth` decide pela identidade em cache (`useSession`), não por um token lido do storage — o 401 do servidor cobre o caso de cookie ausente/expirado que o guard não vê.
 
 Cada rota declara a própria permissão (`<RequirePode permitido={pode.verVeiculos} />`). Um guarda por bloco de papéis deixou de fazer sentido quando o motorista passou a enxergar parte do painel: quem manda é a tela, não o papel.
 
@@ -133,7 +129,7 @@ Dois estados. `POST /auth/esqueci-senha` responde **sempre 200 neutro** — incl
 Três estados:
 
 1. **Sem token na URL** → tela "Link inválido" com botão para pedir outro.
-2. **Formulário** → nova senha + confirmação, cada uma num `CampoSenha` (`components/CampoSenha.tsx`, o mesmo de `/perfil`) com o olho de mostrar/ocultar, validadas no cliente por [`validarSenha`](apps/web/src/auth/senha.ts) (≥ 6 caracteres, 1 maiúscula, 1 número, iguais) antes de chamar a API.
+2. **Formulário** → nova senha + confirmação, cada uma num `CampoSenha` (`components/CampoSenha.tsx`, o mesmo de `/perfil`) com o olho de mostrar/ocultar, validadas no cliente por [`validarSenha`](../apps/web/src/auth/senha.ts) (≥ 6 caracteres, 1 maiúscula, 1 número, iguais) antes de chamar a API.
 3. **Sucesso** → avisa que as sessões antigas foram encerradas e redireciona para `/login` em 2,5 s.
 
 ### 3.5 `/convite?token=…`
@@ -267,13 +263,13 @@ A tela de manutenção preventiva. Um registro nasce **planejado** (veículo + t
 - **Resumo no topo** (atrasadas, vencendo, em dia, concluídas no mês) e, para `pode.verCustos`, o bloco **Custo de manutenção** (`CustoDeManutencao`): 6 meses de `custosApi.resumo({ origem: 'Manutencao' })` e quem mais gastou no mês.
 - **Ação vinda do dashboard**: "Concluir"/"Replanejar" chegam com a manutenção no `location.state` e o diálogo abre sozinho (§4).
 - **Sem custo**: a concluída sem valor informado leva a tag `Sem custo` no histórico.
-- **O período é o `FiltroPeriodo`**: opções prontas primeiro (`Todo o período`, `Hoje`, `Últimos 7/30 dias`, `Este mês`, `Mês passado`, `Últimos 3/6 meses`, `Este ano`, `Ano passado`) e, por último, **`Personalizado…`**, que abre os campos De e Até ao lado (28/09/2026). As prontas cobrem quase toda consulta real; o intervalo livre existe para o resto, sem obrigar ninguém a digitar duas datas para ver "este mês". A conversão para `de`/`ate` é do **cliente** ([`lib/periodo.ts`](apps/web/src/lib/periodo.ts)) — a API não conhece "últimos 7 dias" e não mudou.
+- **O período é o `FiltroPeriodo`**: opções prontas primeiro (`Todo o período`, `Hoje`, `Últimos 7/30 dias`, `Este mês`, `Mês passado`, `Últimos 3/6 meses`, `Este ano`, `Ano passado`) e, por último, **`Personalizado…`**, que abre os campos De e Até ao lado (28/09/2026). As prontas cobrem quase toda consulta real; o intervalo livre existe para o resto, sem obrigar ninguém a digitar duas datas para ver "este mês". A conversão para `de`/`ate` é do **cliente** ([`lib/periodo.ts`](../apps/web/src/lib/periodo.ts)) — a API não conhece "últimos 7 dias" e não mudou.
   - O estado da tela é um `FiltroDePeriodo` (`{ periodo, de, ate }`, com `de`/`ate` só valendo no personalizado), e `intervaloDoFiltro` o converte. "Últimos 3/6 meses" e "Este ano" vão até o **fim** do mês/ano corrente, pelo mesmo motivo do "Este mês": em manutenções, cortar em hoje esconderia o que ainda vai vencer.
   - Ao escolher "Personalizado…", os campos vêm **pré-preenchidos com o intervalo que estava na tela** — quem sai de "Últimos 3 meses" só ajusta. Aceita um lado só ("a partir de", "até").
   - **Intervalo invertido não vira consulta:** as datas ficam num rascunho local, e só sobem quando `ate >= de`. Com o "Até" antes do "De", a mensagem "A data final não pode ser anterior à inicial." aparece sob os campos e a lista continua no último intervalo válido — sem ida ao servidor para tomar 422.
 - **O período do Histórico filtra pela `dataRealizacao`.** Na API ele olha a data relevante do status (`dataPrevista` para pendência), mas a fila não usa período: pendência agendada só por km não está em data nenhuma, e sumiria.
 - **`atrasada` e `kmRestantes` vêm prontos do servidor** (recalculados a cada leitura, comparando o km previsto com a quilometragem atual do veículo). A tela só formata: `atrasada` tem precedência sobre `status` na badge, e `kmRestantes` negativo vira "3.200 km em atraso". Nada disso é recalculado aqui.
-- **Cinco situações, cinco cores** (§8.1): `Atrasada` (vermelho), `Vencendo` (âmbar), `Pendente` (azul), `Concluída` (verde), `Cancelada` (cinza). **`Vencendo` é calculado nos dois lados**: pendente, ainda não vencida e com `kmRestantes <= FAIXA_AVISO` (500 km, em [`lib/manutencao.ts`](apps/web/src/lib/manutencao.ts)). Na listagem o corte é do cliente, porque `kmRestantes` já chega calculado; desde 28/09/2026 a API usa o mesmo número (`RegrasDeManutencao.FaixaAvisoKm`) para **contar** as vencendo em `GET /manutencao/resumo` — ⚠️ mexeu numa, mexa na outra. A coluna "Andamento" acompanha a cor da tag da mesma linha.
+- **Cinco situações, cinco cores** (§8.1): `Atrasada` (vermelho), `Vencendo` (âmbar), `Pendente` (azul), `Concluída` (verde), `Cancelada` (cinza). **`Vencendo` é calculado nos dois lados**: pendente, ainda não vencida e com `kmRestantes <= FAIXA_AVISO` (500 km, em [`lib/manutencao.ts`](../apps/web/src/lib/manutencao.ts)). Na listagem o corte é do cliente, porque `kmRestantes` já chega calculado; desde 28/09/2026 a API usa o mesmo número (`RegrasDeManutencao.FaixaAvisoKm`) para **contar** as vencendo em `GET /manutencao/resumo` — ⚠️ mexeu numa, mexa na outra. A coluna "Andamento" acompanha a cor da tag da mesma linha.
 - O formulário **sugere a quilometragem prevista** como `km atual do veículo + intervaloKm do tipo`. A sugestão é reaplicada quando o veículo ou o tipo mudam, mas nunca sobrescreve um número digitado à mão (a comparação é com a última sugestão emitida).
 - O select de tipos usa `apenasAtivos=true`: agendar com tipo inativo resulta em 422. `dataPrevista` ganha `min` de hoje no cadastro e nenhum limite na edição, espelhando a regra da API (o PUT permite replanejar um agendamento antigo).
 - **Editar e Concluir só aparecem em linha pendente** — `PUT`/`concluir` em registro realizado retorna 422; o resto é histórico somente leitura.
@@ -486,17 +482,17 @@ Dois formulários, sem tabela: **nome, CPF e data de nascimento** do próprio us
 
 ### 6.2 Erros
 
-[`mensagensDeErro`](apps/web/src/api/errors.ts) transforma qualquer falha numa lista de strings: usa `erros` do envelope quando existe (alimenta formulários), cai para `mensagem` (em português, serve de resumo) e detecta API fora do ar. Toda tela renderiza isso pelo componente `ErrorList`.
+[`mensagensDeErro`](../apps/web/src/api/errors.ts) transforma qualquer falha numa lista de strings: usa `erros` do envelope quando existe (alimenta formulários), cai para `mensagem` (em português, serve de resumo) e detecta API fora do ar. Toda tela renderiza isso pelo componente `ErrorList`.
 
 ### 6.3 Sessão
 
-- [`tokenStorage`](apps/web/src/api/tokenStorage.ts) guarda só `frota360.user` (nome, e-mail, role e **nome da empresa**) no `localStorage` — puramente para a UI exibir quem está logado. Token e refresh token não passam por aqui: chegam do servidor em cookie `HttpOnly`, invisível a JavaScript (mitiga exfiltração por XSS — era o achado do React Doctor `auth-token-in-web-storage`), e nenhum código do front os lê ou escreve.
-- [`useSession`](apps/web/src/auth/useSession.ts) expõe o usuário logado de forma reativa via `useSyncExternalStore`, ouvindo o evento `storage` (outras abas) e um evento próprio `frota360:sessao` (esta aba — `localStorage` não notifica quem escreveu).
+- [`tokenStorage`](../apps/web/src/api/tokenStorage.ts) guarda só `frota360.user` (nome, e-mail, role e **nome da empresa**) no `localStorage` — puramente para a UI exibir quem está logado. Token e refresh token não passam por aqui: chegam do servidor em cookie `HttpOnly`, invisível a JavaScript (mitiga exfiltração por XSS — era o achado do React Doctor `auth-token-in-web-storage`), e nenhum código do front os lê ou escreve.
+- [`useSession`](../apps/web/src/auth/useSession.ts) expõe o usuário logado de forma reativa via `useSyncExternalStore`, ouvindo o evento `storage` (outras abas) e um evento próprio `frota360:sessao` (esta aba — `localStorage` não notifica quem escreveu).
 - O papel usado pela UI vem desse cache local; ele só é atualizado quando o token renova. Mudança de papel pode levar até 1 h para refletir na interface — o servidor, porém, já recusa a ação antes disso.
 
 ### 6.4 Chaves do React Query
 
-`['motoristas']`, `['veiculos']`, `['rotas']`, `['rotas', 'minhas']`, `['rotas', 'resumo', intervalo]`, `['rotas', 'minhas', 'resumo', intervalo]`, `['manutencoes', 'resumo']`, `['abastecimentos', 'resumo', recorte]`, `['usuarios']`, `['convites']`, `['perfil']`, `['manutencoes', filtro]`, `['abastecimentos', filtro]`, `['auditoria', filtro]`, `['custos', filtro]`, `['custos', 'resumo', recorte]`, `['despesas', filtro]`, `['tiposDespesa']`, `['tiposDespesa', 'ativos']`, `['tiposCombustivel']`, `['tiposCombustivel', 'ativos']`, `['postos']`, `['postos', 'ativos']`, `['tiposManutencao']` e `['tiposManutencao', 'ativos']` — invalidadas após cada mutação da respectiva tela (e cruzadas quando uma exclusão afeta outra lista). `staleTime` de 30 s e sem retry em erro < 500 ([`apps/web/src/lib/queryClient.ts`](apps/web/src/lib/queryClient.ts)).
+`['motoristas']`, `['veiculos']`, `['rotas']`, `['rotas', 'minhas']`, `['rotas', 'resumo', intervalo]`, `['rotas', 'minhas', 'resumo', intervalo]`, `['manutencoes', 'resumo']`, `['abastecimentos', 'resumo', recorte]`, `['usuarios']`, `['convites']`, `['perfil']`, `['manutencoes', filtro]`, `['abastecimentos', filtro]`, `['auditoria', filtro]`, `['custos', filtro]`, `['custos', 'resumo', recorte]`, `['despesas', filtro]`, `['tiposDespesa']`, `['tiposDespesa', 'ativos']`, `['tiposCombustivel']`, `['tiposCombustivel', 'ativos']`, `['postos']`, `['postos', 'ativos']`, `['tiposManutencao']` e `['tiposManutencao', 'ativos']` — invalidadas após cada mutação da respectiva tela (e cruzadas quando uma exclusão afeta outra lista). `staleTime` de 30 s e sem retry em erro < 500 ([`apps/web/src/lib/queryClient.ts`](../apps/web/src/lib/queryClient.ts)).
 
 ⚠️ **`['rota', 'calculo', latPartida, lngPartida, latChegada, lngChegada]` é a única chave que existe por causa de dinheiro.** Cada acerto de cache é uma chamada à Google que **não** foi cobrada. Por isso ela carrega as quatro coordenadas (par idêntico nunca recalcula), usa `staleTime: Infinity` em vez dos 30 s do padrão, e `retry: false` — repetir automaticamente uma chamada faturada que falhou seria pagar duas vezes pelo mesmo erro. Ninguém a invalida.
 
@@ -508,11 +504,11 @@ Cruzamentos que não são óbvios, conferidos no código:
 
 - **Excluir veículo** invalida `['rotas']` — a tabela de rotas exibe a placa dele. Motorista não tem exclusão: é um usuário, e usuário só é desativado.
 - **Salvar ou excluir veículo** invalida `['manutencoes']` — nome, placa e odômetro aparecem na fila, e o contador do menu sai do resumo.
-- **Concluir uma manutenção** invalida também `['veiculos']` ([ManutencoesPage.tsx:165](apps/web/src/pages/ManutencoesPage.tsx#L165)) — o odômetro pode ter avançado.
-- **Abrir** ([RotasPage.tsx:118-119](apps/web/src/pages/RotasPage.tsx#L118-L119)) e **encerrar** ([RotasPage.tsx:139-140](apps/web/src/pages/RotasPage.tsx#L139-L140)) uma rota invalidam `['rotas']`, `['veiculos']` e `['manutencoes']`. É a cadeia mais longa do app: rota → veículo → manutenção. Os dois momentos mexem no odômetro (a abertura quando `kmInicial` é maior que o atual; o encerramento quando `kmFinal` é), e é do odômetro que `atrasada` e `kmRestantes` dependem. Sem invalidar a ponta da cadeia, o alerta de atraso só apareceria no próximo `staleTime`.
+- **Concluir uma manutenção** invalida também `['veiculos']` ([ManutencoesPage.tsx](../apps/web/src/pages/ManutencoesPage.tsx)) — o odômetro pode ter avançado.
+- **Abrir** ([RotasPage.tsx](../apps/web/src/pages/RotasPage.tsx)) e **encerrar** ([RotasPage.tsx](../apps/web/src/pages/RotasPage.tsx)) uma rota invalidam `['rotas']`, `['veiculos']` e `['manutencoes']`. É a cadeia mais longa do app: rota → veículo → manutenção. Os dois momentos mexem no odômetro (a abertura quando `kmInicial` é maior que o atual; o encerramento quando `kmFinal` é), e é do odômetro que `atrasada` e `kmRestantes` dependem. Sem invalidar a ponta da cadeia, o alerta de atraso só apareceria no próximo `staleTime`.
 - **Excluir uma rota** invalida `['rotas']` **e `['veiculos']`** — se a rota estava aberta, o veículo volta a `Disponível` na coluna Situação de `/veiculos` (§5.3). Não invalida `['manutencoes']`: excluir não mexe no odômetro.
 - Em `/minhas-rotas`, **abrir** e **encerrar** invalidam `['rotas','minhas']`, `['veiculos']` **e** `['manutencoes']` — a mesma cadeia da tela de gestão, agora que o motorista também lê manutenções e a tela mostra a pendência do veículo escolhido.
-- **Salvar o perfil** invalida `['perfil']`, `['motoristas']` **e** `['usuarios']` ([PerfilPage.tsx](apps/web/src/pages/PerfilPage.tsx)) — as duas listas exibem nome e CPF de quem acabou de se corrigir. É o único cruzamento que parte de uma tela sem tabela.
+- **Salvar o perfil** invalida `['perfil']`, `['motoristas']` **e** `['usuarios']` ([PerfilPage.tsx](../apps/web/src/pages/PerfilPage.tsx)) — as duas listas exibem nome e CPF de quem acabou de se corrigir. É o único cruzamento que parte de uma tela sem tabela.
 - ⚠️ **Lançar, corrigir ou excluir abastecimento invalida quatro chaves**: `['abastecimentos']`, `['custos']`, `['veiculos']` **e** `['manutencoes']`. Desde 03/09/2026 o apontamento carrega odômetro e **avança a ficha do veículo** — o abastecimento voltou para a cadeia rota → veículo → manutenção, agora como o **terceiro** caminho que move o odômetro. `['custos']` continua porque o valor é metade do que `/custos` soma. (Este bullet já disse o contrário: enquanto o formulário não pedia odômetro, eram só duas chaves.)
 - ⚠️ **`['custos']` é a segunda cadeia longa do app, e a menos óbvia.** Ela é alimentada por **quatro** telas: abastecimento (criar/corrigir/excluir), manutenção (**concluir** — é onde o custo entra —, editar, que pode trocar o veículo a que o custo é atribuído, e excluir), **despesa** (criar/corrigir/excluir) e **encerrar rota**, que apura o `kmPercorrido`: o denominador do R$/km. Encerrar rota invalida **quatro** chaves. As duas chaves de custo (lista e resumo) compartilham o prefixo `['custos']`, então uma invalidação alcança as duas de propósito — nenhuma tela usa uma sem a outra.
 - **Mutação de tipo de combustível ou de posto invalida duas chaves**: a própria (`['tiposCombustivel']` / `['postos']`, prefixo que cobre o catálogo completo e a lista de ativos) e `['abastecimentos']`, porque os dois nomes são desnormalizados na listagem. **`['custos']` fica de fora de propósito**: a categoria da linha de custo do abastecimento é a constante `"Combustível"`, não o nome do tipo — ao contrário da despesa, logo abaixo.
@@ -572,7 +568,7 @@ Cruzamentos que não são óbvios, conferidos no código:
 
 ## 7. Permissões na interface
 
-[`apps/web/src/auth/permissions.ts`](apps/web/src/auth/permissions.ts) espelha a matriz do §5 do `CONTEXTO.md`. A UI só esconde o que resultaria em 403 — quem decide é a API.
+[`apps/web/src/auth/permissions.ts`](../apps/web/src/auth/permissions.ts) espelha a matriz do §5 do `CONTEXTO.md`. A UI só esconde o que resultaria em 403 — quem decide é a API.
 
 | Ação | Admin | Supervisor | Operador | Motorista |
 |---|---|---|---|---|
@@ -654,7 +650,7 @@ Duas regras que a versão anterior violava e explicam o desenho atual:
 
 Onde a cor de estado precisa aparecer **fora** de uma tag (texto de andamento em `/manutencoes`, borda do alerta em `/minhas-rotas`), use os mesmos tokens `var(--color-warning)`/`var(--color-danger)`, na mesma escala da tag da linha — o usuário lê os dois canais juntos.
 
-Os helpers que decidem rótulo e classe vivem em `lib/`, nunca dentro da página: [`lib/rota.ts`](apps/web/src/lib/rota.ts) (`statusDaRota`) e [`lib/manutencao.ts`](apps/web/src/lib/manutencao.ts) (`badgeDaManutencao`, `estaVencendo`, `textoKmRestantes`, `FAIXA_AVISO`) — duas telas nomeiam o mesmo estado e precisam nomeá-lo igual.
+Os helpers que decidem rótulo e classe vivem em `lib/`, nunca dentro da página: [`lib/rota.ts`](../apps/web/src/lib/rota.ts) (`statusDaRota`) e [`lib/manutencao.ts`](../apps/web/src/lib/manutencao.ts) (`badgeDaManutencao`, `estaVencendo`, `textoKmRestantes`, `FAIXA_AVISO`) — duas telas nomeiam o mesmo estado e precisam nomeá-lo igual.
 
 ### 8.2 Paginação — o corte é no cliente
 
@@ -776,7 +772,6 @@ campos. Composto por `CampoEndereco` (×2), `MapaRota` e o resumo de distância/
 - **Biblioteca de gráfico**: não há nenhuma no `package.json`. Os gráficos (`PainelCustoMensal`, `CustoDeManutencao`) são feitos com divs e altura em pixels — uma dependência nova não se paga por três barras empilhadas.
 - **Toasts globais**: erros e sucessos são exibidos no local da ação, não há notificação central.
 - **Tratamento específico de 429**: a mensagem do rate limit chega como erro comum.
-- ~~Cobertura de testes~~ — **resolvido em 12/11/2026**: 93,19% de linhas, com piso de 50% no CI (§11).
 - Os links do rodapé/termos de uso são placeholders.
 - A landing usa dados fictícios no mock do painel — nada ali reflete a base real.
 - **Cancelar manutenção**: a API ainda não expõe `POST /manutencao/{id}/cancelar`, então descartar um agendamento passa pelo DELETE (Admin, Supervisor) e o filtro "Cancelada" nem é oferecido.
@@ -790,10 +785,7 @@ campos. Composto por `CampoEndereco` (×2), `MapaRota` e o resumo de distância/
 
 ---
 
-## 10. Inconsistências conhecidas
-
-- `npm run gen:api` aponta para `http://localhost:5062/openapi/v1.json` ([package.json:10](package.json#L10)), enquanto a API roda em `https://localhost:7271` conforme o `.env.development`. O script provavelmente quebra como está.
-
+## 10. Armadilhas conhecidas
 
 ### Fuso horário — o front exibe verbatim, e isso é a política (30/08/2026)
 
@@ -803,15 +795,15 @@ Isso funciona porque o backend grava e devolve **hora local de Brasília**: o `D
 
 Se o backend algum dia passar a mandar `Z`, `new Date("2026-08-30T00:00:00Z").toLocaleDateString('pt-BR')` exibiria **29/08/2026** no Brasil — erro de um dia em toda tela com data. **Este arquivo e `lib/format.ts` mudam junto com aquela decisão, nunca depois dela.**
 
-Isso fechou dois bugs que este documento listava como conhecidos: o status "Expirado" de [ConvitesPage.tsx:17](../apps/web/src/pages/ConvitesPage.tsx#L17), que aparecia ~3 h antes do prazo real, e a `dataHora` de [AuditoriaPage.tsx:276](../apps/web/src/pages/AuditoriaPage.tsx#L276), que era gravada em UTC e exibida como local. Ambos eram a mesma causa — valor UTC lido como local — e sumiram quando o valor gravado passou a ser local de verdade.
+Isso fechou dois bugs que este documento listava como conhecidos: o status "Expirado" de [ConvitesPage.tsx](../apps/web/src/pages/ConvitesPage.tsx), que aparecia ~3 h antes do prazo real, e a `dataHora` de [AuditoriaPage.tsx](../apps/web/src/pages/AuditoriaPage.tsx), que era gravada em UTC e exibida como local. Ambos eram a mesma causa — valor UTC lido como local — e sumiram quando o valor gravado passou a ser local de verdade.
 
 ---
 
 ## 11. Testes
 
-Vitest 5 + jsdom + React Testing Library + `@testing-library/user-event` + `@testing-library/jest-dom` + MSW 3, com cobertura pelo `@vitest/coverage-v8`. Montado em 12/11/2026 (onda 0 do plano em `docs/pendencias-tcc.md`, item 1). Hoje cobre a `LoginPage` (prova da estrutura de ponta a ponta), a **onda 1** — as funções puras: `lib/` (`format`, `periodo`, `paginacao`, `custo`, `manutencao`, `rota`, `preferencias`), `auth/permissions` e `auth/senha`, `api/errors`, `api/tokenStorage` e `api/http` — a **onda 2**, as cinco telas dos fluxos de negócio: `/abastecimentos`, `/manutencoes`, `/rotas`, `/minhas-rotas` e `/despesas`, todas acima de 90% de linhas, com o `TrajetoRota` junto — e a **onda 3**, autenticação e navegação: `/login`, `/esqueci-senha`, `/redefinir-senha`, `/convite`, `/perfil`, os guardas `RequireAuth`/`RequirePode`, o `AppLayout` e a árvore de rotas do `App.tsx` — e a **onda 4**, fumaça das telas restantes: dashboard (com o `PainelCustoMensal`), `/custos`, `/veiculos`, `/motoristas`, os quatro catálogos, `/usuarios`, `/convites`, `/auditoria`, a landing e o `components/Table.tsx`.
+Vitest 5 + jsdom + React Testing Library + `@testing-library/user-event` + `@testing-library/jest-dom` + MSW 3, com cobertura pelo `@vitest/coverage-v8`. Cobre as funções puras de `lib/`, `auth/` e `api/`, os guardas de rota, a árvore de rotas do `App.tsx`, o `AppLayout`, os componentes comuns e todas as telas.
 
-**Cobertura em 12/11/2026: 93,19% de linhas** (91,89% das instruções, 89,56% dos ramos, 92,16% das funções) — 769 testes em 40 arquivos. A exigência da linha Web Apps é 25%; a meta do plano era 50%.
+A cobertura atual sai de `npm run test:cov`; o CI reprova abaixo de 50% de linhas.
 
 ```bash
 npm run test       # vitest run

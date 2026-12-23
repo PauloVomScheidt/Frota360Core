@@ -30,12 +30,12 @@ apps/
     ├── package.json
     └── src/{api,auth,components,pages,styles,lib}
 docs/
-├── RFC_Gerenciador_Frotas.md     RFC do projeto (v2.0): requisitos, regras de negócio, C4, modelo de dados, LGPD
-├── img/rfc/               capturas de tela usadas no RFC
+├── RFC_Gerenciador_Frotas.md     RFC do TCC que deu origem ao projeto (documento histórico)
+├── img/rfc/               capturas de tela usadas na wiki e no RFC
+├── logo/                  logo e símbolo em SVG
 ├── contexto-api.md        contexto profundo do backend
 ├── contexto-web.md        contexto profundo do front
-├── deploy.md              roteiro de produção
-└── pendencias-tcc.md      o que falta para a entrega do TCC
+└── deploy.md              roteiro de produção
 wiki/                      fonte da Wiki do GitHub, publicada pelo workflow wiki.yml
 ```
 
@@ -70,7 +70,6 @@ docker compose up -d
 
 ```powershell
 cd apps/api
-copy src/Api/appsettings.example.json src/Api/appsettings.json
 copy src/Api/appsettings.example.json src/Api/appsettings.Development.json
 dotnet build Frota360.slnx
 dotnet user-secrets set "Jwt:Key" "uma-chave-secreta-com-pelo-menos-32-caracteres" --project src/Api
@@ -90,7 +89,7 @@ A porta 5173 é fixa: é a origem liberada no CORS da API. A URL da API vem de `
 
 > Num banco zerado não há usuários. Provisione uma empresa pelo backoffice da API (`POST /backoffice/empresa`) e abra o `linkConvite` retornado — ele cai em `/convite?token=...`.
 
-Detalhes de configuração, endpoints, papéis e regras de negócio: [`apps/api/README.md`](apps/api/README.md). Telas, rotas e scripts do front: [`apps/web/README.md`](apps/web/README.md).
+Endpoints, papéis e regras de negócio: [wiki](https://github.com/PauloVomScheidt/Frota360Core/wiki). Configuração da API: [`apps/api/README.md`](apps/api/README.md). Telas, rotas e scripts do front: [`apps/web/README.md`](apps/web/README.md).
 
 ---
 

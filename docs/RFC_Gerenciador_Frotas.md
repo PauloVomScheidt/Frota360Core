@@ -1,3 +1,5 @@
+> **Documento histórico.** Este é o RFC do Trabalho de Conclusão de Curso que deu origem ao Frota360, aprovado em dezembro de 2026. Está congelado desde 22/12/2026 e não acompanha o produto. Requisitos e regras atuais: [Requisitos](https://github.com/PauloVomScheidt/Frota360Core/wiki/Requisitos), na Wiki.
+
 # **Identificação**
 
 * **Título do Projeto:** Frota360
@@ -1180,7 +1182,7 @@ O plano da v1 previa seis marcos até 01/09/2026, com deploy em App Runner + RDS
 | M6 | PostgreSQL, ciclo de odômetro da rota, auditoria, custos e despesas | 28/08 – 01/09 | ✅ |
 | M7 | Abastecimento fiscal, paginação no servidor, Google Routes e dashboard de triagem | 03/09 – 28/09 | ✅ |
 | M8 | Testes do front (93%) e do back (82%), SonarCloud com quality gate | 12/11 – 13/11 | ✅ |
-| M9 | Wiki, monitoramento, deploy em produção, pipeline de CD e release v1.0.0 | 14/11 – 30/11 | Em andamento |
+| M9 | Wiki, monitoramento, deploy em produção, pipeline de CD e release v1.0.0 | 14/11 – 30/11 | Encerrado com a entrega |
 
 # **8. Referências**
 

@@ -21,12 +21,12 @@ apps/
     ├── package.json
     └── src/
 docs/
-├── RFC_Gerenciador_Frotas.md     RFC (v2.0, 13/11/2026) — requisitos RF/RNF, regras RN01–RN21, C4, ER, LGPD; o código cita as RN pelo número
-├── img/rfc/               capturas de tela do RFC (refazer com Playwright quando a tela mudar)
+├── RFC_Gerenciador_Frotas.md     RFC do TCC — documento histórico, congelado em 22/12/2026; não atualizar
+├── img/rfc/               capturas de tela usadas na wiki e no RFC (refazer com Playwright quando a tela mudar)
+├── logo/                  logo e símbolo em SVG, para uso fora do sistema
 ├── contexto-api.md        contexto profundo do backend
 ├── contexto-web.md        contexto profundo do front (tela a tela, cache keys, endpoints)
-├── deploy.md              roteiro de produção (EC2 + Docker Compose) e ensaio local
-└── pendencias-tcc.md      o que falta para os obrigatórios do TCC (linha Web Apps), com problema e solução
+└── deploy.md              roteiro de produção (EC2 + Docker Compose) e ensaio local
 infra/grafana/             painel e regras de alerta do Grafana, aplicados por scripts/grafana-provisionar.ps1
 wiki/                      fonte da Wiki do GitHub — uma página por .md, publicada pelo wiki.yml
 .github/workflows/ci.yml   CI — jobs `api`, `web`, `docker`, `sonar` (SonarCloud) e `deploy` (só em push na main)
@@ -67,7 +67,7 @@ Após todas as alterações realizadas, atualizar as documentações de contexto
 
 O aprofundamento vive em `docs/contexto-api.md` e `docs/contexto-web.md` — atualize o lado correspondente, e **os dois** quando a mudança atravessa a fronteira (endpoint, envelope, papel, regra de negócio visível na tela).
 
-**A Wiki é a visão para fora** (banca, parceiro, quem chega ao projeto) e vive em `wiki/`: mudou requisito, regra numerada, endpoint, decisão de arquitetura ou o processo de deploy/testes, atualize a página correspondente no mesmo PR. Decisão nova vira um ADR (`wiki/ADR-0NN-*.md` + linha em `Decisoes-de-Arquitetura.md`). **Nunca edite pela interface da Wiki** — o `wiki.yml` espelha a pasta e apaga o que não estiver nela. Regras de formato em `wiki/README.md`.
+**A Wiki é a visão para fora** (cliente, parceiro, quem chega ao projeto) e vive em `wiki/`. Requisitos (RF/RNF) e regras numeradas (RN01–RN21, citadas no código pelo número) têm como fonte `wiki/Requisitos.md`: mudou requisito, regra numerada, endpoint, decisão de arquitetura ou o processo de deploy/testes, atualize a página correspondente no mesmo PR. Decisão nova vira um ADR (`wiki/ADR-0NN-*.md` + linha em `Decisoes-de-Arquitetura.md`). **Nunca edite pela interface da Wiki** — o `wiki.yml` espelha a pasta e apaga o que não estiver nela. Regras de formato em `wiki/README.md`.
 
 ## O contrato entre API e front
 

@@ -51,24 +51,11 @@ Para essa role o escopo é duplo — empresa **e** o próprio usuário, os dois 
 
 Quem resolve o `CodigoMotorista` de uma rota usa `IUsuarioRepository.GetMotoristaByIdAsync(id, empresaId)`, que filtra **empresa e role**: um usuário de outra empresa, ou um Supervisor, simplesmente "não existe" como motorista e cai no mesmo 422 `"Motorista {id} não encontrado."`.
 
-### Auditoria de isolamento por EmpresaId (RN07) — 25/08/2026
+### FK do request resolvida pela empresa (RN07)
 
-Varredura de toda chamada a `GetByIdAsync` / `GetAllAsync` / `Existe*Async` na camada Application, procurando FK vinda do request que fosse gravada sem ser resolvida com `empresaId`. Os dois handlers de rota eram os **únicos** casos, e foram corrigidos.
+Rota, manutenção, abastecimento e despesa resolvem toda FK do corpo com `currentUser.EmpresaId` antes de gravar. A rota resolve motorista e veículo por `GetByIdAsync(id, currentUser.EmpresaId)` antes de gravar: id inexistente **ou de outra empresa** cai no mesmo 422 (`"Motorista {id} não encontrado."` / `"Veículo {id} não encontrado."`), sem distinguir os dois casos para quem chama.
 
-| Handler / serviço | FK gravada a partir do request | Escopada por `EmpresaId` |
-|---|---|---|
-| `CreateManutencaoHandler` | `VeiculoId`, `TipoManutencaoId` | ✅ baseline correta |
-| `UpdateManutencaoHandler` | `VeiculoId`, `TipoManutencaoId` | ✅ |
-| `ConcluirManutencaoHandler` | — (só lê o veículo) | ✅ |
-| `Create/Update/Delete` de Veículo, Motorista, TipoManutenção | — (sem FK de request) | ✅ |
-| Todas as Queries (`GetAll*`, `Get*ById`) | — | ✅ |
-| `ConviteService` | — | ✅ |
-| `CreateRotaHandler` | `CodigoMotorista`, `CodigoVeiculo` | ✅ **corrigido (RN07)** |
-| `UpdateRotaHandler` | `CodigoMotorista`, `CodigoVeiculo` | ✅ **corrigido (RN07)** |
-
-Rota agora resolve motorista e veículo por `GetByIdAsync(id, currentUser.EmpresaId)` antes de gravar: id inexistente **ou de outra empresa** cai no mesmo 422 (`"Motorista {id} não encontrado."` / `"Veículo {id} não encontrado."`), sem distinguir os dois casos para quem chama.
-
-`UsuarioService.cs:70` e `AuthService.cs:113` chamam `GetByIdAsync(usuarioId)` sem `empresaId` — não é o mesmo padrão: `usuarioId` vem do claim do próprio JWT, não do corpo, e `Usuario` é justamente a entidade que resolve a empresa.
+`UsuarioService` e `AuthService` chamam `GetByIdAsync(usuarioId)` sem `empresaId` — não é o mesmo padrão: `usuarioId` vem do claim do próprio JWT, não do corpo, e `Usuario` é justamente a entidade que resolve a empresa.
 
 ## Fluxos
 
@@ -754,13 +741,12 @@ container numa instância única, com volume EBS e nenhum dump, snapshot ou rép
 volume ou um `DELETE` errado são irreversíveis. O caminho decidido é `pg_dump` diário
 comprimido para um bucket S3 com lifecycle, mais o roteiro de restauração **testado ao menos
 uma vez** — restore que nunca foi exercitado não é backup. Precisa estar resolvido **antes do
-primeiro dado real do cliente**, não antes da defesa.
+primeiro dado real do cliente**.
 
 Outras pendências conhecidas:
 
-- **Monitoramento sem destino.** A instrumentação está pronta (§ Observabilidade), mas a stack
-  do Grafana Cloud, o painel, os alertas e o monitor de `/health` dependem da conta e da URL
-  pública.
+- **Monitor de disponibilidade.** O check externo de `/health` (Synthetic Monitoring) é configurado
+  no Grafana Cloud, fora do repositório — ver [deploy.md](deploy.md) (§ Monitoramento).
 - **Segredos em arquivo.** O `.env` na instância é o caminho da primeira fase; a migração para o
   AWS SSM Parameter Store não muda o compose — basta um script de boot que gere o mesmo arquivo.
 - **Rate limiter em memória.** Zera a cada redeploy e não é compartilhado entre réplicas. Não é

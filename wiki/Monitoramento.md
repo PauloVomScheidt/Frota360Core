@@ -1,6 +1,6 @@
 # Monitoramento
 
-> **Situação em 13/11/2026:** a API está instrumentada com **OpenTelemetry** e envia métricas, traces e logs ao **Grafana Cloud** (stack em São Paulo). O painel e as regras de alerta são versionados no repositório e aplicados por script. Falta só o monitor de disponibilidade, que depende da URL pública ([ADR-011](ADR-011-Observabilidade-com-OpenTelemetry)).
+> A API está instrumentada com **OpenTelemetry** e envia métricas, traces e logs ao **Grafana Cloud** (stack em São Paulo). O painel e as regras de alerta são versionados no repositório e aplicados por script. A disponibilidade é medida de fora, pela URL pública ([ADR-011](ADR-011-Observabilidade-com-OpenTelemetry)).
 
 ## Como funciona
 
@@ -64,16 +64,16 @@ O painel e as regras de alerta vivem no repositório, em `infra/grafana/`, e o s
 
 ## Próxima etapa
 
-| Peça | Como | Depende de |
-| :---- | :---- | :---- |
-| Disponibilidade | Synthetic Monitoring consultando `/health` a cada minuto, de fora da AWS | URL pública ([Deploy](Deploy)) |
-| Token de produção | Token OTLP próprio no `.env` da EC2, separado do de desenvolvimento | Deploy |
+| Peça | Como |
+| :---- | :---- |
+| Disponibilidade | Synthetic Monitoring consultando `/health` a cada minuto, de fora da AWS (roteiro em `docs/deploy.md`) |
+| Token de produção | Token OTLP próprio no `.env` da EC2, separado do de desenvolvimento |
 
 ### Indicadores e alertas
 
 | Indicador | Meta | Alerta quando | Situação |
 | :---- | :---- | :---- | :---- |
-| Disponibilidade de `/health` | 99% em horário comercial (RNF09) | 2 falhas seguidas | Depende da URL pública |
+| Disponibilidade de `/health` | 99% em horário comercial (RNF09) | 2 falhas seguidas | A configurar no Synthetic Monitoring |
 | Latência p95 | < 500 ms (RNF01) | > 1 s, medido em 5 minutos, por 5 minutos | ✅ `frota360-latencia-p95` |
 | Taxa de 5xx | < 1% | > 5%, medido em 5 minutos, por 1 minuto | ✅ `frota360-taxa-5xx` |
 | Respostas 429 | — | Mais de 20 em 5 minutos (possível força bruta) | ✅ `frota360-pico-429` |

@@ -25,7 +25,7 @@ dotnet ef database update --project src/Infrastructure --startup-project src/Api
 dotnet user-secrets set "Jwt:Key" "<32+ caracteres>" --project src/Api
 ```
 
-Os `appsettings*.json` não são versionados — copie `src/Api/appsettings.example.json` para `appsettings.json` e `appsettings.Development.json` ao clonar. Segredos ficam em user-secrets, nunca no arquivo.
+O `appsettings.json` é versionado e não leva segredo. Os de ambiente são gitignored: ao clonar, copie `src/Api/appsettings.example.json` para `appsettings.Development.json`. Segredos ficam em user-secrets, nunca no arquivo.
 
 `AddInfrastructure` lança na inicialização se `Jwt:Key` faltar ou tiver menos de 32 caracteres. Em produção: `Jwt__Key`, `Resend__ApiKey`, `Backoffice__ApiKey`, `GoogleRoutes__ApiKey`, `ConnectionStrings__DefaultConnection` por variável de ambiente.
 
