@@ -1,5 +1,6 @@
 import type { ManutencaoResponse, TipoManutencaoResponse } from '../api/types'
 import { paraInputDate } from './format'
+import { vencimentoExigido } from './vencimento'
 
 /** aaaa-mm-dd + meses, parando no último dia do mês: 31/08 + 6 = 28/02. */
 export function somarMeses(data: string, meses: number): string {
@@ -35,14 +36,18 @@ export function resolverProxima(
 ) {
   const km = Number(concluida.quilometragemRealizada)
   const temIntervalo = Boolean(tipo.intervaloKm || tipo.intervaloMeses)
-
-  return {
-    jaAgendada,
-    agendar: escolha.agendar ?? (temIntervalo && !jaAgendada),
+  const vencimento = {
     quilometragemPrevista:
       escolha.quilometragemPrevista ?? (tipo.intervaloKm && km > 0 ? String(km + tipo.intervaloKm) : ''),
     dataPrevista:
       escolha.dataPrevista ?? (tipo.intervaloMeses ? somarMeses(concluida.dataRealizacao, tipo.intervaloMeses) : ''),
+  }
+
+  return {
+    jaAgendada,
+    agendar: escolha.agendar ?? (temIntervalo && !jaAgendada),
+    ...vencimento,
+    exigido: vencimentoExigido(tipo, vencimento),
   }
 }
 

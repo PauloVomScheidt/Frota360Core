@@ -246,7 +246,8 @@ Todas em `.env.example`, com comentários. As que mais causam problema:
 | `Cors__AllowedOrigins__0` | boot falha; sem ela o navegador bloquearia todas as chamadas |
 | `Frontend__BaseUrl` | boot falha; é a base dos links de convite |
 | `Backoffice__ApiKey` | boot falha; sem ela é impossível criar a primeira empresa |
-| `Resend__ApiKey` | **não** derruba: cai no log e avisa. Convite nenhum é enviado de verdade |
+| `Resend__ApiKey` | **não** derruba: cai no log e avisa. Convite e resumo semanal não são enviados de verdade |
+| `ResumoSemanal__Habilitado` | **não** derruba: em Production o resumo semanal fica ligado. Com `false`, ele não é enviado |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` / `OTEL_EXPORTER_OTLP_HEADERS` | **não** derruba: avisa no boot. Métricas, traces e logs não saem da instância — sem painel e sem alerta |
 | `ARQUIVO_ENV` / `API_TAG` | só no ensaio local (`.env.local` e `local`) — na EC2, o `API_TAG` vem do script de deploy |
 
@@ -323,8 +324,6 @@ passa a validação do certificado.
 
 ## TODO
 
-- Resend: concluir a verificação de `send.frota360app.com.br` — `Resend__From` só entrega
-  depois disso.
 - HSTS: o `Caddyfile` começa com `max-age=86400` de propósito. Suba para `31536000` **depois**
   de algumas semanas estável — um max-age longo com o domínio ainda instável tranca os
   navegadores em HTTPS pelo período inteiro.

@@ -152,6 +152,25 @@ namespace Frota360.Tests.UseCases.Exportacao
         }
 
         [Fact]
+        public async Task Manutencoes_VencendoPeloPrazo_DeveVirAntesDaEmDiaComMenosKm()
+        {
+            Manutencao Nova(string tipo, int kmPrevisto, DateTime? prazo = null) => new()
+            {
+                Veiculo = Truck,
+                Tipo = new TipoManutencao { Nome = tipo },
+                QuilometragemPrevista = kmPrevisto,
+                DataPrevista = prazo
+            };
+            _manutencoes.ConsultarAsync(1, Arg.Any<FiltroManutencao>()).Returns((
+                [Nova("Em dia", 50_600), Nova("Prazo amanhã", 58_000, DateTime.Now.Date.AddDays(1))], 2));
+
+            await Manutencoes().HandleAsync(new ExportarManutencoesQuery(new ExportarManutencoesRequest()));
+
+            Assert.Equal("Prazo amanhã", _gerador.Celula(0, "Manutenção"));
+            Assert.Equal("Vencendo", _gerador.Celula(0, "Situação"));
+        }
+
+        [Fact]
         public async Task Manutencoes_ComSituacao_DeveTrazerSoAAbaDaTela()
         {
             PrepararManutencoes();

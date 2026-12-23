@@ -122,7 +122,7 @@ Mudar o estado de um registro é uma ação própria, não um `PUT`, porque ela 
 | Ação | Efeito |
 | :---- | :---- |
 | `POST /rota/{id}/encerrar` `{ kmFinal, dataFim? }` | Calcula o km percorrido, avança o odômetro e atualiza último motorista e última viagem do veículo |
-| `POST /manutencao/{id}/concluir` `{ quilometragemRealizada, dataRealizacao, custo?, observacao?, proxima? }` | Marca como realizada e avança o odômetro se for o caso. Com `proxima: { quilometragemPrevista, dataPrevista? }`, agenda a seguinte na mesma operação |
+| `POST /manutencao/{id}/concluir` `{ quilometragemRealizada, dataRealizacao, custo?, observacao?, proxima? }` | Marca como realizada e avança o odômetro se for o caso. Com `proxima: { quilometragemPrevista?, dataPrevista? }`, agenda a seguinte na mesma operação |
 | `PUT /manutencao/{id}/conclusao` com o mesmo corpo | Corrige uma manutenção já concluída; veículo e tipo não mudam, e o odômetro só avança |
 
 O `PUT` dessas entidades não aceita os campos de estado (`ativo`, `dataFim`, `status`).

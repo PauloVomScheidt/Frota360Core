@@ -28,8 +28,11 @@ namespace Frota360.Domain.Interfaces.Repositories
 
         Task<Manutencao?> GetByIdAsync(int id, int empresaId);
 
-        /// <summary>Já existe manutenção pendente do mesmo tipo para o veículo na mesma quilometragem.</summary>
-        Task<bool> ExisteDuplicadaAsync(int empresaId, int veiculoId, int tipoManutencaoId, int quilometragemPrevista, int? ignorarId = null);
+        /// <summary>
+        /// Já existe manutenção pendente do mesmo tipo para o veículo na mesma quilometragem. Com
+        /// <paramref name="quilometragemPrevista"/> nula, procura outra pendente também sem km.
+        /// </summary>
+        Task<bool> ExisteDuplicadaAsync(int empresaId, int veiculoId, int tipoManutencaoId, int? quilometragemPrevista, int? ignorarId = null);
 
         /// <summary>Usado antes de excluir um tipo, que não pode sumir deixando manutenções órfãs.</summary>
         Task<bool> ExisteComTipoAsync(int empresaId, int tipoManutencaoId);

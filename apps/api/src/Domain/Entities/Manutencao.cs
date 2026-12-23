@@ -13,9 +13,8 @@ namespace Frota360.Domain.Entities
         public int VeiculoId { get; set; }
         public int TipoManutencaoId { get; set; }
 
-        public int QuilometragemPrevista { get; set; }
-
-        /// <summary>Prazo alternativo: manutenção vence no que vier primeiro, km ou data.</summary>
+        /// <summary>Km e data são alternativos: vence no que vier primeiro, e ao menos um existe (RN24).</summary>
+        public int? QuilometragemPrevista { get; set; }
         public DateTime? DataPrevista { get; set; }
 
         public StatusManutencao Status { get; set; } = StatusManutencao.Pendente;

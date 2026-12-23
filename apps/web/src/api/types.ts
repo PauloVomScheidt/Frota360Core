@@ -114,6 +114,7 @@ export interface UsuarioResponse {
 export interface PerfilResponse extends UsuarioResponse {
   nomeEmpresa: string
   cnpjEmpresa?: string | null
+  recebeResumoSemanal: boolean
 }
 
 export interface AlterarRoleRequest {
@@ -129,6 +130,8 @@ export interface AtualizarPerfilRequest {
   /** Opcionais. O CPF vai só com os 11 dígitos; em branco, omita para gravar nulo. */
   cpf?: string
   dataNascimento?: string
+  /** Ausente mantém a preferência atual. */
+  recebeResumoSemanal?: boolean
 }
 
 export interface AlterarAtivoRequest {
@@ -322,7 +325,8 @@ export type StatusManutencao = 'Pendente' | 'Realizada' | 'Cancelada'
 export interface ManutencaoRequest {
   veiculoId: number
   tipoManutencaoId: number
-  quilometragemPrevista: number
+  /** Km e prazo são obrigatórios conforme o intervalo do tipo; ver `vencimentoExigido`. */
+  quilometragemPrevista: number | null
   /** No POST não pode estar no passado; no PUT a regra não vale (permite replanejar). */
   dataPrevista?: string | null
   observacao?: string | null
@@ -334,7 +338,7 @@ export interface ConcluirManutencaoRequest {
   custo?: number | null
   observacao?: string | null
   /** Só no concluir: agenda a próxima junto, ou recusa as duas (422). Nula ou ausente, só conclui. */
-  proxima?: { quilometragemPrevista: number; dataPrevista?: string | null } | null
+  proxima?: { quilometragemPrevista: number | null; dataPrevista?: string | null } | null
 }
 
 /** `GET /manutencao/ultima`: nula se o veículo nunca fez aquela manutenção. */
@@ -371,8 +375,8 @@ export interface ManutencaoFiltro {
  * Já vem desnormalizada (nome/placa do veículo e nome do tipo) — a listagem não
  * precisa de join no cliente.
  *
- * `atrasada` e `kmRestantes` são calculados pelo servidor a cada leitura, não são
- * colunas: mudam sozinhos conforme a quilometragem do veículo sobe. Nunca recalcular
+ * `atrasada`, `kmRestantes` e `diasRestantes` são calculados pelo servidor a cada leitura, não são
+ * colunas: mudam sozinhos conforme o veículo roda e os dias passam. Nunca recalcular
  * no front — usar o que vier.
  */
 export interface ManutencaoResponse {
@@ -382,13 +386,16 @@ export interface ManutencaoResponse {
   veiculoPlaca: string
   tipoManutencaoId: number
   tipoManutencaoNome: string
-  quilometragemPrevista: number
+  /** `null` quando a manutenção vence só pelo prazo. */
+  quilometragemPrevista?: number | null
   dataPrevista?: string | null
   status: StatusManutencao
   observacao?: string | null
   quilometragemAtualVeiculo: number
-  /** `null` fora de "Pendente"; negativo quando já passou do ponto. */
+  /** `null` fora de "Pendente" ou sem `quilometragemPrevista`; negativo quando já passou do ponto. */
   kmRestantes?: number | null
+  /** `null` fora de "Pendente" ou sem `dataPrevista`; negativo quando o prazo já passou. */
+  diasRestantes?: number | null
   atrasada: boolean
   quilometragemRealizada?: number | null
   dataRealizacao?: string | null
@@ -400,9 +407,9 @@ export interface ManutencaoResponse {
 /** `GET /manutencao/resumo` (gestão): as contagens não têm teto; `urgentes` traz no máximo 10. */
 export interface ResumoManutencoes {
   atrasadas: number
-  /** Pendentes ainda não vencidas dentro de `FAIXA_AVISO` km do previsto. */
+  /** Pendentes ainda não vencidas dentro de `FAIXA_AVISO` km ou de `FAIXA_AVISO_DIAS` dias. */
   vencendo: number
-  /** Atrasadas primeiro, depois vencendo; em cada grupo, o menor `kmRestantes` antes. */
+  /** Atrasadas primeiro, depois vencendo; em cada grupo, a mais perto de vencer antes. */
   urgentes: ManutencaoResponse[]
 }
 

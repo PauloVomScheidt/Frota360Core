@@ -489,7 +489,7 @@ describe('ManutencoesPage — próxima manutenção ao concluir', () => {
     const { user, dialogo, confirmar } = await abrir()
     expect(await agendar(dialogo)).toBeChecked()
     expect(within(dialogo).getByLabelText('Quilometragem da próxima')).toHaveValue(60_000)
-    expect(within(dialogo).getByLabelText('Prazo da próxima (opcional)')).toHaveValue('2027-02-28')
+    expect(within(dialogo).getByLabelText('Prazo da próxima')).toHaveValue('2027-02-28')
 
     const realizada = within(dialogo).getByLabelText('Quilometragem realizada')
     await user.clear(realizada)
@@ -504,10 +504,19 @@ describe('ManutencoesPage — próxima manutenção ao concluir', () => {
     const km = within(dialogo).getByLabelText('Quilometragem da próxima')
     await user.clear(km)
     await user.type(km, '58000')
-    await user.clear(within(dialogo).getByLabelText('Prazo da próxima (opcional)'))
+    const prazo = within(dialogo).getByLabelText('Prazo da próxima')
+    await user.clear(prazo)
+    await user.type(prazo, '2027-03-15')
     await user.type(within(dialogo).getByLabelText('Quilometragem realizada'), '{backspace}1')
 
-    expect((await confirmar())?.proxima).toEqual({ quilometragemPrevista: 58_000, dataPrevista: null })
+    expect((await confirmar())?.proxima).toEqual({ quilometragemPrevista: 58_000, dataPrevista: '2027-03-15' })
+  })
+
+  it('tipo que vence só por tempo agenda a próxima sem quilometragem', async () => {
+    const { dialogo, confirmar } = await abrir({ tipo: { ...OLEO, intervaloKm: null } })
+    await agendar(dialogo)
+    expect(within(dialogo).getByLabelText('Quilometragem da próxima (opcional)')).not.toBeRequired()
+    expect((await confirmar())?.proxima).toEqual({ quilometragemPrevista: null, dataPrevista: '2027-02-28' })
   })
 
   it('recusar conclui sem mandar a próxima', async () => {
@@ -525,7 +534,7 @@ describe('ManutencoesPage — próxima manutenção ao concluir', () => {
   it('com a mesma manutenção já agendada, avisa e vem desmarcado', async () => {
     const outra = { ...DO_OLEO, id: 10, quilometragemPrevista: 70_000, dataPrevista: null }
     const { dialogo } = await abrir({ pendentes: [DO_OLEO, outra] })
-    expect(await within(dialogo).findByText(/já tem a mesma manutenção agendada para 70\.000 km/)).toBeInTheDocument()
+    expect(await within(dialogo).findByText(/já tem a mesma manutenção agendada aos 70\.000 km/)).toBeInTheDocument()
     expect(await agendar(dialogo)).not.toBeChecked()
   })
 
@@ -538,6 +547,38 @@ describe('ManutencoesPage — próxima manutenção ao concluir', () => {
     expect(within(dialogo).queryByRole('checkbox')).not.toBeInTheDocument()
   })
 
+  it('bateria se agenda só com o prazo, sem inventar quilometragem', async () => {
+    const criar = capturar('post', '/manutencao', responderJson(DO_OLEO))
+    const { user } = montar()
+    capturar('get', '/tipomanutencao', responderJson([fabricarTipoManutencao({ id: 8, nome: 'Bateria', intervaloKm: null, intervaloMeses: 24 })]))
+    await user.click(await screen.findByRole('button', { name: 'Nova manutenção' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Nova manutenção' })
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), '1')
+    await user.selectOptions(await within(dialogo).findByLabelText('Tipo'), 'Bateria (a cada 24 meses)')
+    expect(within(dialogo).getByLabelText('Quilometragem prevista (opcional)')).not.toBeRequired()
+    const prazo = within(dialogo).getByLabelText('Prazo')
+    expect(prazo).toBeRequired()
+    await waitFor(() => expect(prazo).not.toHaveValue(''))
+    await user.click(within(dialogo).getByRole('button', { name: 'Agendar' }))
+
+    await waitFor(() => expect(criar).toHaveLength(1))
+    expect(criar[0].corpo).toMatchObject({ quilometragemPrevista: null, dataPrevista: expect.any(String) })
+  })
+
+  it('pendente sem quilometragem mostra o prazo e abre a edição com o km vazio', async () => {
+    const bateria = fabricarManutencao({
+      id: 20, tipoManutencaoNome: 'Bateria', quilometragemPrevista: null, kmRestantes: null,
+      dataPrevista: '2028-01-03T00:00:00', diasRestantes: 400, atrasada: false,
+    })
+    const { user } = montar()
+    capturar('get', '/manutencao', responderJson(paginado([bateria])))
+    const naTabela = await screen.findByRole('row', { name: /Bateria/ })
+    expect(naTabela).toHaveTextContent('até 03/01/2028')
+    expect(naTabela).toHaveTextContent('vence em 400 dias')
+    await user.click(within(naTabela).getByRole('button', { name: /^Editar/ }))
+    expect(within(screen.getByRole('dialog')).getByLabelText(/^Quilometragem prevista/)).toHaveValue(null)
+  })
+
   it('no agendamento o prazo sugerido acompanha o tipo', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 10, 12, 10, 0))
@@ -547,7 +588,7 @@ describe('ManutencoesPage — próxima manutenção ao concluir', () => {
     const dialogo = screen.getByRole('dialog', { name: 'Nova manutenção' })
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), '1')
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Troca de óleo (a cada 10.000 km ou 6 meses)')
-    await waitFor(() => expect(within(dialogo).getByLabelText('Prazo (opcional)')).toHaveValue('2027-05-12'))
+    await waitFor(() => expect(within(dialogo).getByLabelText('Prazo')).toHaveValue('2027-05-12'))
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Pneus (a cada 40.000 km)')
     await waitFor(() => expect(within(dialogo).getByLabelText('Quilometragem prevista')).toHaveValue(80_000))
     expect(within(dialogo).getByLabelText('Prazo (opcional)')).toHaveValue('')

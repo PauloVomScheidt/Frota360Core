@@ -1,10 +1,28 @@
 import { describe, expect, it } from 'vitest'
 import { fabricarManutencao } from '../test/fabricas'
-import { badgeDaManutencao, estaVencendo, FAIXA_AVISO, textoKmRestantes } from './manutencao'
+import { badgeDaManutencao, estaVencendo, FAIXA_AVISO, FAIXA_AVISO_DIAS, textoKmRestantes } from './manutencao'
 
 describe('FAIXA_AVISO', () => {
   it('é 500 km, o mesmo corte de RegrasDeManutencao.FaixaAvisoKm na API', () => {
     expect(FAIXA_AVISO).toBe(500)
+  })
+
+  it('e 15 dias, o mesmo corte de RegrasDeManutencao.FaixaAvisoDias', () => {
+    expect(FAIXA_AVISO_DIAS).toBe(15)
+  })
+})
+
+describe('faixa de aviso pela data', () => {
+  it.each([
+    [16, 8000, 'Pendente'],
+    [15, 8000, 'Vencendo'],
+    [1, 8000, 'Vencendo'],
+    [90, 500, 'Vencendo'],
+    [null, 8000, 'Pendente'],
+  ])('faltando %s dias e %s km: %s', (diasRestantes, kmRestantes, rotulo) => {
+    const m = fabricarManutencao({ kmRestantes, diasRestantes })
+    expect(estaVencendo(m)).toBe(rotulo === 'Vencendo')
+    expect(badgeDaManutencao(m).rotulo).toBe(rotulo)
   })
 })
 

@@ -126,6 +126,23 @@ namespace Frota360.IntegrationTests
         }
 
         [Fact]
+        public async Task ExisteDuplicada_SemKm_DeveContarSoAsPendentesTambemSemKm()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var c = await MontarAsync(contexto);
+            var repositorio = new ManutencaoRepository(contexto);
+            var soPrazo = Nova(c, c.AtivoId);
+            (soPrazo.QuilometragemPrevista, soPrazo.DataPrevista) = (null, DateTime.Now.Date.AddDays(10));
+            var id = (await repositorio.AddAsync(soPrazo)).Id;
+            await repositorio.AddAsync(Nova(c, c.InativoId));
+
+            Assert.True(await repositorio.ExisteDuplicadaAsync(c.EmpresaId, c.AtivoId, c.TipoId, null));
+            Assert.False(await repositorio.ExisteDuplicadaAsync(c.EmpresaId, c.AtivoId, c.TipoId, 80_000));
+            Assert.False(await repositorio.ExisteDuplicadaAsync(c.EmpresaId, c.AtivoId, c.TipoId, null, ignorarId: id));
+            Assert.False(await repositorio.ExisteDuplicadaAsync(c.EmpresaId, c.InativoId, c.TipoId, null));
+        }
+
+        [Fact]
         public async Task ExisteComVeiculo_DeveRespeitarAEmpresa()
         {
             await using var contexto = fixture.CriarContexto();

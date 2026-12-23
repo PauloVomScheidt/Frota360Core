@@ -29,7 +29,8 @@ import {
   hojeInputDate,
   paraInputDate,
 } from '../lib/format'
-import { badgeDaManutencao, detalheDaManutencao, estaVencendo } from '../lib/manutencao'
+import { previstaPara } from '../lib/vencimento'
+import { badgeDaManutencao, detalheDaManutencao, estaVencendo, ordenarPorUrgencia } from '../lib/manutencao'
 import { mesAteHoje } from '../lib/periodo'
 import { statusDaRota } from '../lib/rota'
 import { veiculosParaLancar } from '../lib/veiculo'
@@ -179,12 +180,10 @@ function MinhaRotaFormulario({
             <ul className="mt-1 mb-0 list-none p-0">
               {pendenciasDoVeiculoEscolhido.map((m) => (
                 <li key={m.id} style={{ color: mutedText }}>
-                  {m.tipoManutencaoNome} · prevista em {formatKm(m.quilometragemPrevista)}
+                  {m.tipoManutencaoNome} · prevista {previstaPara(m)}
                   {m.atrasada
                     ? ' · atrasada'
-                    : m.kmRestantes != null
-                      ? ` · faltam ${formatKm(m.kmRestantes)}`
-                      : ''}
+                    : ` · ${detalheDaManutencao(m)}`}
                 </li>
               ))}
             </ul>
@@ -544,10 +543,7 @@ export function MinhasRotasPage() {
 
   // Atrasadas primeiro — é a que muda a decisão de sair.
   const pendenciasDoVeiculoEscolhido = useMemo(
-    () =>
-      [...(manutencoesQuery.data?.itens ?? [])].sort(
-        (a, b) => Number(b.atrasada) - Number(a.atrasada),
-      ),
+    () => ordenarPorUrgencia(manutencoesQuery.data?.itens ?? []),
     [manutencoesQuery.data],
   )
   const atrasadasDoVeiculoEscolhido = pendenciasDoVeiculoEscolhido.filter((m) => m.atrasada)
@@ -573,10 +569,7 @@ export function MinhasRotasPage() {
       manutencoesApi.getAll({ ...FILTRO_PENDENTES, veiculoId: veiculoDaRota ?? undefined, tamanhoPagina: 50 }),
     enabled: veiculoDaRota !== null,
   })
-  const manutencaoDaRota =
-    [...(manutencaoDaRotaQuery.data?.itens ?? [])].sort(
-      (a, b) => Number(b.atrasada) - Number(a.atrasada) || (a.kmRestantes ?? 0) - (b.kmRestantes ?? 0),
-    )[0] ?? null
+  const manutencaoDaRota = ordenarPorUrgencia(manutencaoDaRotaQuery.data?.itens ?? [])[0] ?? null
   const placaDaRota = rotaAtiva
     ? (rotaAtiva.veiculoPlaca ?? veiculoPorId.get(rotaAtiva.codigoVeiculo)?.placa ?? null)
     : null

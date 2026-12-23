@@ -22,5 +22,8 @@ namespace Frota360.Domain.Common
 
         /// <summary>Quem opera as telas de gestão da frota — todos menos o motorista.</summary>
         public const string Gestao = $"{Admin},{Supervisor},{Operador}";
+
+        /// <summary>Quem pode agir sobre a manutenção que o resumo aponta (RN25).</summary>
+        public static readonly IReadOnlyList<string> RecebemResumoSemanal = [Admin, Supervisor];
     }
 }

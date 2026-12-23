@@ -27,7 +27,8 @@ namespace Frota360.Tests.UseCases.Manutencoes
         [InlineData(50_100, 180, "Proxima.QuilometragemPrevista")]
         [InlineData(2_000_001, 180, "Proxima.QuilometragemPrevista")]
         [InlineData(60_100, 0, "Proxima.DataPrevista")]
-        public void Concluir_ComProxima_DeveExigirKmEPrazoDepoisDaExecucao(int km, int dias, string? campoRecusado)
+        [InlineData(null, 180, null)]
+        public void Concluir_ComProxima_DeveExigirKmEPrazoDepoisDaExecucao(int? km, int dias, string? campoRecusado)
         {
             var request = ConcluirValido();
             request.Proxima = new ProximaManutencaoRequest
@@ -59,6 +60,18 @@ namespace Frota360.Tests.UseCases.Manutencoes
         public void Create_SoComKm_DeveAceitar()
         {
             Assert.True(_create.Validate(CreateValido()).IsValid);
+        }
+
+        [Theory]
+        [InlineData(null, true)]
+        [InlineData(0, false)]
+        [InlineData(2_000_001, false)]
+        public void Create_KmEOpcionalMasPrecisaSerPlausivel(int? km, bool valido)
+        {
+            var request = CreateValido();
+            request.QuilometragemPrevista = km;
+
+            Assert.Equal(valido, _create.Validate(request).IsValid);
         }
 
         [Fact]

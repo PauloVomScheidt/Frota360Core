@@ -19,5 +19,8 @@ namespace Frota360.Application.DTOs.Usuario.Request
         /// </summary>
         public string? CPF { get; set; }
         public DateTime? DataNascimento { get; set; }
+
+        /// <summary>Nulo mantém a preferência atual.</summary>
+        public bool? RecebeResumoSemanal { get; set; }
     }
 }

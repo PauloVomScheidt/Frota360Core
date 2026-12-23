@@ -49,10 +49,11 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao
                 var tipo = await tipoRepository.GetByIdAsync(request.TipoManutencaoId, currentUser.EmpresaId)
                     ?? throw new InvalidOperationException($"Tipo de manutenção {request.TipoManutencaoId} não encontrado.");
 
+                VencimentoDaManutencao.Exigir(tipo, request.QuilometragemPrevista, request.DataPrevista);
+
                 if (await repository.ExisteDuplicadaAsync(currentUser.EmpresaId, request.VeiculoId,
                         request.TipoManutencaoId, request.QuilometragemPrevista, ignorarId: manutencao.Id))
-                    throw new InvalidOperationException(
-                        $"Já existe manutenção pendente de \"{tipo.Nome}\" para este veículo em {request.QuilometragemPrevista} km.");
+                    throw new InvalidOperationException(VencimentoDaManutencao.MensagemDeDuplicada(tipo, request.QuilometragemPrevista));
 
                 // Veículo e tipo entram pelo nome legível, não pelo id: a auditoria é lida
                 // por gente, e as navegações já vieram carregadas do repositório.

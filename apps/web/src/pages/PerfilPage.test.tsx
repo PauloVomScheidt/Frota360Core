@@ -70,6 +70,26 @@ describe('PerfilPage — salvar', () => {
     expect(screen.getByRole('link', { name: /Ana Souza Lima/ })).toHaveAttribute('href', '/perfil')
   })
 
+  it('Admin desliga o resumo semanal', async () => {
+    const admin = { ...PERFIL, role: 'Admin' as const }
+    const salvar = capturar('put', '/usuario/perfil', responderJson({ ...admin, recebeResumoSemanal: false }))
+    const { user } = montar(admin, 'Admin')
+    const caixa = await screen.findByRole('checkbox', { name: 'Receber o resumo semanal por e-mail' })
+    expect(caixa).toBeChecked()
+
+    await user.click(caixa)
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => expect(salvar).toHaveLength(1))
+    expect(salvar[0].corpo).toMatchObject({ recebeResumoSemanal: false })
+  })
+
+  it.each(['Operador', 'Motorista'] as const)('%s não recebe o resumo e não vê a opção', async (role) => {
+    montar({ ...PERFIL, role }, role)
+    await waitFor(() => expect(campo('Nome completo')).toHaveValue('Ana Souza'))
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
   it('apagar o CPF o remove do cadastro: o campo sai do corpo', async () => {
     const salvar = capturar('put', '/usuario/perfil', responderJson({ ...PERFIL, cpf: null }))
     const { user } = montar()

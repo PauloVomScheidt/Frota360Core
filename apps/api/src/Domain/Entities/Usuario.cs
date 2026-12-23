@@ -17,6 +17,9 @@ namespace Frota360.Domain.Entities
         public DateTime? DataNascimento { get; set; }
 
         public bool Ativo { get; set; } = true;
+
+        /// <summary>Só tem efeito para quem está em <c>Roles.RecebemResumoSemanal</c> (RN25).</summary>
+        public bool RecebeResumoSemanal { get; set; } = true;
         public string? RefreshTokenHash { get; set; }
         public DateTime? RefreshTokenExpiraEm { get; set; }
         public string? ResetSenhaTokenHash { get; set; }

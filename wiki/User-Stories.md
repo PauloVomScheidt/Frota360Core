@@ -116,13 +116,14 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 
 * Escolho o tipo num catálogo da empresa; tipo inativo não aparece para lançamento novo.
 * O sistema sugere a quilometragem: a partir da última execução ou, se nunca foi feita, no próximo múltiplo do intervalo (um veículo com 9.999 km recebe a revisão de 10.000 aos 10.000 km).
+* O tipo define o que preciso informar: bateria, que vence por tempo, é agendada só com o prazo, sem quilometragem.
 * Não consigo agendar duas manutenções pendentes iguais (mesmo veículo, tipo e km).
-* A manutenção aparece como **atrasada** quando o odômetro ou a data passam do previsto, e como **vencendo** quando faltam até 500 km.
+* A manutenção aparece como **atrasada** quando o odômetro ou a data passam do previsto, e como **vencendo** quando faltam até 500 km ou 15 dias.
 * Ao concluir, informo km, data e custo, e o odômetro do veículo avança se for o caso.
 * Ao concluir, o sistema propõe a próxima manutenção pelo intervalo do tipo, em km e em meses. Posso ajustar ou recusar.
 * Se concluí com um dado errado ou sem o custo, corrijo a conclusão, e a auditoria guarda o que mudou.
 
-*Cobre:* RF20, RF21, RF22, RF23, RN12, RN14, RN17.
+*Cobre:* RF20, RF21, RF22, RF23, RN12, RN14, RN17, RN24.
 
 ### US11 — Ver o custo da frota
 **Como** Supervisor, **quero** ver combustível, manutenção e despesas juntos **para** saber quanto custa cada veículo por quilômetro.
@@ -152,8 +153,9 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * Mostra quantos veículos estão em rota, o custo e o km do mês, o custo por km e o consumo médio.
 * Lista as manutenções atrasadas ou vencendo e as rotas abertas há muito tempo, cada uma com atalho para a tela de detalhe.
 * Mostra a evolução do custo nos últimos 6 meses.
+* Mesmo sem abrir o sistema, Admin e Supervisor recebem às segundas um e-mail com as manutenções atrasadas e vencendo. Quem não quiser desliga no perfil.
 
-*Cobre:* RF30, RN14.
+*Cobre:* RF30, RF36, RN14, RN25.
 
 ### US14 — Controlar as rotas
 **Como** gestão, **quero** abrir, acompanhar, corrigir e encerrar rotas **para** saber quem está com qual veículo e quanto rodou.

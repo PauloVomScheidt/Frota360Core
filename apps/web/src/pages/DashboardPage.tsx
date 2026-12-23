@@ -30,7 +30,8 @@ import {
 } from '../lib/custo'
 import { useFilaDeManutencao } from '../lib/filaDeManutencao'
 import { formatDate, formatDistancia, formatDuracao, formatKm, formatMoeda, formatMoedaInteira } from '../lib/format'
-import { FAIXA_AVISO, situacaoDaPendente, vencemNoMeioDaRota, type SituacaoPendente } from '../lib/manutencao'
+import { previstaPara } from '../lib/vencimento'
+import { DESCRICAO_DA_FAIXA, situacaoDaPendente, vencemNoMeioDaRota, type SituacaoPendente } from '../lib/manutencao'
 import { mesAteHoje, mesmoPeriodoDoMesPassado, rotuloDoTrecho, ultimosMeses } from '../lib/periodo'
 import { DIAS_ALERTA_ROTA_ABERTA, diasEmAberto } from '../lib/rota'
 
@@ -98,7 +99,7 @@ function ManutencaoDaFrota({
 
   const situacoes = [
     { rotulo: contagens.atrasada === 1 ? 'Atrasada' : 'Atrasadas', valor: contagens.atrasada, cor: 'var(--color-danger-barra)' },
-    { rotulo: `Vencendo em até ${formatKm(FAIXA_AVISO)}`, valor: contagens.vencendo, cor: 'var(--color-warning-barra)' },
+    { rotulo: `Vencendo em até ${DESCRICAO_DA_FAIXA}`, valor: contagens.vencendo, cor: 'var(--color-warning-barra)' },
     { rotulo: 'Em dia', valor: contagens.emDia, cor: 'var(--color-emdia)' },
   ]
 
@@ -190,10 +191,10 @@ function ManutencaoDaFrota({
                   </td>
                   <td>
                     {m.tipoManutencaoNome}
-                    <div style={{ color: mutedText }}>aos {formatKm(m.quilometragemPrevista)}</div>
+                    <div style={{ color: mutedText }}>{previstaPara(m)}</div>
                   </td>
                   <td>
-                    <QuantoFalta manutencao={m} intervaloKm={fila.intervaloKm(m)} />
+                    <QuantoFalta manutencao={m} intervalo={fila.intervalo(m)} />
                   </td>
                   {podeEditar && (
                     <td style={{ textAlign: 'right' }}>

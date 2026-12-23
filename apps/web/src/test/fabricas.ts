@@ -96,6 +96,7 @@ export function fabricarPerfil(sobrescrita: Partial<PerfilResponse> = {}): Perfi
     ...fabricarUsuario({ nome: 'Ana Souza', email: 'ana@frota360.teste', role: 'Motorista' }),
     nomeEmpresa: 'Transportes Teste Ltda',
     cnpjEmpresa: '12345678000190',
+    recebeResumoSemanal: true,
     ...sobrescrita,
   }
 }
@@ -162,6 +163,7 @@ export function fabricarManutencao(sobrescrita: Partial<ManutencaoResponse> = {}
     observacao: null,
     quilometragemAtualVeiculo: 50_000,
     kmRestantes: 10_000,
+    diasRestantes: null,
     atrasada: false,
     quilometragemRealizada: null,
     dataRealizacao: null,

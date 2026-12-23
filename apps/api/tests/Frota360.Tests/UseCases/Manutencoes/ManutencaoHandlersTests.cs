@@ -150,6 +150,75 @@ namespace Frota360.Tests.UseCases.Manutencoes
             await _repository.DidNotReceive().AddAsync(Arg.Any<Manutencao>());
         }
 
+        [Theory]
+        [InlineData(null, 24, false, true, true)]
+        [InlineData(null, 24, true, false, false)]
+        [InlineData(null, 24, true, true, true)]
+        [InlineData(10_000, null, true, false, true)]
+        [InlineData(10_000, null, false, true, false)]
+        [InlineData(10_000, 6, true, true, true)]
+        [InlineData(10_000, 6, true, false, false)]
+        [InlineData(10_000, 6, false, true, false)]
+        [InlineData(null, null, true, false, true)]
+        [InlineData(null, null, false, true, true)]
+        [InlineData(null, null, false, false, false)]
+        public async Task Create_DeveExigirOVencimentoQueOTipoPede(int? intervaloKm, int? intervaloMeses, bool comKm, bool comPrazo, bool aceita)
+        {
+            var tipo = NovoTipo();
+            (tipo.IntervaloKm, tipo.IntervaloMeses) = (intervaloKm, intervaloMeses);
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+            _tipoRepository.GetByIdAsync(1, 1).Returns(tipo);
+            _repository.AddAsync(Arg.Any<Manutencao>()).Returns(ci => ci.Arg<Manutencao>());
+
+            var erro = await Record.ExceptionAsync(() => CreateHandler().HandleAsync(new CreateManutencaoCommand(new CreateManutencaoRequest
+            {
+                VeiculoId = 1,
+                TipoManutencaoId = 1,
+                QuilometragemPrevista = comKm ? 60_000 : null,
+                DataPrevista = comPrazo ? DateTime.Now.Date.AddMonths(6) : null
+            })));
+
+            if (aceita)
+                Assert.Null(erro);
+            else
+                Assert.IsType<InvalidOperationException>(erro);
+            await _repository.Received(aceita ? 1 : 0).AddAsync(Arg.Any<Manutencao>());
+        }
+
+        [Fact]
+        public async Task Create_SoComPrazo_DeveAuditarOPrazo()
+        {
+            var bateria = NovoTipo();
+            (bateria.Nome, bateria.IntervaloKm, bateria.IntervaloMeses) = ("Troca de bateria", null, 24);
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+            _tipoRepository.GetByIdAsync(1, 1).Returns(bateria);
+            _repository.AddAsync(Arg.Any<Manutencao>()).Returns(ci => ci.Arg<Manutencao>());
+
+            var resposta = await CreateHandler().HandleAsync(new CreateManutencaoCommand(new CreateManutencaoRequest
+            {
+                VeiculoId = 1,
+                TipoManutencaoId = 1,
+                DataPrevista = new DateTime(2028, 1, 3)
+            }));
+
+            Assert.Null(resposta.QuilometragemPrevista);
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Criou, Arg.Any<int?>(),
+                "Agendou Troca de bateria para o veículo ABC1D23 até 03/01/2028", Arg.Any<IEnumerable<AlteracaoCampo>?>());
+        }
+
+        [Fact]
+        public async Task Update_TirandoOKmQueOTipoPede_DeveRecusar()
+        {
+            _repository.GetByIdAsync(5, 1).Returns(NovaManutencao(5));
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+            _tipoRepository.GetByIdAsync(1, 1).Returns(NovoTipo());
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => UpdateHandler().HandleAsync(new UpdateManutencaoCommand(5,
+                new UpdateManutencaoRequest { VeiculoId = 1, TipoManutencaoId = 1, DataPrevista = DateTime.Now.Date.AddDays(30) })));
+
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Manutencao>());
+        }
+
         [Fact]
         public async Task Update_QuandoNaoExiste_DeveRetornarNull()
         {
@@ -300,6 +369,7 @@ namespace Frota360.Tests.UseCases.Manutencoes
 
         [Theory]
         [InlineData("duplicada")]
+        [InlineData("tipo exige prazo")]
         [InlineData("tipo inativo")]
         [InlineData("veículo inativo")]
         public async Task Concluir_QuandoAProximaNaoPodeSerAgendada_NaoDeveConcluir(string motivo)
@@ -307,11 +377,15 @@ namespace Frota360.Tests.UseCases.Manutencoes
             var pendente = NovaManutencao(5);
             pendente.Tipo!.Ativo = motivo != "tipo inativo";
             pendente.Veiculo!.Ativo = motivo != "veículo inativo";
+            pendente.Tipo.IntervaloMeses = 6;
+            var request = ConclusaoComProxima();
+            if (motivo == "tipo exige prazo")
+                request.Proxima!.DataPrevista = null;
             _repository.GetByIdAsync(5, 1).Returns(pendente);
             _repository.ExisteDuplicadaAsync(1, 1, 1, 71_230, 5).Returns(motivo == "duplicada");
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
-                ConcluirHandler().HandleAsync(new ConcluirManutencaoCommand(5, ConclusaoComProxima())));
+                ConcluirHandler().HandleAsync(new ConcluirManutencaoCommand(5, request)));
 
             Assert.Equal(StatusManutencao.Pendente, pendente.Status);
             await _repository.DidNotReceive().ConcluirEAgendarAsync(Arg.Any<Manutencao>(), Arg.Any<Manutencao>());
@@ -673,6 +747,31 @@ namespace Frota360.Tests.UseCases.Manutencoes
 
             Assert.Equal(1, resumo.Atrasadas);
             Assert.Equal(0, resumo.Vencendo);
+        }
+
+        [Fact]
+        public async Task Resumo_DeveCompararPrazoEKmNaMesmaEscala()
+        {
+            Manutencao ComPrazo(int id, int kmRestantes, int dias)
+            {
+                var manutencao = NovaManutencao(id: id, quilometragemPrevista: 50_000 + kmRestantes, quilometragemVeiculo: 50_000);
+                manutencao.DataPrevista = DateTime.Now.Date.AddDays(dias);
+                return manutencao;
+            }
+
+            _repository.ListarPendentesAsync(1).Returns(
+            [
+                NovaManutencao(id: 1, quilometragemPrevista: 50_250, quilometragemVeiculo: 50_000),
+                ComPrazo(id: 2, kmRestantes: 8_000, dias: 14),
+                ComPrazo(id: 3, kmRestantes: 8_000, dias: 1),
+                ComPrazo(id: 4, kmRestantes: 8_000, dias: 0)
+            ]);
+
+            var resumo = await ResumoHandler().HandleAsync(new GetResumoManutencoesQuery());
+
+            Assert.Equal(1, resumo.Atrasadas);
+            Assert.Equal(3, resumo.Vencendo);
+            Assert.Equal([4, 3, 1, 2], resumo.Urgentes.Select(m => m.Id));
         }
 
         [Fact]

@@ -49,8 +49,8 @@ export function useFilaDeManutencao(veiculoId?: number) {
     return ordenarPorUrgencia([...porId.values()])
   }, [pagina, urgentes, veiculoId])
 
-  const intervaloPorTipo = useMemo(
-    () => new Map((tiposQuery.data ?? []).map((t) => [t.id, t.intervaloKm])),
+  const tipoPorId = useMemo(
+    () => new Map((tiposQuery.data ?? []).map((t) => [t.id, t])),
     [tiposQuery.data],
   )
 
@@ -68,6 +68,6 @@ export function useFilaDeManutencao(veiculoId?: number) {
     total,
     incompleta: total > itens.length,
     contagens: { atrasada, vencendo, emDia: Math.max(0, total - atrasada - vencendo) },
-    intervaloKm: (m: ManutencaoResponse) => intervaloPorTipo.get(m.tipoManutencaoId),
+    intervalo: (m: ManutencaoResponse) => tipoPorId.get(m.tipoManutencaoId),
   }
 }

@@ -110,6 +110,8 @@ if (builder.Environment.IsProduction() && string.IsNullOrWhiteSpace(builder.Conf
     Log.Warning("Resend:ApiKey não configurada em Production: os e-mails de convite e reset de " +
                 "senha NÃO serão enviados — apenas registrados no log.");
 
+builder.Services.AddResumoSemanal(builder.Configuration, builder.Environment.IsProduction());
+
 // Usuário atual (claims do JWT) disponível para os handlers
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();

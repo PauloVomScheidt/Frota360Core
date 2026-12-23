@@ -79,7 +79,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
 
                 if (proxima is not null)
                     await auditoria.RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Criou, proxima.Id,
-                        $"Agendou {concluida.Tipo?.Nome} para o veículo {placa} aos {proxima.QuilometragemPrevista} km, ao concluir a manutenção #{concluida.Id}");
+                        $"Agendou {concluida.Tipo?.Nome} para o veículo {placa} {VencimentoDaManutencao.Descrever(proxima)}, ao concluir a manutenção #{concluida.Id}");
 
                 return concluida.ToResponse();
             }
@@ -100,10 +100,11 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                 throw new InvalidOperationException(
                     $"O tipo de manutenção \"{atual.Tipo.Nome}\" está inativo. Conclua sem agendar a próxima.");
 
+            VencimentoDaManutencao.Exigir(atual.Tipo, request.QuilometragemPrevista, request.DataPrevista);
+
             if (await repository.ExisteDuplicadaAsync(currentUser.EmpresaId, atual.VeiculoId,
                     atual.TipoManutencaoId, request.QuilometragemPrevista, ignorarId: atual.Id))
-                throw new InvalidOperationException(
-                    $"Já existe manutenção pendente de \"{atual.Tipo?.Nome}\" para este veículo em {request.QuilometragemPrevista} km.");
+                throw new InvalidOperationException(VencimentoDaManutencao.MensagemDeDuplicada(atual.Tipo, request.QuilometragemPrevista));
 
             return new Manutencao
             {

@@ -45,7 +45,7 @@ namespace Frota360.Infrastructure.Services
             {
                 var corpoResposta = await response.Content.ReadAsStringAsync();
                 LogFalhaAoEnviarEMailViaResend(logger, (int)response.StatusCode, corpoResposta);
-                throw new InvalidOperationException("Não foi possível enviar o e-mail. Tente novamente mais tarde.");
+                throw new EmailRecusadoException();
             }
 
             LogEMailEnviadoPara(logger, para, assunto);

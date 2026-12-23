@@ -25,7 +25,7 @@ C4Context
     System(frota, "Frota360", "Gestão de frota multi-empresa: rotas, manutenção, abastecimento, custos e auditoria")
 
     System_Ext(google, "Google Maps Platform", "Routes API, Maps JavaScript e Places")
-    System_Ext(resend, "Resend", "E-mail transacional: convite e redefinição de senha")
+    System_Ext(resend, "Resend", "E-mail transacional: convite, redefinição de senha e resumo semanal")
 
     Rel(gestao, frota, "Usa", "HTTPS")
     Rel(motorista, frota, "Usa", "HTTPS")
@@ -169,7 +169,7 @@ Os tipos do front (`apps/web/src/api/types.ts`) são mantidos à mão e espelham
 | Paginação | `ResultadoPaginado<T>` em seis listagens | `usePaginacaoServidor` |
 | Papéis | `[Authorize(Roles = ...)]` por ação | `pode.*` |
 | Erro de regra | 422 com texto para o usuário | mensagem exibida literalmente |
-| Faixa de "vencendo" | `RegrasDeManutencao.FaixaAvisoKm` = 500 | `FAIXA_AVISO` = 500 |
+| Faixa de "vencendo" | `RegrasDeManutencao`: `FaixaAvisoKm` = 500 e `FaixaAvisoDias` = 15 | `FAIXA_AVISO` = 500 e `FAIXA_AVISO_DIAS` = 15 |
 
 ## Integrações externas
 
@@ -177,4 +177,4 @@ Os tipos do front (`apps/web/src/api/types.ts`) são mantidos à mão e espelham
 | :---- | :---- | :---- | :---- |
 | Google Routes API | Distância, duração e traçado da rota | API (chave de servidor) | 422 com mensagem genérica; a rota pode ser salva sem traçado |
 | Google Maps JavaScript + Places | Mapa e autocomplete de endereço | Navegador (chave restrita por domínio) | O campo vira texto livre |
-| Resend | E-mail de convite e de redefinição de senha | API | Sem chave configurada, o e-mail só é registrado no log |
+| Resend | E-mail de convite, de redefinição de senha e resumo semanal | API | Sem chave configurada, o e-mail só é registrado no log |

@@ -38,7 +38,7 @@ import { usePaginacao, usePaginacaoServidor } from '../lib/paginacao'
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { useFilaDeManutencao } from '../lib/filaDeManutencao'
 import { formatDate, formatKm, formatMoeda, formatMoedaInteira, hojeInputDate, paraInputDate } from '../lib/format'
-import { FAIXA_AVISO, situacaoDaPendente, type SituacaoPendente } from '../lib/manutencao'
+import { DESCRICAO_DA_FAIXA, situacaoDaPendente, type SituacaoPendente } from '../lib/manutencao'
 import { filtroDePeriodo, intervaloDoFiltro, mesAteHoje, type FiltroDePeriodo } from '../lib/periodo'
 import { preverManutencao } from '../lib/previsaoDeManutencao'
 import {
@@ -48,6 +48,7 @@ import {
   type ProximaResolvida,
 } from '../lib/proximaManutencao'
 import { veiculosParaLancar } from '../lib/veiculo'
+import { kmOuNulo, vencimentoExigido } from '../lib/vencimento'
 
 const mutedText = 'var(--color-text-muted)'
 
@@ -101,6 +102,13 @@ function ManutencaoFormulario({
   veiculos: VeiculoResponse[]
   tipos: TipoManutencaoResponse[]
 }) {
+  const quilometragemPrevista = form.quilometragemPrevista ?? sugestao?.quilometragemPrevista ?? ''
+  const dataPrevista = form.dataPrevista ?? sugestao?.dataPrevista ?? ''
+  const exigido = vencimentoExigido(
+    tipos.find((t) => t.id === Number(form.tipoManutencaoId)),
+    { quilometragemPrevista, dataPrevista },
+  )
+
   return (
     <FormDialog
       titulo={editando ? 'Editar manutenção' : 'Nova manutenção'}
@@ -157,33 +165,34 @@ function ManutencaoFormulario({
 
       <SecaoCampos titulo="Vencimento">
         <div className="field">
-          <label htmlFor="quilometragemPrevista">Quilometragem prevista</label>
+          <label htmlFor="quilometragemPrevista">Quilometragem prevista{exigido.kmOpcional && ' (opcional)'}</label>
           <input
             id="quilometragemPrevista"
             className="input"
             type="number"
             min={1}
             max={2000000}
-            required
+            required={exigido.km}
             placeholder="0"
-            value={form.quilometragemPrevista ?? sugestao?.quilometragemPrevista ?? ''}
+            value={quilometragemPrevista}
             onChange={(e) => onFormChange({ ...form, quilometragemPrevista: e.target.value })}
           />
         </div>
         <div className="field">
-          <label htmlFor="dataPrevista">Prazo (opcional)</label>
+          <label htmlFor="dataPrevista">Prazo{exigido.prazoOpcional && ' (opcional)'}</label>
           <input
             id="dataPrevista"
             className="input"
             type="date"
             // No agendamento novo a API recusa data no passado; na edição, permite replanejar.
             min={editando ? undefined : hojeInputDate()}
-            value={form.dataPrevista ?? sugestao?.dataPrevista ?? ''}
+            required={exigido.prazo}
+            value={dataPrevista}
             onChange={(e) => onFormChange({ ...form, dataPrevista: e.target.value })}
           />
         </div>
         <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
-          A manutenção vence no que vier primeiro: a quilometragem prevista ou o prazo.
+          {exigido.explicacao}
           {sugestao?.origem && ` ${sugestao.origem}`}
         </p>
       </SecaoCampos>
@@ -270,7 +279,8 @@ function TabelaDaFila({
           textoVazio={aba === 'todas' ? 'Nenhuma manutenção agendada.' : 'Nenhuma manutenção nesta situação.'}
         />
         {linhas.map((m) => {
-          const vencidaPelaData = m.atrasada && (m.kmRestantes ?? 0) > 0
+          const semKm = m.quilometragemPrevista == null
+          const vencidaPelaData = m.atrasada && (semKm || (m.kmRestantes ?? 0) > 0)
           return (
             <tr key={m.id}>
               <td>
@@ -282,13 +292,13 @@ function TabelaDaFila({
               </td>
               <CelulaDaManutencao manutencao={m} />
               <td className="whitespace-nowrap">
-                {formatKm(m.quilometragemPrevista)}
-                <div style={{ color: vencidaPelaData ? 'var(--color-danger)' : mutedText }}>
+                {m.quilometragemPrevista != null && formatKm(m.quilometragemPrevista)}
+                <div style={{ color: vencidaPelaData ? 'var(--color-danger)' : semKm ? undefined : mutedText }}>
                   {m.dataPrevista ? `até ${formatDate(m.dataPrevista)}` : 'sem data limite'}
                 </div>
               </td>
               <td>
-                <QuantoFalta manutencao={m} intervaloKm={fila.intervaloKm(m)} />
+                <QuantoFalta manutencao={m} intervalo={fila.intervalo(m)} />
               </td>
               {mostrarAcoes && (
                 <td>
@@ -431,7 +441,7 @@ function ResumoDasManutencoes({
             rotulo="Vencendo"
             cor="var(--color-warning-barra)"
             valor={carregou ? contagens.vencendo : '—'}
-            detalhe={`faltam até ${formatKm(FAIXA_AVISO)}`}
+            detalhe={`faltam até ${DESCRICAO_DA_FAIXA}`}
           />
           <ColunaDoResumo
             rotulo="Em dia"
@@ -729,7 +739,7 @@ function useManutencoesController() {
       body: {
         veiculoId: Number(form.veiculoId),
         tipoManutencaoId: Number(form.tipoManutencaoId),
-        quilometragemPrevista: Number(form.quilometragemPrevista ?? sugestao?.quilometragemPrevista),
+        quilometragemPrevista: kmOuNulo(form.quilometragemPrevista ?? sugestao?.quilometragemPrevista),
         dataPrevista: (form.dataPrevista ?? sugestao?.dataPrevista) || null,
         observacao: form.observacao.trim() || null,
       },
@@ -748,7 +758,7 @@ function useManutencoesController() {
         observacao: formConclusao.observacao.trim() || null,
         ...(proxima?.agendar && {
           proxima: {
-            quilometragemPrevista: Number(proxima.quilometragemPrevista),
+            quilometragemPrevista: kmOuNulo(proxima.quilometragemPrevista),
             dataPrevista: proxima.dataPrevista || null,
           },
         }),
@@ -768,7 +778,7 @@ function useManutencoesController() {
     setForm({
       veiculoId: String(m.veiculoId),
       tipoManutencaoId: String(m.tipoManutencaoId),
-      quilometragemPrevista: String(m.quilometragemPrevista),
+      quilometragemPrevista: String(m.quilometragemPrevista ?? ''),
       dataPrevista: paraInputDate(m.dataPrevista),
       observacao: m.observacao ?? '',
     })

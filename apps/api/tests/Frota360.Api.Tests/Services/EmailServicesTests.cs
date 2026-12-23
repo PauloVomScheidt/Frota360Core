@@ -49,7 +49,7 @@ namespace Frota360.Api.Tests.Services
         {
             var http = HttpFalso.Respondendo(HttpStatusCode.UnprocessableEntity, "domínio não verificado");
 
-            var erro = await Assert.ThrowsAsync<InvalidOperationException>(
+            var erro = await Assert.ThrowsAsync<EmailRecusadoException>(
                 () => Resend(http).EnviarAsync("fulano@empresa.com", "Convite", Corpo));
 
             Assert.Equal("Não foi possível enviar o e-mail. Tente novamente mais tarde.", erro.Message);

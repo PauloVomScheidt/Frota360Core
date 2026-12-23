@@ -11,7 +11,7 @@ namespace Frota360.Application.DTOs.Manutencao.Response
         public int TipoManutencaoId { get; set; }
         public string TipoManutencaoNome { get; set; } = string.Empty;
 
-        public int QuilometragemPrevista { get; set; }
+        public int? QuilometragemPrevista { get; set; }
         public DateTime? DataPrevista { get; set; }
         public string Status { get; set; } = string.Empty;
         public string? Observacao { get; set; }
@@ -19,8 +19,11 @@ namespace Frota360.Application.DTOs.Manutencao.Response
         /// <summary>Quilometragem do veículo no momento da consulta, para a tela comparar sem outra chamada.</summary>
         public int QuilometragemAtualVeiculo { get; set; }
 
-        /// <summary>Quanto falta para vencer. Negativo quando já passou; nulo se a manutenção não está pendente.</summary>
+        /// <summary>Quanto falta para vencer. Negativo quando já passou; nulo sem km previsto ou se não está pendente.</summary>
         public int? KmRestantes { get; set; }
+
+        /// <summary>Dias até a data prevista. Negativo quando já passou; nulo sem data ou se não está pendente.</summary>
+        public int? DiasRestantes { get; set; }
 
         /// <summary>Derivado na leitura: pendente e já passou do km previsto (ou da data prevista).</summary>
         public bool Atrasada { get; set; }

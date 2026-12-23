@@ -15,6 +15,7 @@ namespace Frota360.Application.DependencyInjection
             services.AddScoped<IConviteService, ConviteService>();
             services.AddScoped<IUsuarioService, UsuarioService>();
             services.AddScoped<IBackofficeService, BackofficeService>();
+            services.AddScoped<IResumoSemanalService, ResumoSemanalService>();
 
             // Escrita da trilha de auditoria; a leitura é uma query CQRS
             services.AddScoped<IAuditoriaService, AuditoriaService>();

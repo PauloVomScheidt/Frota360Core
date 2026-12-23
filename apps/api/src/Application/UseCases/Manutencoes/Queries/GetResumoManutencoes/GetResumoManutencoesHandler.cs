@@ -29,20 +29,10 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes
                     .Select(m => m.ToResponse())
                     .ToList();
 
-                var atrasadas = pendentes.Where(m => m.Situacao() == SituacaoPendente.Atrasada).ToList();
-                var vencendo = pendentes.Where(m => m.Situacao() == SituacaoPendente.Vencendo).ToList();
+                var resumo = pendentes.Resumir();
+                LogResumo(logger, resumo.Atrasadas, resumo.Vencendo, pendentes.Count);
 
-                LogResumo(logger, atrasadas.Count, vencendo.Count, pendentes.Count);
-
-                return new ResumoManutencoesResponse
-                {
-                    Atrasadas = atrasadas.Count,
-                    Vencendo = vencendo.Count,
-                    Urgentes = atrasadas.OrderBy(m => m.KmRestantes).ThenBy(m => m.Id)
-                        .Concat(vencendo.OrderBy(m => m.KmRestantes).ThenBy(m => m.Id))
-                        .Take(RegrasDeManutencao.LimiteUrgentes)
-                        .ToList()
-                };
+                return resumo;
             }
             catch (Exception ex)
             {
