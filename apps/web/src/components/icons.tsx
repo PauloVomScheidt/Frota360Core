@@ -10,7 +10,7 @@ function Icon({ size = 18, children, ...props }: IconProps & { children: ReactNo
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={2}
+      strokeWidth={1.7}
       strokeLinecap="round"
       strokeLinejoin="round"
       {...props}
@@ -75,7 +75,7 @@ export const EmpresaIcon = (p: IconProps) => (
 
 export const TruckIcon = (p: IconProps) => (
   <Icon {...p}>
-    <rect x={1} y={9} width={15} height={8} rx={0} />
+    <rect x={1} y={9} width={15} height={8} />
     <path d="M16 13h3l3 3v2h-6" />
     <circle cx={6} cy={19} r={1.6} />
     <circle cx={17.5} cy={19} r={1.6} />
@@ -116,7 +116,7 @@ export const GridIcon = (p: IconProps) => (
 
 export const MailIcon = (p: IconProps) => (
   <Icon {...p}>
-    <rect x={2} y={4} width={20} height={16} rx={0} />
+    <rect x={2} y={4} width={20} height={16} />
     <path d="m2 6 10 7 10-7" />
   </Icon>
 )
@@ -212,5 +212,44 @@ export const HistoricoIcon = (p: IconProps) => (
     <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
     <path d="M3 3v5h5" />
     <path d="M12 7v5l3 2" />
+  </Icon>
+)
+
+export const MenuIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 7h16M4 12h16M4 17h16" />
+  </Icon>
+)
+
+export const PlusIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 5v14M5 12h14" />
+  </Icon>
+)
+
+export const SolIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx={12} cy={12} r={4} />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </Icon>
+)
+
+export const LuaIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z" />
+  </Icon>
+)
+
+export const PinIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21Z" />
+    <circle cx={12} cy={9.5} r={2.5} />
+  </Icon>
+)
+
+export const MotoristaIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <circle cx={12} cy={8} r={4} />
+    <path d="M5 21a7 7 0 0 1 14 0" />
   </Icon>
 )

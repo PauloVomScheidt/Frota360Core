@@ -11,8 +11,8 @@ import type {
 
 export const manutencoesApi = {
   /**
-   * A lista já vem ordenada pelo servidor (pendentes primeiro, vencendo antes no
-   * topo) — não reordenar no cliente.
+   * O servidor ordena por status e km previsto, que não é urgência: para a fila das
+   * pendentes, use `useFilaDeManutencao` (`lib/filaDeManutencao.ts`).
    */
   async getAll(filtro: ManutencaoFiltro = {}): Promise<ResultadoPaginado<ManutencaoResponse>> {
     const { data } = await http.get<ApiResponse<ResultadoPaginado<ManutencaoResponse>>>('/manutencao', {
@@ -27,7 +27,7 @@ export const manutencoesApi = {
     })
     return unwrap(data)
   },
-  /** Só gestão (403 para o motorista). Alimenta o bloco "Precisa de atenção" do dashboard. */
+  /** Só gestão (403 para o motorista). Alimenta o dashboard, o contador do menu e a fila de manutenção. */
   async resumo(): Promise<ResumoManutencoes> {
     const { data } = await http.get<ApiResponse<ResumoManutencoes>>('/manutencao/resumo')
     return unwrap(data)

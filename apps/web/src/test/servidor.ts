@@ -8,6 +8,7 @@ import {
   fabricarTipoDespesa,
   fabricarTipoManutencao,
   fabricarVeiculo,
+  paginado,
 } from './fabricas'
 
 export const API = import.meta.env.VITE_API_URL
@@ -53,6 +54,9 @@ export const handlersPadrao = [
   http.get(`${API}/tipocombustivel`, listarCatalogo(catalogoPadrao.tiposCombustivel)),
   http.get(`${API}/posto`, listarCatalogo(catalogoPadrao.postos)),
   http.get(`${API}/tipomanutencao`, listarCatalogo(catalogoPadrao.tiposManutencao)),
+  // O menu da gestão pede o resumo em toda tela, por causa do contador de pendências.
+  http.get(`${API}/manutencao/resumo`, () => HttpResponse.json(envelope({ atrasadas: 0, vencendo: 0, urgentes: [] }))),
+  http.get(`${API}/manutencao`, () => HttpResponse.json(envelope(paginado([])))),
   http.get(`${API}/tipodespesa`, listarCatalogo(catalogoPadrao.tiposDespesa)),
 ]
 

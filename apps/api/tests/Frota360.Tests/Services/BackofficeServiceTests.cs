@@ -52,7 +52,8 @@ namespace Frota360.Tests.Services
             await _tiposManutencao.Received(1).AddRangeAsync(Arg.Is<IEnumerable<TipoManutencao>>(t =>
                 t.Count() == TiposManutencaoPadrao.Itens.Count && t.All(i => i.EmpresaId == 9 && i.Ativo)));
             await _tiposDespesa.Received(1).AddRangeAsync(Arg.Is<IEnumerable<TipoDespesa>>(t =>
-                t.Count() == TiposDespesaPadrao.Itens.Count && t.All(i => i.EmpresaId == 9)));
+                t.Count() == TiposDespesaPadrao.Itens.Count && t.All(i => i.EmpresaId == 9)
+                && t.Single(i => i.ExigeMotorista).Nome == "Multa de trânsito"));
             await _tiposCombustivel.Received(1).AddRangeAsync(Arg.Is<IEnumerable<TipoCombustivel>>(t =>
                 t.Count() == TiposCombustivelPadrao.Itens.Count && t.All(i => i.EmpresaId == 9)));
         }

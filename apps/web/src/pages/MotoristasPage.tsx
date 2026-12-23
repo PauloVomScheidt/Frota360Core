@@ -5,7 +5,7 @@ import { Paginacao, TableStates } from '../components/Table'
 import { usePaginacao } from '../lib/paginacao'
 import { formatCpf, formatDate } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 /**
  * Somente leitura. Não há cadastro de motorista: a lista é a projeção dos usuários
@@ -25,7 +25,7 @@ export function MotoristasPage() {
         subtitulo="Usuários com o perfil Motorista. Para conceder o acesso, envie um convite; para trocar ou remover, use Usuários."
       />
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -70,7 +70,7 @@ export function MotoristasPage() {
 
       <Paginacao {...p} pending={motoristasQuery.isFetching} />
 
-      <p className="mt-4 text-[13px]" style={{ color: mutedText }}>
+      <p className="m-0" style={{ color: mutedText }}>
         Um motorista é um usuário com esse perfil — abre e encerra as próprias rotas em "Minhas
         rotas". CPF e nascimento são opcionais e vêm do que a pessoa informou ao criar a conta.
       </p>

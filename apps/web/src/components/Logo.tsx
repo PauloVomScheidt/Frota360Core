@@ -1,62 +1,50 @@
 /**
- * Marca do Frota 360 — caminhão geométrico do design system.
- * As três cores são parametrizadas para funcionar tanto sobre o fundo claro
- * quanto sobre o painel azul-marinho.
+ * Marca do Frota 360, em curvas: não depende de fonte carregada. `claro` é a versão para o
+ * painel azul, que não muda com o tema.
  */
-type Tom = 'ink' | 'light'
+type Tom = 'padrao' | 'claro'
 
-const CORES: Record<Tom, { body: string; stripe: string; cutout: string }> = {
-  ink: { body: '#201e1d', stripe: '#1f3a5f', cutout: '#fdfaf6' },
-  light: { body: '#fdfaf6', stripe: '#5c7896', cutout: '#0c1a2a' },
+const CORES: Record<Tom, { tinta: string; destaque: string }> = {
+  padrao: { tinta: 'var(--color-text)', destaque: 'var(--color-accent)' },
+  claro: { tinta: 'var(--color-hero-texto)', destaque: 'var(--color-marca-destaque)' },
 }
 
-export function LogoMark({ size = 30, tom = 'ink' }: { size?: number; tom?: Tom }) {
-  const { body, stripe, cutout } = CORES[tom]
+const CONTORNO_EXTERNO = 'M12 92V44A38 38 0 0 1 50 6H90V26H50A18 18 0 0 0 32 44V92Z'
+const CONTORNO_INTERNO = 'M38 92V74A28 28 0 0 1 66 46H78V66H66A8 8 0 0 0 58 74V92Z'
+const NOME =
+  'M124.56 19.89V78.11H135.3V54.25H162.12V45.06H135.3V29.32H163.59V19.89ZM169.25 34.65V78.11H179.91V53.35C179.91 46.38 182.78 42.93 189.75 42.93H193.93V34.65H189.83C184.26 34.65 181.06 37.44 179.42 43.1L179.17 34.65ZM218.53 79.09C231.49 79.09 240.02 70.16 240.02 56.38C240.02 42.6 231.49 33.67 218.53 33.67C205.58 33.67 197.05 42.6 197.05 56.38C197.05 70.16 205.58 79.09 218.53 79.09ZM207.95 56.38C207.95 47.44 211.81 42.28 218.53 42.28C225.26 42.28 229.11 47.44 229.11 56.38C229.11 65.32 225.26 70.48 218.53 70.48C211.81 70.48 207.95 65.32 207.95 56.38ZM250.27 24.81V34.65H243.46V42.85H250.27V64.74C250.27 73.6 255.1 78.11 264.04 78.11H272.41V69.83H265.85C262.57 69.83 260.93 68.11 260.93 64.74V42.85H272.41V34.65H260.93V24.81ZM275.52 47.85 286.35 48.51C287.41 43.75 290.36 41.29 294.96 41.29C300.61 41.29 303.4 44.49 303.48 51.05L291.27 53.51C281.1 55.56 274.87 58.27 274.87 66.71C274.87 74.42 281.75 79.09 290.45 79.09C297.99 79.09 302.91 75.81 304.88 71.55C305.7 78.27 312.67 78.19 316.03 78.19L318.49 78.11V70.4H316.85C315.21 70.4 314.14 69.75 314.14 67.2V52.36C314.14 40.14 307.5 33.67 294.96 33.67C284.3 33.67 277.24 38.91 275.52 47.85ZM285.77 66.38C285.77 61.38 289.95 60.81 295.45 59.74L303.65 58.27V58.76C303.65 67.37 299.22 71.63 293.32 71.63C288.23 71.63 285.77 69.34 285.77 66.38ZM355.14 43.67 350.72 43.59V50.72L355.14 50.64C361.95 50.48 369.17 53.76 369.17 61.55C369.17 69.34 361.95 72.37 355.14 72.37C349.49 72.37 342.68 69.66 342.02 62.61L334.56 63.1C335.05 72.7 343.5 79.42 355.14 79.42C367.77 79.42 376.63 72.29 376.63 62.12C376.63 54.58 372.12 49 364 46.62C371.05 44.57 374.66 40.23 374.66 33.75C374.66 24.81 366.62 18.58 355.14 18.58C345.39 18.58 337.68 24.4 336.61 32.6L344.16 33.09C344.89 28.5 349.16 25.63 355.14 25.63C362.52 25.63 367.12 28.75 367.12 33.75C367.12 41.29 360.56 43.75 355.14 43.67ZM415.5 32.93 423.04 32.35C420.42 23.42 413.2 18.58 404.34 18.58C387.53 18.58 381.96 34.98 381.96 52.44C381.96 61.55 384.01 68.93 388.19 73.19C392.45 77.62 397.62 79.42 402.7 79.42C414.76 79.42 423.29 71.47 423.29 58.76C423.29 46.79 415.5 38.42 403.93 38.42C397.7 38.42 392.54 41.29 389.34 46.54C390.49 33.09 395.73 25.63 404.34 25.63C409.76 25.63 413.77 28.25 415.5 32.93ZM389.83 58.76C389.91 50.97 395.57 45.47 403.44 45.47C410.66 45.47 415.74 50.97 415.74 58.76C415.74 66.71 410.41 72.37 402.87 72.37C395.08 72.37 389.67 66.71 389.83 58.76ZM452.07 79.42C466.25 79.42 475.19 67.7 475.19 49.08C475.19 30.3 466.25 18.58 452.07 18.58C437.88 18.58 428.94 30.3 428.94 49.08C428.94 67.7 437.88 79.42 452.07 79.42ZM436.49 49.08C436.49 34.08 442.06 25.63 452.07 25.63C462.07 25.63 467.65 34.08 467.65 49.08C467.65 64.01 462.07 72.37 452.07 72.37C442.06 72.37 436.49 64.01 436.49 49.08Z'
+
+function Simbolo({ tom }: { tom: Tom }) {
   return (
-    <svg
-      width={size}
-      height={size * (44 / 64)}
-      viewBox="0 0 64 44"
-      style={{ display: 'block', flex: 'none' }}
-      role="img"
-      aria-label="Frota 360"
-    >
-      <line x1={2} y1={36} x2={62} y2={36} stroke={body} strokeWidth={2.5} />
-      <rect x={6} y={10} width={30} height={20} fill={body} />
-      <rect x={6} y={17} width={30} height={5} fill={stripe} />
-      <rect x={36} y={16} width={14} height={14} fill={body} />
-      <rect x={39} y={19} width={6} height={6} fill={cutout} />
-      <circle cx={16} cy={36} r={5} fill={body} />
-      <circle cx={16} cy={36} r={2} fill={cutout} />
-      <circle cx={42} cy={36} r={5} fill={body} />
-      <circle cx={42} cy={36} r={2} fill={cutout} />
+    <>
+      <path d={CONTORNO_EXTERNO} fill={CORES[tom].tinta} />
+      <path d={CONTORNO_INTERNO} fill={CORES[tom].destaque} />
+    </>
+  )
+}
+
+/** Só o símbolo, para espaços quadrados. */
+export function LogoMark({ size = 30, tom = 'padrao' }: { size?: number; tom?: Tom }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 100" className="block flex-none" role="img" aria-label="Frota 360">
+      <Simbolo tom={tom} />
     </svg>
   )
 }
 
-/** "Frota 360" com o número em destaque. */
-export function Wordmark({
-  size = 20,
-  cor = 'var(--color-text)',
-  corDestaque = 'var(--color-accent)',
-}: {
-  size?: number
-  cor?: string
-  corDestaque?: string
-}) {
+/** Símbolo e nome. A largura acompanha a altura. */
+export function Wordmark({ altura = 38, tom = 'padrao' }: { altura?: number; tom?: Tom }) {
   return (
-    <span
-      style={{
-        fontFamily: 'var(--font-heading)',
-        fontWeight: 800,
-        fontSize: size,
-        letterSpacing: '-0.02em',
-        lineHeight: 1,
-        color: cor,
-        whiteSpace: 'nowrap',
-      }}
+    <svg
+      width={(altura * 463) / 86}
+      height={altura}
+      viewBox="12 6 463 86"
+      className="block flex-none"
+      role="img"
+      aria-label="Frota 360"
     >
-      Frota <span style={{ color: corDestaque }}>360</span>
-    </span>
+      <Simbolo tom={tom} />
+      <path d={NOME} fill={CORES[tom].tinta} />
+    </svg>
   )
 }

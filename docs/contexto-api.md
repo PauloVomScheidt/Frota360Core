@@ -419,6 +419,7 @@ O read model não sabe da diferença: as três origens entram como `LancamentoCu
 
 ```
 TipoDespesa   Id, EmpresaId, Nome (100), Ativo, DataInclusao
+              ExigeMotorista : bool  padrão false (RN21)
               índice único (EmpresaId, Nome) — gêmeo de TipoManutencao
 
 Despesa       Id, EmpresaId
@@ -444,6 +445,8 @@ Despesa       Id, EmpresaId
 **Resolução de FK**, no molde de `CreateManutencaoHandler`: veículo, tipo e motorista passam por `GetByIdAsync(id, currentUser.EmpresaId)` antes de gravar — id de outra empresa "não existe" e cai em 422. O motorista usa `GetMotoristaByIdAsync`, que filtra empresa **e** role.
 
 **Tipo inativo:** o create recusa (422 `O tipo "X" está inativo e não aceita lançamentos novos.`); o update só recusa quando o `TipoDespesaId` **muda** — senão corrigir o valor de uma despesa antiga quebraria por causa de um tipo aposentado depois do lançamento. Tipo em uso não é excluído, é inativado: some do seletor e continua nomeando o histórico.
+
+**Motorista obrigatório por tipo (RN21, 22/12/2026).** `TipoDespesa.ExigeMotorista` decide: ligado, create e update recusam despesa sem motorista (422 `O tipo "X" exige um motorista.`, em `RegrasDeDespesa`). Fica no handler, e não no validator, porque depende do cadastro. Diferente do tipo inativo, o update cobra **mesmo sem trocar o tipo**: a pendência se resolve no próprio formulário. Ligar o campo não mexe no que já foi lançado. "Multa de trânsito" nasce ligada — em `TiposDespesaPadrao` para empresa nova e por um `UPDATE` na migration `TipoDespesaExigeMotorista` para as existentes.
 
 **O `PUT` altera tudo**, inclusive veículo, tipo e motorista — divergência consciente do abastecimento, onde só valor/data/observação são editáveis. Lá a trava existe porque a troca reatribuiria um gasto sujeito a recorte por dono; aqui não há recorte, e a auditoria grava o diff campo a campo. Exigir "exclua e lance de novo" para corrigir um IPVA digitado no veículo errado seria atrito sem regra por trás.
 

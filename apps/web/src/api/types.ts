@@ -700,6 +700,8 @@ export interface PostoResponse {
 /** Catálogo de tipos da empresa; alimenta o select da tela de despesas. */
 export interface TipoDespesaRequest {
   nome: string
+  /** Ligado, a API recusa (422) despesa deste tipo sem motorista — RN21. */
+  exigeMotorista: boolean
 }
 
 /** O PUT aceita o mesmo shape do POST mais o `ativo` — inativar é o caminho quando o DELETE dá 422. */
@@ -711,6 +713,7 @@ export interface TipoDespesaResponse {
   id: number
   nome: string
   ativo: boolean
+  exigeMotorista: boolean
   dataInclusao: string
 }
 

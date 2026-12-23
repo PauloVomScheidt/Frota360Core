@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { custosApi } from '../api/custos'
 import { manutencoesApi } from '../api/manutencoes'
 import { tiposManutencaoApi } from '../api/tiposManutencao'
 import { veiculosApi } from '../api/veiculos'
@@ -10,13 +11,15 @@ import type {
   ManutencaoFiltro,
   ManutencaoRequest,
   ManutencaoResponse,
-  StatusManutencao,
   TipoManutencaoResponse,
   VeiculoResponse,
 } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { AppLayout, PageHeader } from '../components/AppLayout'
+import { CampoMoeda } from '../components/CampoMoeda'
+import { Bloco, ColunaDoResumo, FiltroPilulas, IdentidadeDoVeiculo, QuantoFalta } from '../components/Blocos'
+import { CustoDeManutencao } from '../components/CustoDeManutencao'
 import {
   ConfirmDialog,
   FiltroPeriodo,
@@ -26,13 +29,14 @@ import {
   SecaoCampos,
   TableStates,
 } from '../components/Table'
-import { usePaginacaoServidor } from '../lib/paginacao'
-import { CheckIcon } from '../components/icons'
-import { formatDate, formatKm, formatMoeda, hojeInputDate, paraInputDate } from '../lib/format'
-import { badgeDaManutencao, estaVencendo, textoKmRestantes } from '../lib/manutencao'
-import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
+import { usePaginacao, usePaginacaoServidor } from '../lib/paginacao'
+import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
+import { useFilaDeManutencao } from '../lib/filaDeManutencao'
+import { formatDate, formatKm, formatMoeda, formatMoedaInteira, hojeInputDate, paraInputDate } from '../lib/format'
+import { FAIXA_AVISO, situacaoDaPendente, type SituacaoPendente } from '../lib/manutencao'
+import { filtroDePeriodo, intervaloDoFiltro, mesAteHoje, type FiltroDePeriodo } from '../lib/periodo'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = {
   veiculoId: '',
@@ -157,7 +161,7 @@ function ManutencaoFormulario({
             onChange={(e) => onFormChange({ ...form, dataPrevista: e.target.value })}
           />
         </div>
-        <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+        <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
           A manutenção vence no que vier primeiro: a quilometragem prevista ou o prazo. Quando o
           tipo tem intervalo cadastrado, a quilometragem já vem sugerida (km atual do veículo +
           intervalo).
@@ -182,233 +186,230 @@ function ManutencaoFormulario({
   )
 }
 
-/** Barra de filtros — veículo, situação e período, com a nota sobre qual data o período considera. */
-function FiltrosManutencao({
-  veiculos,
-  filtroVeiculo,
-  filtroStatus,
-  periodo,
-  temFiltro,
-  onFiltroVeiculoChange,
-  onFiltroStatusChange,
-  onPeriodoChange,
-  onLimpar,
-}: {
-  veiculos: VeiculoResponse[]
-  filtroVeiculo: string
-  filtroStatus: string
-  periodo: FiltroDePeriodo
-  temFiltro: boolean
-  onFiltroVeiculoChange: (v: string) => void
-  onFiltroStatusChange: (v: string) => void
-  onPeriodoChange: (p: FiltroDePeriodo) => void
-  onLimpar: () => void
-}) {
+type Aba = 'todas' | SituacaoPendente | 'historico'
+
+interface AcoesDaLinha {
+  onEditar?: (m: ManutencaoResponse) => void
+  onConcluir?: (m: ManutencaoResponse) => void
+  onExcluir?: (m: ManutencaoResponse) => void
+}
+
+function descreverParaAcao(m: ManutencaoResponse): string {
+  return `a manutenção de ${m.tipoManutencaoNome} do veículo ${m.veiculoPlaca}`
+}
+
+function CelulaDaManutencao({ manutencao }: { manutencao: ManutencaoResponse }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-4">
-      <div className="field w-[230px]">
-        <label htmlFor="filtroVeiculo">Filtrar por veículo</label>
-        <select
-          id="filtroVeiculo"
-          className="input"
-          style={{ borderRadius: 0 }}
-          value={filtroVeiculo}
-          onChange={(e) => onFiltroVeiculoChange(e.target.value)}
-        >
-          <option value="">Todos os veículos</option>
-          {veiculos.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.placa} — {v.nomeVeiculo}
-            </option>
-          ))}
-        </select>
-      </div>
-      <div className="field w-[190px]">
-        <label htmlFor="filtroStatus">Situação</label>
-        {/* "Cancelada" fica de fora: o status existe no enum, mas nada o produz ainda. */}
-        <select
-          id="filtroStatus"
-          className="input"
-          style={{ borderRadius: 0 }}
-          value={filtroStatus}
-          onChange={(e) => onFiltroStatusChange(e.target.value)}
-        >
-          <option value="">Todas</option>
-          <option value="Pendente">Pendentes</option>
-          <option value="Realizada">Concluídas</option>
-        </select>
-      </div>
-      <FiltroPeriodo valor={periodo} onMudar={onPeriodoChange} />
-      {temFiltro && (
-        <button
-          type="button"
-          className="btn btn-secondary"
-          style={{ borderRadius: 0, padding: '10px 18px' }}
-          onClick={onLimpar}
-        >
-          Limpar filtros
-        </button>
-      )}
-      {/*
-        O período incide sobre a data que importa em cada linha: prazo quando pendente,
-        execução quando concluída. Dizer isso na tela evita a leitura errada de que o
-        filtro olha uma data só.
-      */}
-      {periodo.periodo !== 'todos' && (
-        <p className="m-0 w-full text-[13px]" style={{ color: mutedText }}>
-          O período considera a <strong>data prevista</strong> das pendentes e a{' '}
-          <strong>data de realização</strong> das concluídas. Manutenção agendada só por
-          quilometragem, sem data prevista, não aparece enquanto houver período.
-        </p>
-      )}
-    </div>
+    <td>
+      {manutencao.tipoManutencaoNome}
+      {manutencao.observacao && <div style={{ color: mutedText }}>{manutencao.observacao}</div>}
+    </td>
   )
 }
 
-/** A tabela — situação, andamento e as ações por linha (concluir/editar/excluir). */
-function TabelaManutencoes({
+function TabelaDaFila({
+  fila,
+  linhas,
+  aba,
+  onEditar,
+  onConcluir,
+  onExcluir,
+}: {
+  fila: ReturnType<typeof useFilaDeManutencao>
+  linhas: ManutencaoResponse[]
+  aba: Aba
+} & AcoesDaLinha) {
+  const mostrarAcoes = Boolean(onEditar || onConcluir || onExcluir)
+  const { pendentesQuery } = fila
+
+  return (
+    <table className="table">
+      <thead>
+        <tr>
+          <th>Veículo</th>
+          <th>Manutenção</th>
+          <th>Prevista para</th>
+          <th>Quanto falta</th>
+          {mostrarAcoes && <th style={{ textAlign: 'right' }}>Ações</th>}
+        </tr>
+      </thead>
+      <tbody>
+        <TableStates
+          colSpan={mostrarAcoes ? 5 : 4}
+          pending={pendentesQuery.isPending}
+          error={pendentesQuery.error}
+          empty={pendentesQuery.isSuccess && linhas.length === 0}
+          textoCarregando="Carregando manutenções…"
+          textoErro="Não foi possível carregar as manutenções."
+          textoVazio={aba === 'todas' ? 'Nenhuma manutenção agendada.' : 'Nenhuma manutenção nesta situação.'}
+        />
+        {linhas.map((m) => {
+          const vencidaPelaData = m.atrasada && (m.kmRestantes ?? 0) > 0
+          return (
+            <tr key={m.id}>
+              <td>
+                <IdentidadeDoVeiculo
+                  nome={m.veiculoNome}
+                  placa={m.veiculoPlaca}
+                  detalhe={formatKm(m.quilometragemAtualVeiculo)}
+                />
+              </td>
+              <CelulaDaManutencao manutencao={m} />
+              <td className="whitespace-nowrap">
+                {formatKm(m.quilometragemPrevista)}
+                <div style={{ color: vencidaPelaData ? 'var(--color-danger)' : mutedText }}>
+                  {m.dataPrevista ? `até ${formatDate(m.dataPrevista)}` : 'sem data limite'}
+                </div>
+              </td>
+              <td>
+                <QuantoFalta manutencao={m} intervaloKm={fila.intervaloKm(m)} />
+              </td>
+              {mostrarAcoes && (
+                <td>
+                  <div className="flex items-center justify-end gap-1">
+                    {onConcluir && (
+                      <button
+                        type="button"
+                        className={`btn btn-p ${situacaoDaPendente(m) === 'emDia' ? 'btn-secondary' : 'btn-primary'}`}
+                        onClick={() => onConcluir(m)}
+                      >
+                        Concluir
+                      </button>
+                    )}
+                    <RowActions
+                      descricao={descreverParaAcao(m)}
+                      onEditar={onEditar && (() => onEditar(m))}
+                      onExcluir={onExcluir && (() => onExcluir(m))}
+                    />
+                  </div>
+                </td>
+              )}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+function TabelaDoHistorico({
   manutencoes,
-  colunas,
   mostrarCusto,
-  mostrarAcoes,
-  podeCadastrar,
-  podeExcluir,
   temFiltro,
   pending,
   error,
   isSuccess,
-  onConcluir,
-  onEditar,
   onExcluir,
 }: {
   manutencoes: ManutencaoResponse[]
-  colunas: number
   mostrarCusto: boolean
-  mostrarAcoes: boolean
-  podeCadastrar: boolean
-  podeExcluir: boolean
   temFiltro: boolean
   pending: boolean
   error: unknown
   isSuccess: boolean
-  onConcluir: (m: ManutencaoResponse) => void
-  onEditar: (m: ManutencaoResponse) => void
-  onExcluir: (m: ManutencaoResponse) => void
+  onExcluir?: (m: ManutencaoResponse) => void
 }) {
   return (
-    <div className="overflow-x-auto">
-      <table className="table">
-        <thead>
-          <tr>
-            <th>Veículo</th>
-            <th>Tipo</th>
-            <th>Quilometragem prevista</th>
-            <th>Situação</th>
-            <th>Andamento/Conclusão</th>
-            {mostrarCusto && <th>Custo</th>}
-            {mostrarAcoes && <th style={{ textAlign: 'right' }}>Ações</th>}
+    <table className="table">
+      <thead>
+        <tr>
+          <th>Veículo</th>
+          <th>Manutenção</th>
+          <th>Concluída em</th>
+          <th>Quilometragem</th>
+          {mostrarCusto && <th>Custo</th>}
+          {onExcluir && <th style={{ textAlign: 'right' }}>Ações</th>}
+        </tr>
+      </thead>
+      <tbody>
+        <TableStates
+          colSpan={4 + Number(mostrarCusto) + Number(Boolean(onExcluir))}
+          pending={pending}
+          error={error}
+          empty={isSuccess && manutencoes.length === 0}
+          textoCarregando="Carregando histórico…"
+          textoErro="Não foi possível carregar o histórico."
+          textoVazio={
+            temFiltro ? 'Nenhuma manutenção concluída com esses filtros.' : 'Nenhuma manutenção concluída ainda.'
+          }
+        />
+        {manutencoes.map((m) => (
+          <tr key={m.id}>
+            <td>
+              <IdentidadeDoVeiculo nome={m.veiculoNome} placa={m.veiculoPlaca} />
+            </td>
+            <CelulaDaManutencao manutencao={m} />
+            <td>{formatDate(m.dataRealizacao)}</td>
+            <td>{m.quilometragemRealizada != null ? formatKm(m.quilometragemRealizada) : '—'}</td>
+            {mostrarCusto && (
+              <td>{m.custo != null ? formatMoeda(m.custo) : <span className="tag tag-warning">Sem custo</span>}</td>
+            )}
+            {onExcluir && (
+              <td>
+                <RowActions descricao={descreverParaAcao(m)} onExcluir={() => onExcluir(m)} />
+              </td>
+            )}
           </tr>
-        </thead>
-        <tbody>
-          <TableStates
-            colSpan={colunas}
-            pending={pending}
-            error={error}
-            empty={isSuccess && manutencoes.length === 0}
-            textoCarregando="Carregando manutenções…"
-            textoErro="Não foi possível carregar as manutenções."
-            textoVazio={
-              temFiltro
-                ? 'Nenhuma manutenção encontrada com esses filtros.'
-                : 'Nenhuma manutenção agendada ainda.'
-            }
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function ResumoDasManutencoes({
+  fila,
+  gestao,
+}: {
+  fila: ReturnType<typeof useFilaDeManutencao>
+  gestao: boolean
+}) {
+  const hoje = new Date()
+  const mes = mesAteHoje(hoje)
+  const filtro = { status: 'Realizada' as const, ...mes, pagina: 1, tamanhoPagina: 1 }
+  const concluidasQuery = useQuery({
+    queryKey: ['manutencoes', filtro],
+    queryFn: () => manutencoesApi.getAll(filtro),
+  })
+  const filtroDeCusto = { origem: 'Manutencao' as const, ...mes }
+  const custoQuery = useQuery({
+    queryKey: ['custos', 'resumo', filtroDeCusto],
+    queryFn: () => custosApi.resumo(filtroDeCusto),
+    enabled: gestao,
+  })
+
+  const carregou = fila.pendentesQuery.isSuccess
+  const { contagens } = fila
+
+  return (
+    <div className="bloco">
+      <div className="card resumo">
+        <div className="resumo-grade resumo-grade-estreita">
+          <ColunaDoResumo
+            rotulo="Atrasadas"
+            cor="var(--color-danger-barra)"
+            valor={carregou ? contagens.atrasada : '—'}
+            detalhe="passaram do km ou da data"
           />
-          {manutencoes.map((m) => {
-            const badge = badgeDaManutencao(m)
-            const pendente = m.status === 'Pendente'
-            const restante = textoKmRestantes(m.kmRestantes)
-            const corDoAndamento = m.atrasada
-              ? 'var(--color-danger)'
-              : estaVencendo(m)
-                ? 'var(--color-warning)'
-                : null
-            return (
-              <tr key={m.id}>
-                <td>
-                  <div className="font-semibold">{m.veiculoPlaca}</div>
-                  <div className="text-[12px]" style={{ color: mutedText }}>
-                    {m.veiculoNome} · {formatKm(m.quilometragemAtualVeiculo)}
-                  </div>
-                </td>
-                <td>
-                  <div>{m.tipoManutencaoNome}</div>
-                  {m.observacao && (
-                    <div className="text-[12px]" style={{ color: mutedText }}>
-                      {m.observacao}
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <div>{formatKm(m.quilometragemPrevista)}</div>
-                  {m.dataPrevista && (
-                    <div className="text-[12px]" style={{ color: mutedText }}>
-                      até {formatDate(m.dataPrevista)}
-                    </div>
-                  )}
-                </td>
-                <td>
-                  <span className={badge.classe}>{badge.rotulo}</span>
-                </td>
-                <td>
-                  {pendente ? (
-                    // Acompanha a cor da tag da mesma linha: vermelho no atraso,
-                    // âmbar na faixa de aviso.
-                    <span style={corDoAndamento ? { color: corDoAndamento } : undefined}>
-                      {restante ?? '—'}
-                    </span>
-                  ) : m.dataRealizacao ? (
-                    <div className="text-[13px]">
-                      {formatDate(m.dataRealizacao)}
-                      {m.quilometragemRealizada != null && (
-                        <span style={{ color: mutedText }}>
-                          {' '}
-                          · {formatKm(m.quilometragemRealizada)}
-                        </span>
-                      )}
-                    </div>
-                  ) : (
-                    '—'
-                  )}
-                </td>
-                {mostrarCusto && <td>{formatMoeda(m.custo)}</td>}
-                {mostrarAcoes && (
-                  <td>
-                    <div className="flex items-center justify-end gap-1">
-                      {/* Editar e concluir só valem em linha pendente — o resto é histórico. */}
-                      {podeCadastrar && pendente && (
-                        <button
-                          type="button"
-                          className="btn btn-secondary"
-                          style={{ borderRadius: 0, padding: '6px 12px', fontSize: 12 }}
-                          onClick={() => onConcluir(m)}
-                        >
-                          <CheckIcon size={14} />
-                          Concluir
-                        </button>
-                      )}
-                      <RowActions
-                        descricao={`a manutenção de ${m.tipoManutencaoNome} do veículo ${m.veiculoPlaca}`}
-                        onEditar={podeCadastrar && pendente ? () => onEditar(m) : undefined}
-                        onExcluir={podeExcluir ? () => onExcluir(m) : undefined}
-                      />
-                    </div>
-                  </td>
-                )}
-              </tr>
-            )
-          })}
-        </tbody>
-      </table>
+          <ColunaDoResumo
+            rotulo="Vencendo"
+            cor="var(--color-warning-barra)"
+            valor={carregou ? contagens.vencendo : '—'}
+            detalhe={`faltam até ${formatKm(FAIXA_AVISO)}`}
+          />
+          <ColunaDoResumo
+            rotulo="Em dia"
+            cor="var(--color-emdia)"
+            valor={carregou ? contagens.emDia : '—'}
+            detalhe="agendadas"
+          />
+          <ColunaDoResumo
+            rotulo={`Concluídas em ${hoje.toLocaleDateString('pt-BR', { month: 'long' })}`}
+            cor="var(--color-success-texto)"
+            valor={concluidasQuery.data?.total ?? '—'}
+            detalhe={custoQuery.data ? formatMoedaInteira(custoQuery.data.total) : 'até hoje'}
+          />
+        </div>
+      </div>
     </div>
   )
 }
@@ -470,19 +471,12 @@ function ConclusaoManutencaoFormulario({
             onChange={(e) => onFormChange({ ...form, dataRealizacao: e.target.value })}
           />
         </div>
-        <div className="field">
-          <label htmlFor="custo">Custo (opcional)</label>
-          <input
-            id="custo"
-            className="input"
-            type="number"
-            min={0}
-            step="0.01"
-            placeholder="0,00"
-            value={form.custo}
-            onChange={(e) => onFormChange({ ...form, custo: e.target.value })}
-          />
-        </div>
+        <CampoMoeda
+          id="custo"
+          rotulo="Custo (opcional)"
+          valor={form.custo}
+          onChange={(custo) => onFormChange({ ...form, custo })}
+        />
         <div className="field campo-largo">
           <label htmlFor="observacaoConclusao">Observação (opcional)</label>
           <input
@@ -513,9 +507,10 @@ function useManutencoesController() {
   const podeCadastrar = pode.editarManutencoes(user?.role)
   const podeGerenciarTipos = pode.editarTiposManutencao(user?.role)
   const podeExcluir = pode.excluir(user?.role)
+  const gestao = pode.verCustos(user?.role)
 
   const [filtroVeiculo, setFiltroVeiculo] = useState('')
-  const [filtroStatus, setFiltroStatus] = useState('')
+  const [aba, setAba] = useState<Aba>('todas')
   const [periodo, setPeriodo] = useState<FiltroDePeriodo>(filtroDePeriodo('todos'))
 
   const [aberto, setAberto] = useState(false)
@@ -539,28 +534,30 @@ function useManutencoesController() {
 
   const filtro: ManutencaoFiltro = {
     veiculoId: filtroVeiculo === '' ? undefined : Number(filtroVeiculo),
-    status: filtroStatus === '' ? undefined : (filtroStatus as StatusManutencao),
+    status: 'Realizada',
     de,
     ate,
     pagina: paginacao.pagina,
     tamanhoPagina: paginacao.tamanhoPagina,
   }
 
-  const temFiltro = filtroVeiculo !== '' || filtroStatus !== '' || periodo.periodo !== 'todos'
+  const temFiltro = filtroVeiculo !== '' || (aba === 'historico' && periodo.periodo !== 'todos')
 
-  const manutencoesQuery = useQuery({
+  const filaDaFrota = useFilaDeManutencao()
+  const fila = useFilaDeManutencao(filtro.veiculoId)
+  const historicoQuery = useQuery({
     queryKey: ['manutencoes', filtro],
     queryFn: () => manutencoesApi.getAll(filtro),
+    enabled: aba === 'historico',
   })
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
-  // Só os ativos: um tipo aposentado no POST resulta em 422.
+  // Só os ativos: um tipo aposentado no POST resulta em 422. O motorista não lê o catálogo (403).
   const tiposQuery = useQuery({
     queryKey: ['tiposManutencao', 'ativos'],
     queryFn: () => tiposManutencaoApi.getAll(true),
+    enabled: gestao,
   })
 
-  const dados = manutencoesQuery.data
-  const manutencoes = dados?.itens ?? []
   const veiculos = veiculosQuery.data ?? []
   const tipos = tiposQuery.data ?? []
 
@@ -730,11 +727,12 @@ function useManutencoesController() {
   const semTipos = tiposQuery.isSuccess && tipos.length === 0
   const semCadastrosBase = semVeiculos || semTipos
 
-  const mostrarAcoes = podeCadastrar || podeExcluir
-  // A API zera o custo para o motorista; exibir a coluna renderizaria uma fileira de
-  // traços. Esconder é mais honesto do que mostrar vazio.
-  const mostrarCusto = !pode.verMinhasRotas(user?.role)
-  const colunas = (mostrarAcoes ? 7 : 6) - (mostrarCusto ? 0 : 1)
+  useAcaoDeNavegacao((acao) => {
+    if (!podeCadastrar) return
+    if (acao.tipo === 'lancar') abrirCadastro()
+    else if (acao.tipo === 'concluir') abrirConclusao(acao.manutencao)
+    else abrirEdicao(acao.manutencao)
+  })
 
   return {
     podeCadastrar,
@@ -742,8 +740,12 @@ function useManutencoesController() {
     podeExcluir,
     filtroVeiculo,
     setFiltroVeiculo,
-    filtroStatus,
-    setFiltroStatus,
+    aba,
+    setAba,
+    gestao,
+    filaDaFrota,
+    fila,
+    historicoQuery,
     periodo,
     setPeriodo,
     aberto,
@@ -760,9 +762,6 @@ function useManutencoesController() {
     setErrosExclusao,
     setParaExcluir,
     temFiltro,
-    manutencoesQuery,
-    manutencoes,
-    dados,
     paginacao,
     veiculos,
     tipos,
@@ -779,20 +778,25 @@ function useManutencoesController() {
     fecharConclusao,
     semTipos,
     semCadastrosBase,
-    mostrarAcoes,
-    mostrarCusto,
-    colunas,
   }
 }
 
 export function ManutencoesPage() {
   const c = useManutencoesController()
+  const paginaDaFila = usePaginacao(c.fila.itens.filter((m) => c.aba === 'todas' || situacaoDaPendente(m) === c.aba))
+  const contagem = (valor: number) => (c.fila.pendentesQuery.isSuccess ? valor : undefined)
+  const onExcluir = c.podeExcluir
+    ? (m: ManutencaoResponse) => {
+        c.setErrosExclusao([])
+        c.setParaExcluir(m)
+      }
+    : undefined
 
   return (
     <AppLayout>
       <PageHeader
         titulo="Manutenções"
-        subtitulo="Manutenção preventiva da frota — pendentes primeiro, vencendo antes no topo."
+        subtitulo="Manutenção preventiva da frota. A fila começa pelo que é mais urgente."
         acoes={
           c.podeCadastrar && (
             <button
@@ -817,10 +821,7 @@ export function ManutencoesPage() {
         padrão — sem tipo cadastrado o seletor viria vazio, então o aviso é explícito.
       */}
       {c.semTipos && (
-        <div
-          className="mb-6 p-4 text-[13px]"
-          style={{ border: '1px solid var(--color-accent-300)', background: 'var(--color-accent-100)' }}
-        >
+        <div className="aviso aviso-info">
           <strong>Nenhum tipo de manutenção ativo.</strong> O catálogo de tipos é o que alimenta o
           seletor de agendamento.{' '}
           {c.podeGerenciarTipos ? (
@@ -831,7 +832,7 @@ export function ManutencoesPage() {
         </div>
       )}
 
-      {c.aberto && c.podeCadastrar && (
+      {c.aberto && c.podeCadastrar && (c.editando || !c.semCadastrosBase) && (
         <ManutencaoFormulario
           editando={c.editando}
           form={c.form}
@@ -846,52 +847,108 @@ export function ManutencoesPage() {
         />
       )}
 
-      <FiltrosManutencao
-        veiculos={c.veiculos}
-        filtroVeiculo={c.filtroVeiculo}
-        filtroStatus={c.filtroStatus}
-        periodo={c.periodo}
-        temFiltro={c.temFiltro}
-        onFiltroVeiculoChange={(v) => {
-          c.setFiltroVeiculo(v)
-          c.paginacao.resetar()
-        }}
-        onFiltroStatusChange={(v) => {
-          c.setFiltroStatus(v)
-          c.paginacao.resetar()
-        }}
-        onPeriodoChange={(v) => {
-          c.setPeriodo(v)
-          c.paginacao.resetar()
-        }}
-        onLimpar={() => {
-          c.setFiltroVeiculo('')
-          c.setFiltroStatus('')
-          c.setPeriodo(filtroDePeriodo('todos'))
-          c.paginacao.resetar()
-        }}
-      />
+      <ResumoDasManutencoes fila={c.filaDaFrota} gestao={c.gestao} />
 
-      <TabelaManutencoes
-        manutencoes={c.manutencoes}
-        colunas={c.colunas}
-        mostrarCusto={c.mostrarCusto}
-        mostrarAcoes={c.mostrarAcoes}
-        podeCadastrar={c.podeCadastrar}
-        podeExcluir={c.podeExcluir}
-        temFiltro={c.temFiltro}
-        pending={c.manutencoesQuery.isPending}
-        error={c.manutencoesQuery.error}
-        isSuccess={c.manutencoesQuery.isSuccess}
-        onConcluir={c.abrirConclusao}
-        onEditar={c.abrirEdicao}
-        onExcluir={(m) => {
-          c.setErrosExclusao([])
-          c.setParaExcluir(m)
-        }}
-      />
+      <Bloco
+        titulo="Fila de manutenção"
+        nota={
+          c.aba !== 'historico' &&
+          c.fila.incompleta &&
+          `Mostrando ${c.fila.itens.length} de ${c.fila.total} pendentes. Filtre por veículo para ver as demais.`
+        }
+        acoes={
+          <FiltroPilulas<Aba>
+            rotulo="Situação"
+            valor={c.aba}
+            onMudar={(aba) => {
+              c.setAba(aba)
+              c.paginacao.resetar()
+            }}
+            opcoes={[
+              { valor: 'todas', rotulo: 'Todas', quantidade: contagem(c.fila.total) },
+              { valor: 'atrasada', rotulo: 'Atrasadas', quantidade: contagem(c.fila.contagens.atrasada) },
+              { valor: 'vencendo', rotulo: 'Vencendo', quantidade: contagem(c.fila.contagens.vencendo) },
+              { valor: 'emDia', rotulo: 'Em dia', quantidade: contagem(c.fila.contagens.emDia) },
+              { valor: 'historico', rotulo: 'Histórico' },
+            ]}
+          />
+        }
+      >
+        <div className="card card-rolavel">
+          <div className="card-filtros">
+            <div className="field w-[260px] max-w-full">
+              <label htmlFor="filtroVeiculo">Filtrar por veículo</label>
+              <select
+                id="filtroVeiculo"
+                className="input"
+                value={c.filtroVeiculo}
+                onChange={(e) => {
+                  c.setFiltroVeiculo(e.target.value)
+                  c.paginacao.resetar()
+                }}
+              >
+                <option value="">Todos os veículos</option>
+                {c.veiculos.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.placa} — {v.nomeVeiculo}
+                  </option>
+                ))}
+              </select>
+            </div>
+            {c.aba === 'historico' && (
+              <FiltroPeriodo
+                valor={c.periodo}
+                onMudar={(v) => {
+                  c.setPeriodo(v)
+                  c.paginacao.resetar()
+                }}
+              />
+            )}
+            {c.temFiltro && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => {
+                  c.setFiltroVeiculo('')
+                  c.setPeriodo(filtroDePeriodo('todos'))
+                  c.paginacao.resetar()
+                }}
+              >
+                Limpar filtros
+              </button>
+            )}
+          </div>
+          {c.aba === 'historico' ? (
+            <TabelaDoHistorico
+              manutencoes={c.historicoQuery.data?.itens ?? []}
+              // A API zera o custo para o motorista: a coluna seria uma fileira de traços.
+              mostrarCusto={c.gestao}
+              temFiltro={c.temFiltro}
+              pending={c.historicoQuery.isPending}
+              error={c.historicoQuery.error}
+              isSuccess={c.historicoQuery.isSuccess}
+              onExcluir={onExcluir}
+            />
+          ) : (
+            <TabelaDaFila
+              fila={c.fila}
+              linhas={paginaDaFila.itensDaPagina}
+              aba={c.aba}
+              onConcluir={c.podeCadastrar ? c.abrirConclusao : undefined}
+              onEditar={c.podeCadastrar ? c.abrirEdicao : undefined}
+              onExcluir={onExcluir}
+            />
+          )}
+        </div>
+      </Bloco>
 
-      <Paginacao {...c.paginacao.props(c.dados)} pending={c.manutencoesQuery.isFetching} />
+      {c.aba === 'historico' ? (
+        <Paginacao {...c.paginacao.props(c.historicoQuery.data)} pending={c.historicoQuery.isFetching} />
+      ) : (
+        <Paginacao {...paginaDaFila} pending={c.fila.pendentesQuery.isFetching} />
+      )}
+
+      {c.gestao && <CustoDeManutencao />}
 
       {c.paraConcluir && (
         <ConclusaoManutencaoFormulario

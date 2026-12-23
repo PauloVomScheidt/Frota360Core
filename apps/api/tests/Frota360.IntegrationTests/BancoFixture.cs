@@ -38,8 +38,7 @@ namespace Frota360.IntegrationTests
     /// </summary>
     public sealed class BancoFixture : IAsyncLifetime
     {
-        private readonly PostgreSqlContainer _container = new PostgreSqlBuilder()
-            .WithImage("postgres:17")
+        private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:17")
             .WithDatabase("frota360_testes")
             // O fuso do banco é irrelevante para as colunas `timestamp without time zone`,
             // mas fixá-lo evita que a máquina de quem roda os testes influencie o resultado.

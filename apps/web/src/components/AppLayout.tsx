@@ -1,18 +1,21 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { Link, NavLink, useNavigate } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { logout } from '../api/auth'
+import { manutencoesApi } from '../api/manutencoes'
+import type { Role } from '../api/types'
 import { pode } from '../auth/permissions'
 import { notificarMudancaDeSessao, useSession } from '../auth/useSession'
+import type { AcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { iniciais } from '../lib/format'
 import { gravarPreferencia, lerPreferenciaBooleana } from '../lib/preferencias'
-import { LogoMark, Wordmark } from './Logo'
+import { LogoMark } from './Logo'
+import { SeletorTema } from './SeletorTema'
 import {
   ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   DinheiroIcon,
-  EmpresaIcon,
   FuelIcon,
   ReciboIcon,
   GridIcon,
@@ -20,119 +23,232 @@ import {
   LogoutIcon,
   ClipboardIcon,
   MailIcon,
+  MenuIcon,
+  MotoristaIcon,
+  PinIcon,
+  PlusIcon,
   RouteIcon,
   TruckIcon,
   UsersIcon,
   WrenchIcon,
+  XIcon,
 } from './icons'
 
 const SIDEBAR_KEY = 'frota360.sidebarExpanded'
+/** Espelha o `@media (max-width: 899px)` da casca em design-system.css. */
+const TELA_ESTREITA = '(max-width: 899px)'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
-
-function navItemStyle(expanded: boolean) {
-  return ({ isActive }: { isActive: boolean }): CSSProperties => ({
-    display: 'flex',
-    alignItems: 'center',
-    gap: 10,
-    textDecoration: 'none',
-    cursor: 'pointer',
-    fontSize: 13,
-    padding: expanded ? '9px 16px 9px 30px' : '11px 0',
-    justifyContent: expanded ? 'flex-start' : 'center',
-    color: isActive ? 'var(--color-accent-700)' : 'var(--color-text)',
-    background: isActive ? 'var(--color-accent-100)' : 'transparent',
-  })
-}
+const mutedText = 'var(--color-text-muted)'
 
 interface ItemNav {
   to: string
   rotulo: string
   icone: ReactNode
-  end?: boolean
 }
 
-/** Só do motorista: as duas telas que ele alcança em leitura. */
-const ITENS_VISUALIZACAO: ItemNav[] = [
-  { to: '/veiculos', rotulo: 'Veículos', icone: <TruckIcon size={17} /> },
-  { to: '/manutencoes', rotulo: 'Manutenções', icone: <WrenchIcon size={17} /> },
+interface CategoriaNav {
+  titulo: string
+  itens: ItemNav[]
+}
+
+const VEICULOS: ItemNav = { to: '/veiculos', rotulo: 'Veículos', icone: <TruckIcon size={20} /> }
+const MANUTENCOES: ItemNav = { to: '/manutencoes', rotulo: 'Manutenções', icone: <WrenchIcon size={20} /> }
+const ABASTECIMENTOS: ItemNav = { to: '/abastecimentos', rotulo: 'Abastecimentos', icone: <FuelIcon size={20} /> }
+
+// Para o motorista o menu separa o que ele **faz** do que ele só **consulta**.
+const CATEGORIAS_DO_MOTORISTA: CategoriaNav[] = [
+  {
+    titulo: 'Operação',
+    itens: [{ to: '/minhas-rotas', rotulo: 'Minhas rotas', icone: <RouteIcon size={20} /> }, ABASTECIMENTOS],
+  },
+  { titulo: 'Visualização', itens: [VEICULOS, MANUTENCOES] },
 ]
 
-/**
- * Os catálogos que alimentam os seletores das telas de lançamento. Ficam juntos porque são
- * a mesma natureza de trabalho — configurar antes de operar —, e não porque compartilham
- * assunto: manutenção, despesa e combustível não têm nada entre si além disso.
- *
- * `/postos` entra aqui apesar de não se chamar "tipo": é catálogo como os outros, mantido
- * pelas mesmas pessoas e consumido do mesmo jeito pelo formulário de abastecimento.
- *
- * A categoria inteira é gated por `mantemCatalogos`, então nenhum item precisa de guarda
- * própria — ver o comentário lá embaixo sobre os quatro predicados coincidirem hoje.
- */
-const ITENS_PARAMETRIZACAO: ItemNav[] = [
-  { to: '/tipos-manutencao', rotulo: 'Tipos de manutenção', icone: <ClipboardIcon size={17} /> },
-  { to: '/tipos-despesa', rotulo: 'Tipos de despesa', icone: <ClipboardIcon size={17} /> },
-  { to: '/tipos-combustivel', rotulo: 'Tipos de combustível', icone: <ClipboardIcon size={17} /> },
-  { to: '/postos', rotulo: 'Postos', icone: <ClipboardIcon size={17} /> },
+const CATEGORIAS_DA_GESTAO: CategoriaNav[] = [
+  {
+    titulo: 'Operação',
+    itens: [
+      { to: '/dashboard', rotulo: 'Visão geral', icone: <GridIcon size={20} /> },
+      MANUTENCOES,
+      VEICULOS,
+      { to: '/rotas', rotulo: 'Rotas', icone: <RouteIcon size={20} /> },
+      { to: '/motoristas', rotulo: 'Motoristas', icone: <MotoristaIcon size={20} /> },
+    ],
+  },
+  {
+    titulo: 'Financeiro',
+    itens: [
+      { to: '/custos', rotulo: 'Custos', icone: <DinheiroIcon size={20} /> },
+      ABASTECIMENTOS,
+      { to: '/despesas', rotulo: 'Despesas', icone: <ReciboIcon size={20} /> },
+    ],
+  },
 ]
 
-// A categoria inteira já é admin-only, então nenhum item aqui precisa de guarda própria.
-const ITENS_CONTROLE: ItemNav[] = [
-  { to: '/usuarios', rotulo: 'Usuários', icone: <UsersIcon size={17} /> },
-  { to: '/convites', rotulo: 'Convites', icone: <MailIcon size={17} /> },
-  { to: '/auditoria', rotulo: 'Auditoria', icone: <HistoricoIcon size={17} /> },
-]
+/** Os quatro catálogos têm hoje o mesmo predicado; se um divergir, ele precisa de guarda própria. */
+const PARAMETRIZACAO: CategoriaNav = {
+  titulo: 'Parametrização',
+  itens: [
+    { to: '/tipos-manutencao', rotulo: 'Tipos de manutenção', icone: <ClipboardIcon size={20} /> },
+    { to: '/tipos-despesa', rotulo: 'Tipos de despesa', icone: <ClipboardIcon size={20} /> },
+    { to: '/tipos-combustivel', rotulo: 'Tipos de combustível', icone: <ClipboardIcon size={20} /> },
+    { to: '/postos', rotulo: 'Postos', icone: <PinIcon size={20} /> },
+  ],
+}
 
-function SidebarItem({ item, expanded }: { item: ItemNav; expanded: boolean }) {
+const CONTROLE: CategoriaNav = {
+  titulo: 'Controle',
+  itens: [
+    { to: '/usuarios', rotulo: 'Usuários', icone: <UsersIcon size={20} /> },
+    { to: '/convites', rotulo: 'Convites', icone: <MailIcon size={20} /> },
+    { to: '/auditoria', rotulo: 'Auditoria', icone: <HistoricoIcon size={20} /> },
+  ],
+}
+
+function categoriasDo(role?: Role): CategoriaNav[] {
+  if (pode.verMinhasRotas(role)) return CATEGORIAS_DO_MOTORISTA
+  return [
+    ...CATEGORIAS_DA_GESTAO,
+    ...(pode.editarTiposManutencao(role) ? [PARAMETRIZACAO] : []),
+    ...(pode.gerenciarUsuarios(role) ? [CONTROLE] : []),
+  ]
+}
+
+function assinarTelaEstreita(avisar: () => void) {
+  const consulta = window.matchMedia?.(TELA_ESTREITA)
+  consulta?.addEventListener?.('change', avisar)
+  return () => consulta?.removeEventListener?.('change', avisar)
+}
+
+function useTelaEstreita(): boolean {
+  return useSyncExternalStore(assinarTelaEstreita, () => window.matchMedia?.(TELA_ESTREITA).matches ?? false)
+}
+
+function ItemDoMenu({
+  item,
+  expandido,
+  contador,
+  onNavegar,
+}: {
+  item: ItemNav
+  expandido: boolean
+  contador?: number
+  onNavegar: () => void
+}) {
   return (
-    <NavLink
-      to={item.to}
-      end={item.end}
-      style={navItemStyle(expanded)}
-      title={expanded ? undefined : item.rotulo}
-    >
+    <NavLink to={item.to} className="menu-item" title={expandido ? undefined : item.rotulo} onClick={onNavegar}>
       {item.icone}
-      {expanded && <span className="whitespace-nowrap">{item.rotulo}</span>}
+      {expandido && <span className="truncate">{item.rotulo}</span>}
+      {!!contador && (
+        <span className="menu-contador" title={`${contador} atrasadas ou vencendo`}>
+          {contador}
+        </span>
+      )}
     </NavLink>
   )
 }
 
-function SidebarCategoria({
-  titulo,
-  itens,
-  expanded,
-  aberta,
-  onToggle,
+function CategoriaDoMenu({
+  categoria,
+  expandido,
+  pendencias,
+  onNavegar,
 }: {
-  titulo: string
-  itens: ItemNav[]
-  expanded: boolean
-  aberta: boolean
-  onToggle: () => void
+  categoria: CategoriaNav
+  expandido: boolean
+  pendencias: number
+  onNavegar: () => void
 }) {
-  // Com a sidebar recolhida não há espaço para os títulos: os itens ficam sempre visíveis.
-  const mostrarItens = !expanded || aberta
+  // Persistida porque cada página monta o próprio `AppLayout`: em estado local, a categoria
+  // recolhida reabriria a cada navegação.
+  const chave = `frota360.menu.${categoria.titulo}`
+  const [aberta, setAberta] = useState(() => lerPreferenciaBooleana(chave, true))
+
+  function alternar() {
+    gravarPreferencia(chave, !aberta)
+    setAberta(!aberta)
+  }
 
   return (
-    <div className="mb-1.5">
-      {expanded && (
-        <button
-          type="button"
-          className="flex w-full cursor-pointer items-center justify-between gap-2 border-0 bg-transparent px-4 py-2 text-[11px] uppercase"
-          style={{ fontFamily: 'var(--font-heading)', letterSpacing: '0.08em', color: mutedText }}
-          onClick={onToggle}
-          aria-expanded={aberta}
-        >
-          {titulo}
-          <span
-            className="flex"
-            style={{ transform: aberta ? 'rotate(0deg)' : 'rotate(-90deg)', transition: 'transform 0.15s ease' }}
-          >
-            <ChevronDownIcon size={14} />
+    <div>
+      {expandido && (
+        <button type="button" className="menu-categoria" onClick={alternar} aria-expanded={aberta}>
+          {categoria.titulo}
+          <span className="ml-auto flex" style={{ transform: aberta ? undefined : 'rotate(-90deg)' }}>
+            <ChevronDownIcon size={16} />
           </span>
         </button>
       )}
-      {mostrarItens && itens.map((item) => <SidebarItem key={item.to} item={item} expanded={expanded} />)}
+      {(!expandido || aberta) &&
+        categoria.itens.map((item) => (
+          <ItemDoMenu
+            key={item.to}
+            item={item}
+            expandido={expandido}
+            contador={item.to === MANUTENCOES.to ? pendencias : undefined}
+            onNavegar={onNavegar}
+          />
+        ))}
+    </div>
+  )
+}
+
+const LANCAMENTOS: (ItemNav & { permitido: (role?: Role) => boolean })[] = [
+  { to: '/rotas', rotulo: 'Rota', icone: <RouteIcon size={20} />, permitido: pode.editarRotas },
+  { to: '/abastecimentos', rotulo: 'Abastecimento', icone: <FuelIcon size={20} />, permitido: pode.lancarAbastecimento },
+  { to: '/despesas', rotulo: 'Despesa', icone: <ReciboIcon size={20} />, permitido: pode.lancarDespesa },
+  { to: '/manutencoes', rotulo: 'Manutenção', icone: <WrenchIcon size={20} />, permitido: pode.editarManutencoes },
+]
+
+function MenuLancar({ role }: { role?: Role }) {
+  const [aberto, setAberto] = useState(false)
+  const raiz = useRef<HTMLDivElement>(null)
+  const botao = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    if (!aberto) return
+
+    function aoClicarFora(e: PointerEvent) {
+      if (!raiz.current?.contains(e.target as Node)) setAberto(false)
+    }
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      setAberto(false)
+      botao.current?.focus()
+    }
+
+    document.addEventListener('pointerdown', aoClicarFora)
+    document.addEventListener('keydown', aoTeclar)
+    return () => {
+      document.removeEventListener('pointerdown', aoClicarFora)
+      document.removeEventListener('keydown', aoTeclar)
+    }
+  }, [aberto])
+
+  const acao: AcaoDeNavegacao = { tipo: 'lancar' }
+
+  return (
+    <div ref={raiz} className="lancar">
+      <button
+        ref={botao}
+        type="button"
+        className="btn btn-primary"
+        aria-expanded={aberto}
+        onClick={() => setAberto((v) => !v)}
+      >
+        <PlusIcon size={18} />
+        Lançar
+      </button>
+      {aberto && (
+        <div className="lancar-lista">
+          {LANCAMENTOS.filter((l) => l.permitido(role)).map((l) => (
+            <Link key={l.to} to={l.to} state={{ acao }} onClick={() => setAberto(false)}>
+              {l.icone}
+              {l.rotulo}
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -141,23 +257,48 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const user = useSession()
-  const admin = pode.gerenciarUsuarios(user?.role)
-  // Os quatro catálogos de `ITENS_PARAMETRIZACAO` têm hoje o **mesmo** predicado
-  // (Admin/Supervisor), então um gate só serve à categoria inteira. Se algum dia um deles
-  // divergir, ele passa a precisar de guarda própria na lista — e este gate vira um OR.
-  const mantemCatalogos = pode.editarTiposManutencao(user?.role)
-  const motorista = pode.verMinhasRotas(user?.role)
+  const gestao = pode.verDashboard(user?.role)
+  const telaEstreita = useTelaEstreita()
 
-  const [expanded, setExpanded] = useState(() => lerPreferenciaBooleana(SIDEBAR_KEY, true))
-  const [catDashboard, setCatDashboard] = useState(true)
-  const [catVisualizacao, setCatVisualizacao] = useState(true)
-  const [catParametrizacao, setCatParametrizacao] = useState(true)
-  const [catControle, setCatControle] = useState(true)
+  const [expandido, setExpandido] = useState(() => lerPreferenciaBooleana(SIDEBAR_KEY, true))
+  const [gavetaAberta, setGavetaAberta] = useState(false)
+  const mostrarRotulos = expandido || telaEstreita
+  const gaveta = telaEstreita && gavetaAberta
 
-  function toggleSidebar() {
-    const proximo = !expanded
-    gravarPreferencia(SIDEBAR_KEY, proximo)
-    setExpanded(proximo)
+  const menu = useRef<HTMLElement>(null)
+  const botaoAbrir = useRef<HTMLButtonElement>(null)
+  const botaoFechar = useRef<HTMLButtonElement>(null)
+
+  // O endpoint responde 403 ao motorista.
+  const pendenciasQuery = useQuery({
+    queryKey: ['manutencoes', 'resumo'],
+    queryFn: manutencoesApi.resumo,
+    enabled: gestao,
+  })
+  const pendencias = pendenciasQuery.data ? pendenciasQuery.data.atrasadas + pendenciasQuery.data.vencendo : 0
+
+  useEffect(() => {
+    menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' })
+  }, [])
+
+  useEffect(() => {
+    if (!gaveta) return
+    const abrir = botaoAbrir.current
+    botaoFechar.current?.focus()
+
+    function aoTeclar(e: KeyboardEvent) {
+      if (e.key === 'Escape') setGavetaAberta(false)
+    }
+    document.addEventListener('keydown', aoTeclar)
+    return () => {
+      document.removeEventListener('keydown', aoTeclar)
+      abrir?.focus()
+    }
+  }, [gaveta])
+
+  function alternarMenu() {
+    gravarPreferencia(SIDEBAR_KEY, !expandido)
+    setExpandido(!expandido)
   }
 
   async function handleLogout() {
@@ -167,146 +308,108 @@ export function AppLayout({ children }: { children: ReactNode }) {
     navigate('/login', { replace: true })
   }
 
-  // Para o motorista a sidebar separa o que ele **faz** do que ele só **consulta**:
-  // rotas e abastecimentos são escrita, veículos e manutenções são leitura (saber o
-  // estado do caminhão faz parte do trabalho, mas ele não mexe em nenhum dos dois).
-  const itensDashboard: ItemNav[] = motorista
-    ? [
-        { to: '/minhas-rotas', rotulo: 'Minhas rotas', icone: <RouteIcon size={17} /> },
-        { to: '/abastecimentos', rotulo: 'Abastecimentos', icone: <FuelIcon size={17} /> },
-      ]
-    : [
-        { to: '/dashboard', rotulo: 'Visão geral', icone: <GridIcon size={17} /> },
-        { to: '/motoristas', rotulo: 'Motoristas', icone: <UsersIcon size={17} /> },
-        { to: '/veiculos', rotulo: 'Veículos', icone: <TruckIcon size={17} /> },
-        { to: '/rotas', rotulo: 'Rotas', icone: <RouteIcon size={17} /> },
-        { to: '/manutencoes', rotulo: 'Manutenções', icone: <WrenchIcon size={17} /> },
-        { to: '/abastecimentos', rotulo: 'Abastecimentos', icone: <FuelIcon size={17} /> },
-        { to: '/despesas', rotulo: 'Despesas', icone: <ReciboIcon size={17} /> },
-        { to: '/custos', rotulo: 'Custos', icone: <DinheiroIcon size={17} /> },
-      ]
+  const alternador = (
+    <button type="button" className="btn btn-icon flex-none" onClick={alternarMenu} aria-label="Expandir ou recolher menu">
+      {expandido ? <ChevronLeftIcon size={20} /> : <ChevronRightIcon size={20} />}
+    </button>
+  )
 
   return (
-    <div className="flex min-h-screen">
+    <div className="casca">
       <aside
-        className="flex flex-none flex-col overflow-hidden"
-        style={{
-          width: expanded ? 236 : 64,
-          background: 'var(--color-bg)',
-          borderRight: '2px solid var(--color-divider)',
-        }}
+        ref={menu}
+        className={mostrarRotulos ? 'casca-menu' : 'casca-menu casca-menu-recolhido'}
+        data-aberto={gaveta}
       >
-        <div
-          className="flex items-center gap-2.5"
-          style={{
-            borderBottom: '2px solid var(--color-divider)',
-            minHeight: 59,
-            padding: expanded ? '18px 16px' : '18px 0',
-            justifyContent: expanded ? undefined : 'center',
-          }}
-        >
-          {expanded && (
+        <div className="flex items-center gap-3 pb-3">
+          <span className="marca-bloco">
+            <LogoMark size={28} tom="claro" />
+          </span>
+          {mostrarRotulos && (
             <>
-              <LogoMark size={30} />
-              <Wordmark size={18} />
+              <div className="min-w-0 flex-1" title={user?.nomeEmpresa || undefined}>
+                <div className="text-[17px] leading-tight font-semibold">Frota 360</div>
+                {user?.nomeEmpresa && (
+                  <div className="truncate text-sm" style={{ color: mutedText }}>
+                    {user.nomeEmpresa}
+                  </div>
+                )}
+              </div>
+              {telaEstreita ? (
+                <button
+                  ref={botaoFechar}
+                  type="button"
+                  className="btn btn-icon flex-none"
+                  onClick={() => setGavetaAberta(false)}
+                  aria-label="Fechar menu"
+                >
+                  <XIcon size={20} />
+                </button>
+              ) : (
+                alternador
+              )}
             </>
           )}
-          <button
-            type="button"
-            className="flex h-6 w-6 flex-none cursor-pointer items-center justify-center border-0 bg-transparent p-0"
-            style={{ color: mutedText, lineHeight: 0, marginLeft: expanded ? 'auto' : 0 }}
-            onClick={toggleSidebar}
-            aria-label="Expandir ou recolher menu"
-          >
-            {expanded ? <ChevronLeftIcon size={16} /> : <ChevronRightIcon size={16} />}
+        </div>
+        {!mostrarRotulos && alternador}
+
+        <nav className="casca-menu-lista" aria-label="Principal">
+          {categoriasDo(user?.role).map((categoria) => (
+            <CategoriaDoMenu
+              key={categoria.titulo}
+              categoria={categoria}
+              expandido={mostrarRotulos}
+              pendencias={pendencias}
+              onNavegar={() => setGavetaAberta(false)}
+            />
+          ))}
+        </nav>
+
+        <div className={mostrarRotulos ? 'flex items-center gap-1 pt-2' : 'flex flex-col items-center gap-1 pt-2'}>
+          {/* Sem gate de papel: editar o próprio cadastro vale para todas as roles. */}
+          <NavLink to="/perfil" className="menu-usuario" title="Meu perfil">
+            <span className="avatar">{iniciais(user?.nome ?? '')}</span>
+            <span className={mostrarRotulos ? 'min-w-0' : 'sr-only'}>
+              <span className="block truncate font-semibold">{user?.nome ?? 'Usuário'}</span>
+              <span className="block text-sm" style={{ color: mutedText }}>
+                {user?.role ?? '—'}
+              </span>
+            </span>
+          </NavLink>
+          <button type="button" className="btn btn-icon flex-none" aria-label="Sair" title="Sair" onClick={handleLogout}>
+            <LogoutIcon size={20} />
           </button>
         </div>
-
-        <nav className="flex-1 overflow-y-auto py-3">
-          <SidebarCategoria
-            titulo={motorista ? 'Operação' : 'Dashboard'}
-            itens={itensDashboard}
-            expanded={expanded}
-            aberta={catDashboard}
-            onToggle={() => setCatDashboard((v) => !v)}
-          />
-          {motorista && (
-            <SidebarCategoria
-              titulo="Visualização"
-              itens={ITENS_VISUALIZACAO}
-              expanded={expanded}
-              aberta={catVisualizacao}
-              onToggle={() => setCatVisualizacao((v) => !v)}
-            />
-          )}
-          {mantemCatalogos && (
-            <SidebarCategoria
-              titulo="Parametrização"
-              itens={ITENS_PARAMETRIZACAO}
-              expanded={expanded}
-              aberta={catParametrizacao}
-              onToggle={() => setCatParametrizacao((v) => !v)}
-            />
-          )}
-          {admin && (
-            <SidebarCategoria
-              titulo="Controle"
-              itens={ITENS_CONTROLE}
-              expanded={expanded}
-              aberta={catControle}
-              onToggle={() => setCatControle((v) => !v)}
-            />
-          )}
-        </nav>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header
-          className="flex items-center justify-end gap-4 px-10 py-3"
-          style={{ borderBottom: '2px solid var(--color-divider)' }}
-        >
-          {user?.nomeEmpresa && (
-            <div className="mr-auto flex min-w-0 items-center gap-2" title={user.nomeEmpresa}>
-              <span className="flex-none" style={{ color: mutedText }}>
-                <EmpresaIcon size={16} />
-              </span>
-              <span className="truncate text-sm font-semibold" style={{ fontFamily: 'var(--font-heading)' }}>
-                {user.nomeEmpresa}
-              </span>
-            </div>
-          )}
-          {/* O bloco do avatar é o caminho para `/perfil` — a tela onde a pessoa corrige os
-              próprios dados. Sem gate de papel: vale para todas as roles. */}
-          <NavLink
-            to="/perfil"
-            className="flex items-center gap-2"
-            style={{ color: 'inherit', textDecoration: 'none' }}
-            title="Meu perfil"
+      {gaveta && (
+        <button
+          type="button"
+          className="casca-veu"
+          aria-hidden="true"
+          tabIndex={-1}
+          onClick={() => setGavetaAberta(false)}
+        />
+      )}
+
+      {/* `inert` prende o foco na gaveta: o resto da tela sai da ordem do Tab enquanto ela está aberta. */}
+      <div className="casca-conteudo" inert={gaveta}>
+        <header className="casca-topo">
+          <button
+            ref={botaoAbrir}
+            type="button"
+            className="btn btn-icon casca-abrir"
+            aria-label="Abrir menu"
+            aria-expanded={gavetaAberta}
+            onClick={() => setGavetaAberta(true)}
           >
-            <div
-              className="flex h-[30px] w-[30px] items-center justify-center rounded-full text-xs font-extrabold"
-              style={{
-                background: 'var(--color-neutral-300)',
-                color: 'var(--color-neutral-800)',
-                fontFamily: 'var(--font-heading)',
-              }}
-            >
-              {iniciais(user?.nome ?? '')}
-            </div>
-            <div className="hidden leading-tight sm:block">
-              <div className="text-[13px]">{user?.nome ?? 'Usuário'}</div>
-              <div className="text-[11px] uppercase" style={{ letterSpacing: '0.06em', color: mutedText }}>
-                {user?.role ?? '—'}
-              </div>
-            </div>
-            <ChevronDownIcon size={14} />
-          </NavLink>
-          <button type="button" className="btn btn-icon" aria-label="Sair" onClick={handleLogout}>
-            <LogoutIcon />
+            <MenuIcon size={22} />
           </button>
+          <SeletorTema />
+          {gestao && <MenuLancar role={user?.role} />}
         </header>
 
-        <main className="mx-auto w-full max-w-[1280px] px-10 py-8">{children}</main>
+        <main className="casca-painel">{children}</main>
       </div>
     </div>
   )
@@ -323,11 +426,11 @@ export function PageHeader({
   acoes?: ReactNode
 }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h2 style={{ margin: '0 0 4px' }}>{titulo}</h2>
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-[1_1_320px]">
+        <h1 className="m-0">{titulo}</h1>
         {subtitulo && (
-          <p className="m-0 text-[13px]" style={{ color: mutedText }}>
+          <p className="mt-1 mb-0 max-w-[90ch]" style={{ color: mutedText }}>
             {subtitulo}
           </p>
         )}
@@ -341,7 +444,7 @@ export function PageHeader({
 export function ErrorList({ mensagens }: { mensagens: string[] }) {
   if (mensagens.length === 0) return null
   return (
-    <ul className="m-0 list-none p-0 text-[13px]" style={{ color: 'var(--color-danger)' }}>
+    <ul className="m-0 list-none p-0" style={{ color: 'var(--color-danger)' }}>
       {mensagens.map((msg) => (
         <li key={msg}>{msg}</li>
       ))}

@@ -45,6 +45,11 @@ export function formatMoeda(valor: number | null | undefined): string {
   return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 }
 
+/** Número → R$ 1.235. Para número de destaque; o valor com centavos vai no `title`. */
+export function formatMoedaInteira(valor: number): string {
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
+}
+
 /** Número → "R$ 48,2 mil". Para KPI, onde o valor cheio não cabe; o cheio vai no `title`. */
 export function formatMoedaCompacta(valor: number): string {
   return valor.toLocaleString('pt-BR', {

@@ -17,6 +17,12 @@ namespace Frota360.Domain.Entities
         /// </summary>
         public bool Ativo { get; set; } = true;
 
+        /// <summary>
+        /// Multa tem dono, IPVA não: quando ligado, a despesa deste tipo só é gravada com
+        /// motorista (RN21). Não alcança o que já foi lançado — só o próximo salvamento.
+        /// </summary>
+        public bool ExigeMotorista { get; set; }
+
         public DateTime DataInclusao { get; set; }
     }
 }

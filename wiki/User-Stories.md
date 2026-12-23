@@ -163,10 +163,10 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 ### US15 — Lançar despesas avulsas
 **Como** gestão, **quero** lançar pedágio, multa, IPVA e seguro **para** que entrem no custo do veículo.
 
-* Veículo e tipo são obrigatórios; o motorista é opcional (multa tem dono, IPVA não).
+* Veículo e tipo são obrigatórios; o motorista é obrigatório só nos tipos marcados assim no catálogo (multa tem dono, IPVA não).
 * O rodapé mostra quantidade e total do filtro inteiro.
 
-*Cobre:* RF28, RF33.
+*Cobre:* RF28, RF33, RN21.
 
 ---
 

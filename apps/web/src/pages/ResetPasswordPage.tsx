@@ -44,8 +44,7 @@ export function ResetPasswordPage() {
         />
         <Link
           to="/esqueci-senha"
-          className="btn btn-primary w-full justify-center"
-          style={{ borderRadius: 0, padding: 12 }}
+          className="btn btn-primary w-full"
         >
           Solicitar novo link
         </Link>
@@ -63,8 +62,7 @@ export function ResetPasswordPage() {
         />
         <Link
           to="/login"
-          className="btn btn-primary w-full justify-center"
-          style={{ borderRadius: 0, padding: 12 }}
+          className="btn btn-primary w-full"
         >
           Ir para o login
         </Link>
@@ -83,10 +81,9 @@ export function ResetPasswordPage() {
     <AuthScreen onSubmit={handleSubmit}>
       <Link
         to="/login"
-        className="flex w-fit items-center gap-1.5 text-[13px] no-underline hover:!text-[var(--color-accent-700)]"
-        style={{ color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}
+        className="acesso-voltar"
       >
-        <ArrowLeftIcon size={14} /> Voltar para login
+        <ArrowLeftIcon size={18} /> Voltar para login
       </Link>
 
       <AuthHeading
@@ -95,7 +92,7 @@ export function ResetPasswordPage() {
         descricao="Escolha uma senha com no mínimo 6 caracteres, incluindo 1 letra maiúscula e 1 número."
       />
 
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-4">
         <CampoSenha
           id="novaSenha"
           rotulo="Nova senha"
@@ -120,8 +117,7 @@ export function ResetPasswordPage() {
 
       <button
         type="submit"
-        className="btn btn-primary w-full justify-center"
-        style={{ borderRadius: 0, padding: 12 }}
+        className="btn btn-primary w-full"
         disabled={redefinirMutation.isPending}
       >
         {redefinirMutation.isPending ? 'Salvando…' : 'Redefinir senha'}

@@ -75,7 +75,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RF25 | Lançamento de abastecimento (combustível, posto, litros, R$/l, odômetro, nota fiscal, frentista), com valor total calculado | ✅ |
 | RF26 | Catálogos de tipos de combustível e de postos credenciados | ✅ |
 | RF27 | Estimativa de consumo (km/l) a partir dos abastecimentos do veículo | ✅ |
-| RF28 | Lançamento de despesas avulsas por veículo, com motorista opcional, e catálogo de tipos de despesa | ✅ |
+| RF28 | Lançamento de despesas avulsas por veículo, com motorista opcional ou obrigatório conforme o tipo, e catálogo de tipos de despesa | ✅ |
 
 ### Indicadores e auditoria
 
@@ -144,6 +144,7 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN18 | Auditoria é somente inclusão, sem edição ou exclusão | `ILogAuditoriaRepository` não expõe update/delete |
 | RN19 | Distância e duração do trajeto recusadas fora de 5–180 km/h de média | `RegrasDeTrajeto` |
 | RN20 | Convite vale 7 dias e uma única vez; um novo invalida os pendentes do mesmo e-mail | `ConviteService` |
+| RN21 | O tipo de despesa define se o motorista é obrigatório; quando é, a despesa não é lançada nem corrigida sem ele | `RegrasDeDespesa` |
 
 ## Fora do escopo
 

@@ -162,3 +162,9 @@ export function ultimosMeses(quantidade: number, hoje = new Date()): Intervalo {
     ate: paraIso(hoje),
   }
 }
+
+/** "1 a 22 de nov." — só serve para intervalos dentro de um mês. */
+export function rotuloDoTrecho(intervalo: Intervalo): string {
+  const [ano, mes, dia] = intervalo.ate.split('-').map(Number)
+  return `1 a ${dia} de ${new Date(ano, mes - 1, 1).toLocaleDateString('pt-BR', { month: 'short' })}`
+}

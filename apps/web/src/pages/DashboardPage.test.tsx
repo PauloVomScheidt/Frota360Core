@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ResumoCustosResponse, ResumoManutencoes, RotaResponse } from '../api/types'
+import type { ResumoCustosResponse, ResumoManutencoes, Role, RotaResponse } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
 import { porTextoCompleto } from '../test/consultas'
 import {
@@ -42,13 +42,15 @@ const SEMESTRE_RESUMO = fabricarResumoCustos({
 
 const MANUTENCOES: ResumoManutencoes = {
   atrasadas: 2,
-  vencendo: 3,
+  vencendo: 1,
   urgentes: [
     fabricarManutencao({ id: 1, tipoManutencaoNome: 'Troca de óleo', veiculoPlaca: 'ABC1D01', atrasada: true, kmRestantes: -320 }),
     fabricarManutencao({ id: 2, tipoManutencaoNome: 'Revisão de freios', veiculoPlaca: 'ABC1D02', atrasada: true, kmRestantes: 800, dataPrevista: '2026-11-05T00:00:00' }),
     fabricarManutencao({ id: 3, tipoManutencaoNome: 'Alinhamento', veiculoPlaca: 'ABC1D02', atrasada: false, kmRestantes: 400 }),
   ],
 }
+
+const EM_DIA = fabricarManutencao({ id: 4, veiculoId: 2, tipoManutencaoNome: 'Troca de filtros', veiculoPlaca: 'ABC1D02', atrasada: false, kmRestantes: 6000 })
 
 const ROTAS = [
   fabricarRota({ id: 70, nomeMotorista: 'João Pereira', veiculoPlaca: 'ABC1D01', enderecoPartida: 'Joinville', enderecoChegada: 'Curitiba', dataInicio: '2026-11-09T00:00:00' }),
@@ -62,6 +64,8 @@ interface Cenario {
   rotas?: RotaResponse[]
   totalRotas?: number
   manutencoesFalham?: boolean
+  totalPendentes?: number
+  papel?: Role
 }
 
 function montar({
@@ -71,6 +75,8 @@ function montar({
   rotas = ROTAS,
   totalRotas = rotas.length,
   manutencoesFalham = false,
+  totalPendentes = manutencoes.urgentes.length + 1,
+  papel = 'Admin',
 }: Cenario = {}) {
   capturar('get', '/veiculo', responderJson([fabricarVeiculo({ id: 1, emRota: true }), fabricarVeiculo({ id: 2, emRota: false })]))
   const rotasAtivas = capturar('get', '/rota', responderJson(paginado(rotas, 1, 100, totalRotas)))
@@ -80,24 +86,28 @@ function montar({
     if (params.de === COMPARACAO.de) return responderJson(custoComparacao)()
     return responderJson(SEMESTRE_RESUMO)()
   })
+  const pendentes = capturar(
+    'get',
+    '/manutencao',
+    manutencoesFalham ? responderErro(500, ['Erro interno.']) : responderJson(paginado([EM_DIA, ...manutencoes.urgentes], 1, 100, totalPendentes)),
+  )
   const resumoManutencoes = capturar(
     'get',
     '/manutencao/resumo',
     manutencoesFalham ? responderErro(500, ['Erro interno.']) : responderJson(manutencoes),
   )
-  const tela = renderizar(<DashboardPage />, { rota: '/dashboard', papel: 'Admin' })
-  return { ...tela, rotasAtivas, kmDoMes, custos, resumoManutencoes }
+  const tela = renderizar(<DashboardPage />, { rota: '/dashboard', papel })
+  return { ...tela, rotasAtivas, kmDoMes, custos, resumoManutencoes, pendentes }
 }
 
-async function esperarKpi(rotulo: string, texto: string | RegExp) {
-  // A faixa de KPIs vem antes no DOM; "Manutenção" também é etiqueta de pendência e série do painel.
-  const [rotuloDoKpi] = await within(screen.getByRole('main')).findAllByText(rotulo, { selector: 'span' })
-  const cartao = rotuloDoKpi.parentElement!.parentElement!
-  await waitFor(() => expect(cartao).toHaveTextContent(texto))
-  return cartao
+async function esperarColuna(rotulo: string, ...textos: string[]) {
+  const coluna = screen.getByRole('group', { name: rotulo })
+  await waitFor(() => textos.forEach((t) => expect(coluna).toHaveTextContent(t)))
+  return coluna
 }
 
-const atencao = () => screen.getByRole('region', { name: 'Precisa de atenção' })
+const fila = () => screen.getByRole('region', { name: 'Manutenção da frota' })
+const linhaDaFila = (tipo: string) => within(fila()).findByRole('row', { name: new RegExp(tipo) })
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -109,78 +119,86 @@ describe('DashboardPage — KPIs', () => {
   it('título, frota agora e manutenção', async () => {
     montar()
     expect(screen.getByRole('heading', { name: 'Visão geral da frota' })).toBeInTheDocument()
-    await esperarKpi('Frota agora', '1 / 2em rota · 1 disponíveis')
-    await esperarKpi('Manutenção', '2 atrasadas3 vencendo em até 500 km')
+    await esperarColuna('Frota agora', '1 de 2 em rota', 'Disponíveis1', 'Manutenção atrasada2', 'Vencendo1')
   })
 
-  it('custo do mês compacto, com o valor cheio no title e a variação contra o mesmo trecho do mês passado', async () => {
+  it('custo do mês sem centavos, com o valor cheio no title e a variação contra o mesmo trecho do mês passado', async () => {
     montar()
-    const cartao = await esperarKpi('Custo do mês', 'R$ 12 mil+20% vs. 1 a 12 de outubro')
-    expect(cartao).toHaveAttribute('title', expect.stringMatching(/R\$\s12\.000,00/))
+    const coluna = await esperarColuna('Custo do mês', 'R$ 12.000', 'Combustível', 'vs. 1 a 12 de out.', '+20%')
+    expect(within(coluna).getByTitle(/^R\$\s12\.000,00$/)).toBeInTheDocument()
   })
 
   it('sem custo no mesmo trecho do mês passado, não inventa variação', async () => {
     montar({ custoComparacao: fabricarResumoCustos({ totalAbastecimento: 0, totalManutencao: 0, totalDespesa: 0 }) })
-    await esperarKpi('Custo do mês', 'nada lançado de 1 a 12 de outubro')
+    await esperarColuna('Custo do mês', 'vs. 1 a 12 de out.nada lançado')
   })
 
-  it('km rodado, R$/km e consumo, cada um dizendo de onde vem o km', async () => {
+  it('km rodado, R$/km e consumo, com o km do odômetro à parte', async () => {
     montar()
-    await esperarKpi('Km rodado', '2.000no mês · 4 rotas encerradas')
-    await esperarKpi('Custo por km', 'R$ 0,45672.000 km em rotas encerradas')
-    await esperarKpi('Consumo médio', '8,5 km/l3.100 km pelo odômetro')
+    await esperarColuna('Km rodado', '2.000 km', 'Custo por kmR$ 0,4567', 'Consumo médio8,5 km/l', 'Rodado pelo odômetro3.100 km')
+    await esperarColuna('Frota agora', 'Rotas encerradas no mês4')
   })
 
   it('pede os três recortes de custo e as rotas abertas', async () => {
     const { custos, rotasAtivas, kmDoMes } = montar()
-    await esperarKpi('Custo do mês', 'R$ 12 mil')
+    await esperarColuna('Custo do mês', 'R$ 12.000')
     expect(custos.map((c) => c.params).sort((a, b) => a.de.localeCompare(b.de))).toEqual([SEMESTRE, COMPARACAO, MES])
     expect(rotasAtivas[0].params).toMatchObject({ ativo: 'true', pagina: '1', tamanhoPagina: '100' })
     expect(kmDoMes[0].params).toEqual(MES)
   })
 })
 
-describe('DashboardPage — precisa de atenção', () => {
-  it('lista manutenções, rota esquecida, veículo sem abastecimento e manutenção sem custo', async () => {
+describe('DashboardPage — manutenção da frota', () => {
+  it('lista da mais urgente para a menos, dizendo por que cada uma pede ação', async () => {
     montar()
-    expect(await within(atencao()).findByText('7 itens')).toBeInTheDocument()
-
-    const itens = [
-      ['Atrasada', 'Troca de óleo', '320 km em atraso', 'Manutenções'],
-      ['Atrasada', 'Revisão de freios', 'prazo venceu em 05/11/2026', 'Manutenções'],
-      ['Vencendo', 'Alinhamento', 'faltam 400 km', 'Manutenções'],
-      ['Manutenção', 'Mais 2 manutenções', 'fora desta lista', 'Manutenções'],
-      ['Rota aberta', 'João Pereira', 'aberta há 3 dias', 'Rotas'],
-      ['Sem abastecimento', 'ABC1D03', 'nenhum abastecimento lançado', 'Abastecimentos'],
-      ['Sem custo', '2 manutenções concluídas', 'custo não informado', 'Manutenções'],
-    ]
-    for (const [tag, titulo, detalhe, destino] of itens) {
-      const linha = within(atencao()).getByText(titulo).closest('div')!
-      expect(linha).toHaveTextContent(tag)
-      expect(linha).toHaveTextContent(detalhe)
-      expect(within(linha).getByRole('link', { name: `${destino} →` })).toBeInTheDocument()
-    }
+    expect(await linhaDaFila('Troca de óleo')).toHaveTextContent('320 km em atraso')
+    expect(await linhaDaFila('Revisão de freios')).toHaveTextContent('prazo venceu em 05/11/2026')
+    expect(await linhaDaFila('Alinhamento')).toHaveTextContent('faltam 400 km')
+    const tipos = within(fila()).getAllByRole('row').map((l) => l.textContent ?? '')
+    const posicao = (tipo: string) => tipos.findIndex((t) => t.includes(tipo))
+    expect(posicao('Troca de óleo')).toBeLessThan(posicao('Alinhamento'))
+    expect(posicao('Alinhamento')).toBeLessThan(posicao('Troca de filtros'))
+    expect(fila()).toHaveTextContent('3manutenções pedem ação agora')
   })
 
-  it('a rota aberta hoje não é pendência', async () => {
-    montar()
-    await within(atencao()).findByText('João Pereira')
-    expect(within(atencao()).queryByText('Carla Souza')).not.toBeInTheDocument()
+  it('a pílula filtra a lista', async () => {
+    const { user } = montar()
+    await linhaDaFila('Troca de óleo')
+    await user.click(within(fila()).getByRole('button', { name: /^Vencendo/ }))
+    expect(within(fila()).queryByText('Troca de óleo')).not.toBeInTheDocument()
+    expect(within(fila()).getByText('Alinhamento')).toBeInTheDocument()
   })
 
-  it('sem nada pendente, "Tudo em dia"', async () => {
+  it('quem agenda manutenção conclui ou replaneja daqui; o Operador só lê', async () => {
+    const { unmount } = montar()
+    expect(within(await linhaDaFila('Troca de óleo')).getByRole('link', { name: /^Concluir/ })).toHaveAttribute('href', '/manutencoes')
+    expect(within(await linhaDaFila('Troca de filtros')).getByRole('link', { name: /^Replanejar/ })).toBeInTheDocument()
+    unmount()
+
+    montar({ papel: 'Operador' })
+    await linhaDaFila('Troca de óleo')
+    expect(within(fila()).queryByRole('link', { name: /^Concluir/ })).not.toBeInTheDocument()
+  })
+
+  it('avisa quando a manutenção vence antes do fim da rota aberta', async () => {
+    const curta = fabricarManutencao({ id: 9, veiculoId: 2, veiculoPlaca: 'ABC1D02', tipoManutencaoNome: 'Troca de óleo', atrasada: false, kmRestantes: 40 })
     montar({
-      manutencoes: { atrasadas: 0, vencendo: 0, urgentes: [] },
-      rotas: [],
-      custoDoMes: fabricarResumoCustos({ porVeiculo: [] }),
+      manutencoes: { atrasadas: 0, vencendo: 1, urgentes: [curta] },
+      rotas: [{ ...ROTAS[1], codigoVeiculo: 2 }],
     })
-    expect(await within(atencao()).findByText('Tudo em dia')).toBeInTheDocument()
+    expect(await screen.findByText('Vai vencer no meio da rota')).toBeInTheDocument()
+    expect(fila()).toHaveTextContent('O ABC1D02 saiu para Itajaí, trajeto de 47 km, e faltam só 40 km')
   })
 
-  it('se uma das consultas falha, avisa que parte não pôde ser verificada', async () => {
+  it('sem nada atrasado nem vencendo, "Tudo em dia"', async () => {
+    montar({ manutencoes: { atrasadas: 0, vencendo: 0, urgentes: [] } })
+    expect(await within(fila()).findByText('Tudo em dia')).toBeInTheDocument()
+  })
+
+  it('se a consulta falha, diz isso em vez de "Tudo em dia"', async () => {
     montar({ manutencoesFalham: true })
-    expect(await screen.findByText('Parte das pendências não pôde ser verificada. Tente atualizar.')).toBeInTheDocument()
-    expect(within(atencao()).queryByText('Tudo em dia')).not.toBeInTheDocument()
+    expect(await within(fila()).findByText(/Erro interno\.|Não foi possível carregar as manutenções\./)).toBeInTheDocument()
+    expect(within(fila()).queryByText('Tudo em dia')).not.toBeInTheDocument()
   })
 })
 
@@ -188,17 +206,25 @@ describe('DashboardPage — rotas e ranking', () => {
   it('rotas em andamento com a estimativa do traçado e a tag da esquecida', async () => {
     montar()
     const rotas = screen.getByRole('region', { name: 'Rotas em andamento' })
-    expect(await within(rotas).findByRole('row', { name: /João Pereira/ })).toHaveTextContent('Há 3 dias')
+    expect(await within(rotas).findByRole('row', { name: /João Pereira/ })).toHaveTextContent('há 3 dias')
     expect(within(rotas).getByRole('row', { name: /Carla Souza/ })).toHaveTextContent('47 km · 48 min')
-    expect(within(rotas).getByRole('link', { name: 'Ver rotas →' })).toHaveAttribute('href', '/rotas')
+    expect(within(rotas).getByRole('link', { name: 'Ver rotas' })).toHaveAttribute('href', '/rotas')
   })
 
   it('mais de cinco rotas abertas mostram só cinco, com "Ver todas"', async () => {
     const muitas = Array.from({ length: 7 }, (_, i) => fabricarRota({ id: 100 + i, nomeMotorista: `Pessoa ${i}`, dataInicio: '2026-11-12T00:00:00' }))
     montar({ rotas: muitas })
     const rotas = screen.getByRole('region', { name: 'Rotas em andamento' })
-    expect(await within(rotas).findByRole('link', { name: 'Ver todas (7) →' })).toBeInTheDocument()
+    expect(await within(rotas).findByRole('link', { name: 'Ver todas (7)' })).toBeInTheDocument()
     expect(within(rotas).getAllByRole('row')).toHaveLength(6)
+  })
+
+  it('a rota esquecida aparece mesmo quando o servidor a manda por último', async () => {
+    const recentes = Array.from({ length: 6 }, (_, i) => fabricarRota({ id: 100 + i, nomeMotorista: `Pessoa ${i}`, dataInicio: '2026-11-12T00:00:00' }))
+    montar({ rotas: [...recentes, ROTAS[0]] })
+    const rotas = screen.getByRole('region', { name: 'Rotas em andamento' })
+    const primeira = (await within(rotas).findByRole('row', { name: /João Pereira/ }))
+    expect(within(rotas).getAllByRole('row')[1]).toBe(primeira)
   })
 
   it('sem rota aberta', async () => {
@@ -208,11 +234,12 @@ describe('DashboardPage — rotas e ranking', () => {
 
   it('o ranking mostra os veículos com custo, do maior para o menor, sem o que não custou', async () => {
     montar()
-    const ranking = screen.getByRole('region', { name: 'Veículos que mais custaram no mês' })
-    await within(ranking).findByRole('row', { name: /ABC1D01/ })
-    const linhas = within(ranking).getAllByRole('row')
-    expect(linhas.slice(1).map((l) => within(l).getAllByRole('cell')[0].textContent)).toEqual(['ABC1D01Caminhão 1', 'ABC1D02Caminhão 1'])
-    expect(within(ranking).queryByText('ABC1D03')).not.toBeInTheDocument()
+    const ranking = screen.getByRole('region', { name: 'Mais custaram no mês' })
+    await within(ranking).findByText('ABC1D01')
+    const linhas = within(ranking).getAllByRole('listitem').map((l) => l.textContent)
+    expect(linhas).toHaveLength(2)
+    expect(linhas[0]).toContain('ABC1D01')
+    expect(linhas[1]).toContain('ABC1D02')
   })
 
   it('sem custo no mês, o ranking diz isso', async () => {
@@ -227,12 +254,13 @@ describe('DashboardPage — rotas e ranking', () => {
     expect(screen.getByText(porTextoCompleto(/^Novembro de 2026$/))).toBeInTheDocument()
   })
 
-  it('"Atualizar" refaz as sete consultas', async () => {
-    const { user, custos, resumoManutencoes } = montar()
-    await esperarKpi('Custo do mês', 'R$ 12 mil')
+  it('"Atualizar" refaz as oito consultas', async () => {
+    const { user, custos, resumoManutencoes, pendentes } = montar()
+    await esperarColuna('Custo do mês', 'R$ 12.000')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Atualizar' })).toBeEnabled())
     await user.click(screen.getByRole('button', { name: 'Atualizar' }))
     await waitFor(() => expect(custos).toHaveLength(6))
     expect(resumoManutencoes).toHaveLength(2)
+    expect(pendentes).toHaveLength(2)
   })
 })

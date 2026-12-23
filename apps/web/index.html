@@ -3,10 +3,17 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+    <!-- Antes da primeira pintura, para o tema escuro não piscar em claro. A chave espelha src/lib/tema.ts. -->
+    <script>
+      try {
+        if (localStorage.getItem('frota360.tema') === 'escuro') document.documentElement.dataset.tema = 'escuro'
+      } catch {}
+    </script>
     <title>Frota360 — controle de frota por quilometragem</title>
     <meta
       name="description"

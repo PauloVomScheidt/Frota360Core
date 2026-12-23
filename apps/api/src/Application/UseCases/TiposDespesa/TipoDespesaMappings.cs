@@ -11,6 +11,7 @@ namespace Frota360.Application.UseCases.TiposDespesa
             Id = t.Id,
             Nome = t.Nome,
             Ativo = t.Ativo,
+            ExigeMotorista = t.ExigeMotorista,
             DataInclusao = t.DataInclusao
         };
     }

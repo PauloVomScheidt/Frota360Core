@@ -17,7 +17,7 @@ import {
 import { usePaginacao } from '../lib/paginacao'
 import { formatDate, formatKm } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = { nome: '', intervaloKm: '', ativo: 'true' }
 
@@ -205,7 +205,7 @@ export function TiposManutencaoPage() {
                 </select>
               </div>
             )}
-            <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               O nome é único por empresa. O intervalo é informativo: serve para sugerir a
               quilometragem no agendamento — a manutenção seguinte ainda não é gerada
               automaticamente.
@@ -214,11 +214,9 @@ export function TiposManutencaoPage() {
         </FormDialog>
       )}
 
-      <div className="mb-3">
-        <ErrorList mensagens={erroLinha} />
-      </div>
+      <ErrorList mensagens={erroLinha} />
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -255,8 +253,7 @@ export function TiposManutencaoPage() {
                       {podeCadastrar && (
                         <button
                           type="button"
-                          className="btn btn-secondary"
-                          style={{ borderRadius: 0, padding: '6px 12px', fontSize: 12 }}
+                          className="btn btn-secondary btn-p"
                           onClick={() => alternarAtivoMutation.mutate(tipo)}
                           disabled={alternarAtivoMutation.isPending}
                         >

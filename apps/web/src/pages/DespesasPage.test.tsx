@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
 import { porTextoCompleto } from '../test/consultas'
-import { fabricarDespesa, fabricarResumo, paginado } from '../test/fabricas'
+import { fabricarDespesa, fabricarResumo, fabricarTipoDespesa, paginado } from '../test/fabricas'
 import { renderizar } from '../test/renderizar'
 import { DespesasPage } from './DespesasPage'
 
@@ -140,7 +140,7 @@ describe('DespesasPage — lançar', () => {
     expect(within(dialogo).getByLabelText('Motorista (opcional)')).toHaveDisplayValue('Não atribuída')
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Pedágio')
-    await user.type(within(dialogo).getByLabelText('Valor (R$)'), '25.4')
+    await user.type(within(dialogo).getByLabelText('Valor (R$)'), '2540')
     await user.clear(within(dialogo).getByLabelText('Data'))
     await user.type(within(dialogo).getByLabelText('Data'), '2026-11-10')
     await user.click(within(dialogo).getByRole('button', { name: 'Lançar' }))
@@ -165,12 +165,44 @@ describe('DespesasPage — lançar', () => {
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2')
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'IPVA')
     await user.selectOptions(within(dialogo).getByLabelText('Motorista (opcional)'), 'João Pereira')
-    await user.type(within(dialogo).getByLabelText('Valor (R$)'), '880')
+    await user.type(within(dialogo).getByLabelText('Valor (R$)'), '88000')
     await user.type(within(dialogo).getByLabelText('Observação (opcional)'), '  parcela 1  ')
     await user.click(within(dialogo).getByRole('button', { name: 'Lançar' }))
 
     await waitFor(() => expect(criar).toHaveLength(1))
     expect(criar[0].corpo).toMatchObject({ motoristaId: 10, valor: 880, observacao: 'parcela 1' })
+  })
+
+  it('tipo que exige motorista torna o campo obrigatório; os demais o deixam opcional', async () => {
+    capturar(
+      'get',
+      '/tipodespesa',
+      responderJson([
+        fabricarTipoDespesa({ id: 1, nome: 'Pedágio' }),
+        fabricarTipoDespesa({ id: 3, nome: 'Multa de trânsito', exigeMotorista: true }),
+      ]),
+    )
+    const criar = capturar('post', '/despesa', responderJson(MULTA))
+    const { user } = montar()
+    const dialogo = await abrirNova(user)
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2')
+    await user.type(within(dialogo).getByLabelText('Valor (R$)'), '19523')
+
+    await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Multa de trânsito')
+    const motorista = within(dialogo).getByLabelText('Motorista')
+    expect(motorista).toBeRequired()
+    expect(motorista).toHaveDisplayValue('Selecione…')
+    await user.click(within(dialogo).getByRole('button', { name: 'Lançar' }))
+    expect(criar).toHaveLength(0)
+
+    await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Pedágio')
+    expect(within(dialogo).getByLabelText('Motorista (opcional)')).not.toBeRequired()
+
+    await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Multa de trânsito')
+    await user.selectOptions(motorista, 'João Pereira')
+    await user.click(within(dialogo).getByRole('button', { name: 'Lançar' }))
+    await waitFor(() => expect(criar).toHaveLength(1))
+    expect(criar[0].corpo).toMatchObject({ tipoDespesaId: 3, motoristaId: 10 })
   })
 
   it('só oferece os tipos ativos', async () => {
@@ -197,7 +229,7 @@ describe('DespesasPage — lançar', () => {
     const dialogo = await abrirNova(user)
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Pedágio')
-    await user.type(within(dialogo).getByLabelText('Valor (R$)'), '10')
+    await user.type(within(dialogo).getByLabelText('Valor (R$)'), '1000')
     await user.click(within(dialogo).getByRole('button', { name: 'Lançar' }))
 
     expect(await within(dialogo).findByText(mensagem)).toBeInTheDocument()

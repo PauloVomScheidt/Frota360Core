@@ -32,6 +32,7 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.CreateTipoDespesa
                     EmpresaId = currentUser.EmpresaId,
                     Nome = nome,
                     Ativo = true,
+                    ExigeMotorista = request.ExigeMotorista,
                     DataInclusao = DateTime.Now
                 });
 

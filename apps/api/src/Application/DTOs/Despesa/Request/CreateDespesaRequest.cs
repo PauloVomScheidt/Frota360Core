@@ -11,7 +11,7 @@ namespace Frota360.Application.DTOs.Despesa.Request
         public int TipoDespesaId { get; set; }
 
         /// <summary>
-        /// Opcional — multa tem dono, IPVA não. Quando informado, é resolvido por
+        /// Opcional, salvo quando o tipo tem <c>ExigeMotorista</c> (RN21). Quando informado, é resolvido por
         /// <c>GetMotoristaByIdAsync</c>, que filtra empresa e role.
         /// </summary>
         public int? MotoristaId { get; set; }

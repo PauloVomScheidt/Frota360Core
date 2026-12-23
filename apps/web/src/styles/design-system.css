@@ -1,55 +1,86 @@
-
-
 :root {
-  /* O painel e SO CLARO: nao ha nenhum bloco prefers-color-scheme nesta folha, e os
-     tokens abaixo sao valores fixos. Declarar isso e o que impede que um usuario com o
-     sistema em modo escuro veja controles pintados pelo navegador com o esquema dele —
-     calendario do <input type="date">, barras de rolagem, e principalmente o
-     gmp-place-autocomplete, que trocava para o tema escuro do Google e virava texto
-     preto sobre fundo preto no meio do formulario de rota.
-     Ao adicionar modo escuro de verdade um dia, esta linha e a primeira a sair. */
   color-scheme: light;
 
-  --color-bg: #fdfaf6;
-  --color-surface: #f2ede4;
-  --color-text: #201e1d;
-  --color-accent: #1f3a5f;
-  --color-accent-2: #1f3a5f;
-  --color-danger: #a03123;
-  --color-divider: color-mix(in srgb, #201e1d 40%, transparent);
+  /* superfícies, de trás para a frente */
+  --color-fundo: #efefee;
+  --color-bg: #ffffff;
+  --color-surface: #f4f4f3;
+  --color-card: #ffffff;
+  --color-detalhe: #f6f6f5;
+  --color-selecao: #ececea;
+  --color-trilho: #eeeeec;
+  --color-bloco-forte: #e6e6e4;
 
-  /* Estado. A cor diz a consequencia, nao a entidade: azul acontece agora, verde
-     terminou bem, ambar pede atencao, vermelho falhou, cinza nao tem estado.
-     O mapeamento completo esta em docs/contexto-web.md (Design system). */
-  --color-success: #2e5c42;
-  --color-success-bg: #e3ece5;
-  --color-warning: #7a5312;
-  --color-warning-bg: #f6ecd8;
-  --color-danger-bg: color-mix(in srgb, #a03123 12%, transparent);
+  /* linhas */
+  --color-divider: #e6e6e4;
+  --color-linha: #ebebea;
+  --color-contorno: #c9c9c6;
+  --color-contorno-suave: #dededc;
 
-  --color-neutral-100: #f8f5f0;
-  --color-neutral-200: #ece7dd;
-  --color-neutral-300: #d9d2c4;
-  --color-neutral-400: #bcb3a1;
-  --color-neutral-500: #9c9384;
-  --color-neutral-600: #7d7568;
-  --color-neutral-700: #605a4f;
-  --color-neutral-800: #443f37;
-  --color-neutral-900: #2d2a24;
+  /* texto */
+  --color-text: #17181a;
+  --color-text-2: #4a4c52;
+  --color-text-muted: #63656b;
+  --color-link: #1d467f;
 
-  --color-accent-100: #e7ecf1;
-  --color-accent-200: #c7d3e0;
-  --color-accent-300: #9ab0c7;
-  --color-accent-400: #5c7896;
-  --color-accent-500: #1f3a5f;
-  --color-accent-600: #182f4c;
-  --color-accent-700: #12253b;
-  --color-accent-800: #0c1a2a;
-  --color-accent-900: #080f1a;
+  /* botão principal: preto no claro, claro no escuro */
+  --color-acao: #17181a;
+  --color-acao-texto: #ffffff;
+  --color-marca-bloco: #17181a;
 
-  --font-heading: 'Archivo', system-ui, sans-serif;
-  --font-heading-weight: 800;
-  --font-body: 'Archivo', system-ui, sans-serif;
+  /* acento */
+  --color-accent: #1f4a85;
+  --color-accent-2: #1f4a85;
+  --color-accent-100: #e3eaf4;
+  --color-accent-200: #c9d6e7;
+  --color-accent-300: #afc6e0;
+  --color-accent-400: #4a7ab5;
+  --color-accent-500: #1f4a85;
+  --color-accent-600: #1d467f;
+  --color-accent-700: #1a3c6c;
+  --color-accent-800: #16335c;
+  --color-accent-900: #142f56;
+
+  /* gráfico de custo: combustível, manutenção, despesas */
+  --grafico-1: #16335c;
+  --grafico-2: #4a7ab5;
+  --grafico-3: #afc6e0;
+
+  /* estado: texto, fundo da pílula e barra */
+  --color-success: #146b38;
+  --color-success-bg: #e2f3e9;
+  --color-success-texto: #177a41;
+  --color-warning: #8a5300;
+  --color-warning-bg: #fcefd9;
+  --color-warning-aviso: #5f3a00;
+  --color-warning-barra: #eba53a;
+  --color-danger: #b3261e;
+  --color-danger-bg: #fce8e6;
+  --color-danger-barra: #c9342a;
+  --color-emdia: #c9d6e7;
+
+  --color-neutral-100: #f6f6f5;
+  --color-neutral-200: #ececea;
+  --color-neutral-300: #dededc;
+  --color-neutral-400: #c9c9c6;
+  --color-neutral-500: #8b8d93;
+  --color-neutral-600: #63656b;
+  --color-neutral-700: #4a4c52;
+  --color-neutral-800: #2b2d33;
+  --color-neutral-900: #17181a;
+
+  /* painel azul da landing e do login: não inverte com o tema */
+  --color-hero: #142f56;
+  --color-hero-texto: #ffffff;
+  --color-hero-texto-2: #d3deec;
+  --color-marca-destaque: #8bb3e3;
+
+  --color-veu: rgb(8 9 11 / 0.58);
+
+  --font-heading: 'Instrument Sans', system-ui, sans-serif;
+  --font-heading-weight: 600;
+  --font-body: 'Instrument Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
 
   --space-1: 4px;
   --space-2: 8px;
@@ -58,22 +89,93 @@
   --space-6: 24px;
   --space-8: 32px;
 
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-lg: 0px;
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 18px;
+  --radius-bloco: 22px;
+  --radius-painel: 26px;
+  --radius-pilula: 999px;
 
-  --shadow-sm: 0 1px 2px color-mix(in srgb, #2d2b2b 14%, transparent);
-  --shadow-md: 0 3px 10px color-mix(in srgb, #2d2b2b 16%, transparent);
-  --shadow-lg: 0 12px 32px color-mix(in srgb, #2d2b2b 22%, transparent);
+  --shadow-sm: none;
+  --shadow-md: 0 3px 10px rgb(8 9 11 / 0.08);
+  --shadow-lg: 0 12px 32px rgb(8 9 11 / 0.18);
+}
+
+:root[data-tema='escuro'] {
+  color-scheme: dark;
+
+  --color-fundo: #0e0f11;
+  --color-bg: #16171a;
+  --color-surface: #1e1f23;
+  --color-card: #26272c;
+  --color-detalhe: #1e1f23;
+  --color-selecao: #373940;
+  --color-trilho: #3b3d44;
+  --color-bloco-forte: #1b1c20;
+
+  --color-divider: #36383e;
+  --color-linha: #34363c;
+  --color-contorno: #5b5e67;
+  --color-contorno-suave: #4a4d55;
+
+  --color-text: #f3f3f1;
+  --color-text-2: #c6c8ce;
+  --color-text-muted: #abadb5;
+  --color-link: #a3c5f2;
+
+  --color-acao: #f3f3f1;
+  --color-acao-texto: #17181a;
+  --color-marca-bloco: #2b2d33;
+
+  /* a rampa inverte: 100 continua sendo fundo e 700 continua sendo texto */
+  --color-accent: #6fa3e3;
+  --color-accent-2: #6fa3e3;
+  --color-accent-100: #22364f;
+  --color-accent-200: #4d6789;
+  --color-accent-300: #d3e2f4;
+  --color-accent-400: #8bb3e3;
+  --color-accent-500: #6fa3e3;
+  --color-accent-600: #a3c5f2;
+  --color-accent-700: #bad3f1;
+  --color-accent-800: #d3e2f4;
+  --color-accent-900: #e6eefa;
+
+  --grafico-1: #4c80c2;
+  --grafico-2: #8bb3e3;
+  --grafico-3: #d3e2f4;
+
+  --color-success: #97e2b5;
+  --color-success-bg: #1c3e2b;
+  --color-success-texto: #6bd797;
+  --color-warning: #f5bd68;
+  --color-warning-bg: #3d2f17;
+  --color-warning-aviso: #f8dcab;
+  --color-danger: #ff938a;
+  --color-danger-bg: #432320;
+  --color-danger-barra: #f0584c;
+  --color-emdia: #4d6789;
+
+  --color-neutral-100: #1e1f23;
+  --color-neutral-200: #373940;
+  --color-neutral-300: #4a4d55;
+  --color-neutral-400: #5b5e67;
+  --color-neutral-500: #8b8d93;
+  --color-neutral-600: #abadb5;
+  --color-neutral-700: #c6c8ce;
+  --color-neutral-800: #dededc;
+  --color-neutral-900: #f3f3f1;
+
+  --color-hero: #152f54;
+  --color-hero-texto-2: #cbd9eb;
 }
 
 body {
   margin: 0;
-  background: var(--color-bg);
+  background: var(--color-fundo);
   color: var(--color-text);
   font-family: var(--font-body);
   font-size: 15px;
-  line-height: 1.55;
+  line-height: 1.4;
   font-weight: 400;
 }
 
@@ -82,64 +184,152 @@ body {
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   font-weight: var(--font-heading-weight);
-  line-height: 1.12;
-  letter-spacing: -0.015em;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
   margin: 0 0 var(--space-2);
 }
-h1 { font-size: 42px; }
-h2 { font-size: 32px; }
-h3 { font-size: 25px; }
-h4 { font-size: 20px; }
-h5 { font-size: 16px; }
-h6 { font-size: 13px; letter-spacing: 0.08em; text-transform: uppercase; }
+h1 { font-size: 27px; letter-spacing: -0.02em; }
+h2, h3 { font-size: 18px; }
+h4, h5, h6 { font-size: 16px; }
 p { margin: 0 0 var(--space-3); }
-a { color: var(--color-accent); text-underline-offset: 3px; }
+a { color: var(--color-link); text-underline-offset: 3px; }
 img { display: block; max-width: 100%; }
+strong, b { font-weight: 600; }
 
-.text-muted { color: color-mix(in srgb, var(--color-text) 55%, transparent); }
+.text-muted { color: var(--color-text-muted); }
+.placa, .odometro { font-family: var(--font-mono); }
+.placa { font-size: 14px; }
 :focus { outline: none; }
 :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 ::selection { background: color-mix(in srgb, var(--color-accent) 30%, transparent); }
 
+/* — superfícies — painel branco → bloco cinza → card branco */
+.bloco {
+  background: var(--color-surface);
+  border-radius: var(--radius-bloco);
+  padding: 6px;
+}
+.bloco-cabecalho {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  min-height: 50px; padding: 5px 8px 9px 14px;
+}
+.bloco-cabecalho > :is(h2, h3) { margin: 0; }
+.bloco-nota { margin: 0; padding: 12px 14px 8px; color: var(--color-text-2); }
+.card {
+  min-width: 0;
+  background: var(--color-card);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+}
+/* O anel faz o papel do bloco quando o card não tem título: mesma moldura sem um elemento a mais. */
+.card-solto {
+  margin: 6px;
+  box-shadow: 0 0 0 6px var(--color-surface);
+}
+.card-rolavel { overflow-x: auto; }
+.celula-endereco { min-width: 210px; }
+@media (min-width: 900px) {
+  .coluna-fixa { position: sticky; right: 0; background: var(--color-card); }
+}
+.card-filtros {
+  display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px;
+  padding: 18px;
+}
+.aviso {
+  margin: 0; padding: 14px 16px; border-radius: var(--radius-md);
+  background: var(--color-warning-bg); color: var(--color-warning-aviso);
+}
+.aviso-info { background: var(--color-accent-100); color: var(--color-accent-700); }
+
+/* — resumo em colunas — os indicadores do topo das telas */
+.resumo { overflow: hidden; }
+.resumo-grade {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  margin: -1px 0 0 -1px;
+}
+.resumo-grade-estreita { grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); }
+.resumo-coluna {
+  min-width: 0; padding: 20px 22px 22px;
+  border: solid var(--color-divider); border-width: 1px 0 0 1px;
+}
+.resumo-rotulo { display: flex; align-items: center; gap: 9px; color: var(--color-text-2); font-weight: 500; }
+.resumo-valor { font-size: 34px; font-weight: 600; letter-spacing: -0.03em; line-height: 1.3; }
+.resumo-valor > small { font-size: inherit; font-weight: 500; color: var(--color-text-muted); }
+.resumo-detalhe { color: var(--color-text-muted); }
+.resumo-itens {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px;
+  margin: 12px 0 0;
+}
+.resumo-itens dt { color: var(--color-text-muted); font-size: 14px; }
+.resumo-itens dd { margin: 0; font-size: 17px; font-weight: 600; }
+.ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.amostra { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+
+/* — barras — */
+.barra { height: 8px; border-radius: 4px; background: var(--color-trilho); overflow: hidden; }
+.barra-alta { height: 10px; border-radius: 5px; }
+.barra > span { display: block; height: 100%; border-radius: inherit; }
+
 /* — buttons — */
 .btn {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  cursor: pointer; text-decoration: none;
-  font-family: var(--font-heading); font-weight: var(--font-heading-weight);
-  font-size: 14px; line-height: 1.2; color: var(--color-text);
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  cursor: pointer; text-decoration: none; white-space: nowrap;
+  font-family: var(--font-heading); font-weight: 500;
+  font-size: 15px; line-height: 1.2; color: var(--color-text);
   background: transparent; border: 1px solid transparent;
-  padding: var(--space-2) calc(var(--space-3) * 1.2);
-  border-radius: var(--radius-md);
+  min-height: 46px; padding: 0 20px;
+  border-radius: var(--radius-pilula);
 }
-.btn svg { display: block; }
+.btn svg { display: block; flex: none; }
 .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.btn-primary { background: var(--color-accent); color: var(--color-bg); }
-.btn-primary:hover { background: var(--color-accent-600); }
-.btn-primary:active { background: var(--color-accent-700); }
-.btn-secondary { border-color: var(--color-divider); }
-.btn-secondary:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
-.btn-secondary:active { background: color-mix(in srgb, var(--color-text) 14%, transparent); }
-.btn-icon { width: 36px; height: 36px; padding: 0; }
-.btn-icon:hover { background: color-mix(in srgb, var(--color-text) 7%, transparent); }
+.btn-p { min-height: 42px; padding: 0 18px; }
+.btn-primary { background: var(--color-acao); color: var(--color-acao-texto); }
+.btn-primary:hover { background: color-mix(in srgb, var(--color-acao) 86%, var(--color-bg)); }
+.btn-primary:active { background: color-mix(in srgb, var(--color-acao) 76%, var(--color-bg)); }
+.btn-secondary { border-color: var(--color-contorno-suave); background: var(--color-card); }
+.btn-secondary:hover { background: var(--color-selecao); }
+.btn-secondary:active { background: var(--color-trilho); }
+.btn-icon { width: 44px; min-height: 44px; padding: 0; color: var(--color-text-2); }
+.btn-icon:hover { background: var(--color-selecao); }
 .btn-danger { background: var(--color-danger); color: var(--color-bg); }
-.btn-danger:hover { background: color-mix(in srgb, var(--color-danger) 85%, #000); }
+.btn-danger:hover { background: color-mix(in srgb, var(--color-danger) 85%, var(--color-text)); }
 /* ação destrutiva discreta: só ganha a cor de perigo no hover/foco */
 .btn-icon-danger:hover, .btn-icon-danger:focus-visible { color: var(--color-danger); }
+/* texto clicável no meio de uma tabela: abre o detalhe da linha */
+.btn-texto {
+  padding: 0; border: 0; background: transparent; font: inherit; font-weight: 600; text-align: left;
+  color: var(--color-text); cursor: pointer;
+  text-decoration: underline; text-decoration-color: var(--color-contorno); text-underline-offset: 4px;
+}
+.btn-texto:hover { color: var(--color-link); text-decoration-color: currentColor; }
+
+/* — pílulas agrupadas — filtro por situação e seletor de tema */
+.filtro-pilulas { display: flex; flex-wrap: wrap; gap: 4px; }
+.filtro-pilulas > button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+  min-height: 40px; padding: 0 15px; border: 0; border-radius: var(--radius-pilula);
+  background: transparent; color: var(--color-text); font: inherit; font-weight: 500; cursor: pointer;
+}
+.filtro-pilulas > button:hover { background: var(--color-selecao); }
+.filtro-pilulas > button[aria-pressed='true'] { background: var(--color-acao); color: var(--color-acao-texto); }
+.filtro-pilulas-solto { padding: 4px; border-radius: 26px; background: var(--color-surface); }
+.seletor-tema { flex: none; flex-wrap: nowrap; gap: 2px; padding: 3px; border-radius: 23px; background: var(--color-card); }
+.seletor-tema > button { width: 44px; padding: 0; }
 
 /* — forms — */
-.field > label {
-  display: block; font-size: 12px; margin-bottom: 5px;
-  color: color-mix(in srgb, var(--color-text) 70%, transparent);
-}
+.field > label { display: block; margin-bottom: 6px; font-weight: 500; }
 .input {
-  width: 100%; min-height: 36px; padding: 6px 10px; font: inherit;
-  font-size: 14px; color: var(--color-text); caret-color: var(--color-accent);
-  background: var(--color-surface);
-  border: 1px solid var(--color-divider); border-radius: var(--radius-md);
+  width: 100%; min-height: 46px; padding: 6px 16px; font: inherit;
+  font-size: 16px; color: var(--color-text); caret-color: var(--color-accent);
+  background: var(--color-card);
+  border: 1px solid var(--color-contorno); border-radius: var(--radius-md);
 }
-.input:hover { border-color: color-mix(in srgb, var(--color-text) 45%, transparent); }
+.input:hover { border-color: var(--color-text-muted); }
 .input:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
-.input::placeholder { color: color-mix(in srgb, var(--color-text) 40%, transparent); }
+.input:disabled { color: var(--color-text-muted); background: var(--color-detalhe); }
+.input::placeholder { color: var(--color-text-muted); opacity: 1; }
+.input-compacto { width: auto; min-height: 40px; padding: 4px 12px; font-size: 15px; }
 
 /* — autocomplete de endereço (Places API New) —
    O gmp-place-autocomplete tem shadow root FECHADO: nao da para inspecionar nem estilizar
@@ -150,33 +340,33 @@ img { display: block; max-width: 100%; }
    por --gmp-mat-color-outline: transparent — estilizar so o ::part(input) produz tres
    caixas soltas lado a lado, com a lupa fora do campo.
 
-   A altura vai no host E no ::part(input): sem a segunda o campo fica com 50px contra os
-   36px de todo .input do painel. */
+   A altura vai no host E no ::part(input): sem a segunda o campo cresce alem dos 46px de
+   todo .input do painel. */
 .campo-endereco {
-  /* ⚠️ O color-scheme PRECISA ser repetido aqui, no host — o `light` do :root nao basta.
-     O elemento declara o proprio color-scheme no :host dele, e declaracao propria vence
-     valor herdado. Sem esta linha, com o sistema em modo escuro o widget troca para o
-     tema escuro do Google: a lista de sugestoes fica preta e o --gmp-mat-color-on-surface
-     abaixo (o quase-preto do painel) vira texto preto sobre fundo preto. */
+  /* ⚠️ O color-scheme PRECISA ser repetido aqui, no host: o elemento declara o proprio no
+     :host dele, e declaracao propria vence valor herdado. Sem estas linhas o widget segue o
+     tema do SISTEMA, e o texto some quando ele diverge do tema escolhido no app. */
   color-scheme: light;
-  display: block; width: 100%; height: 36px; padding: 0;
-  background: var(--color-surface);
-  border: 1px solid var(--color-divider); border-radius: 0;
-  --gmp-mat-color-surface: transparent;
+  display: block; width: 100%; height: 46px; padding: 0;
+  background: var(--color-card);
+  border: 1px solid var(--color-contorno); border-radius: var(--radius-md);
+  --gmp-mat-color-surface: var(--color-card);
   --gmp-mat-color-outline: transparent;
   --gmp-mat-color-on-surface: var(--color-text);
+  --gmp-mat-color-on-surface-variant: var(--color-text-muted);
   --gmp-mat-color-primary: var(--color-accent);
 }
+:root[data-tema='escuro'] .campo-endereco { color-scheme: dark; }
 .campo-endereco::part(input) {
-  width: 100%; height: 34px; min-height: 0; box-sizing: border-box;
-  padding: 0 8px; font: inherit; font-size: 14px; color: var(--color-text);
+  width: 100%; height: 44px; min-height: 0; box-sizing: border-box;
+  padding: 0 8px; font: inherit; font-size: 16px; color: var(--color-text);
   border: 0; background: transparent; box-shadow: none; border-radius: 0;
 }
 /* ⚠️ O contorno da lista de sugestoes e box-shadow, NAO border: a lista tem width 100%, e
    1px de borda a faz transbordar o .dialog-corpo e acender uma barra de rolagem
    horizontal no diálogo inteiro. box-shadow nao ocupa layout. */
 .campo-endereco::part(prediction-list) {
-  border: 0; border-radius: 0;
+  border: 0; border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 1px var(--color-divider);
 }
 
@@ -184,90 +374,55 @@ img { display: block; max-width: 100%; }
    Altura fixa porque o contêiner do Google precisa de um valor resolvido: dentro do
    .dialog-corpo, que e o trecho rolavel, uma altura percentual colapsaria para zero. */
 .mapa-rota {
-  /* Altura fixa, mas proporcional: num notebook de 620px o mapa de 260px ocupava quase
-     todo o diálogo (que para em 85vh), empurrando motorista e veículo para fora da vista. */
   width: 100%; height: clamp(170px, 30vh, 260px);
-  border: 1px solid var(--color-divider);
+  border: 1px solid var(--color-divider); border-radius: var(--radius-md); overflow: hidden;
   background: var(--color-surface);
 }
 
 /* resumo do trajeto, logo abaixo do mapa */
-.trajeto-resumo {
-  margin: 6px 0 0; font-size: 14px; color: var(--color-text);
-}
-.trajeto-nota { color: color-mix(in srgb, var(--color-text) 55%, transparent); }
+.trajeto-resumo { margin: 6px 0 0; color: var(--color-text); }
+.trajeto-nota { color: var(--color-text-muted); }
 
 /* Aviso do trajeto: o calculo e opcional, entao a falha e ATENCAO (ambar), nao erro
    (vermelho) — a rota continua podendo ser salva. Ver docs/contexto-web.md §8.1. */
 .trajeto-aviso {
-  margin: 0; padding: 8px 10px; font-size: 13px;
-  color: var(--color-warning); background: var(--color-warning-bg);
-  border-left: 3px solid currentColor;
+  margin: 0; padding: 12px 16px; border-radius: var(--radius-md);
+  color: var(--color-warning-aviso); background: var(--color-warning-bg);
 }
 
-/* variante usada no login: só a linha de baixo */
-.input-underline {
-  border-radius: 0;
-  background: transparent;
-  border-width: 0 0 1px 0;
-}
-.input-underline:focus-visible { border-color: var(--color-accent); }
-
-/* — tags —
-   A barra lateral saturada e o que chama o olho numa tabela longa, sem que o fundo
-   precise gritar. A barra sai de currentColor, entao cada variante so define o par
-   cor/fundo. A landing reaproveita esta classe direto dentro de um `Dispositivo`
-   (ver docs/contexto-web.md §3.1) — nao tem uma etiqueta propria. */
+/* — tags — cada variante só define o par cor/fundo */
 .tag {
   display: inline-flex; align-items: center;
-  font-size: 11px; font-weight: 600;
-  letter-spacing: 0.08em; text-transform: uppercase;
-  padding: 3px 9px;
-  border-left: 3px solid currentColor;
+  font-size: 14px; font-weight: 500; line-height: 1.3;
+  padding: 4px 11px; border-radius: var(--radius-pilula);
   white-space: nowrap;
 }
-.tag-accent { background: var(--color-accent-100); color: var(--color-accent); }
+.tag-accent { background: var(--color-accent-100); color: var(--color-accent-700); }
 .tag-success { background: var(--color-success-bg); color: var(--color-success); }
 .tag-warning { background: var(--color-warning-bg); color: var(--color-warning); }
 .tag-danger { background: var(--color-danger-bg); color: var(--color-danger); }
-/* neutral-200 e nao 100: o 100 (#f8f5f0) some sobre o papel (#fdfaf6). */
 .tag-neutral { background: var(--color-neutral-200); color: var(--color-neutral-700); }
 
-/* — navigation — */
-.nav {
-  display: flex; align-items: center; gap: var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 2px solid var(--color-divider);
-  background: var(--color-bg);
-}
-.nav-brand {
-  font-family: var(--font-heading); font-weight: var(--font-heading-weight);
-  font-size: 18px;
-}
-.nav a { color: inherit; text-decoration: none; font-size: 14px; }
-.nav a:hover, .nav a[aria-current='page'] { color: var(--color-accent); }
-
 /* — tables — */
-.table { width: 100%; border-collapse: collapse; font-size: 14px; }
-.table th {
-  text-align: left; font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
-  padding: var(--space-2); border-bottom: 2px solid var(--color-divider);
+.table { width: 100%; border-collapse: separate; border-spacing: 0; }
+.table th, .table td {
+  text-align: left; padding: 13px 10px; font-weight: 400;
+  border-top: 1px solid var(--color-linha);
 }
-.table td {
-  padding: var(--space-2);
-  border-bottom: 1px solid var(--color-divider);
-}
-.table tbody tr:hover { background: color-mix(in srgb, var(--color-text) 4%, transparent); }
+.table thead th { border-top: 0; font-size: 14px; color: var(--color-text-muted); white-space: nowrap; }
+.table :is(th, td):first-child { padding-left: 18px; }
+.table :is(th, td):last-child { padding-right: 18px; }
+.table tbody tr:hover { background: var(--color-detalhe); }
+.table tbody tr:hover .coluna-fixa { background: var(--color-detalhe); }
 
-/* — dialog (confirmação de exclusão) — elemento <dialog> nativo: o navegador cuida do
-   posicionamento centralizado e da trava de foco, aqui só o visual do próprio painel e
-   do véu por trás (::backdrop, o equivalente nativo do antigo .dialog-backdrop). */
+/* — dialog — elemento <dialog> nativo: o navegador cuida da trava de foco, aqui só o
+   visual e o véu por trás. */
 .dialog {
-  width: min(440px, calc(100vw - 2rem)); max-height: 85vh;
-  display: flex; flex-direction: column; gap: var(--space-3);
-  padding: var(--space-6); border-radius: var(--radius-lg);
-  background: var(--color-bg); border: 1px solid var(--color-divider);
+  width: min(440px, calc(100vw - 2rem)); max-width: none; max-height: 85vh;
+  display: flex; flex-direction: column; gap: 14px;
+  padding: 26px; border-radius: var(--radius-painel);
+  color: var(--color-text);
+  background: var(--color-card); border: 1px solid var(--color-divider);
   box-shadow: var(--shadow-lg);
   /* ⚠️ O centramento do <dialog> modal é do navegador e sai de `inset: 0` + `margin: auto`
      na folha do UA — mas o preflight do Tailwind v4 zera `margin` em `*`, `<dialog>`
@@ -275,34 +430,160 @@ img { display: block; max-width: 100%; }
   inset: 0;
   margin: auto;
 }
-.dialog::backdrop {
-  background: color-mix(in srgb, var(--color-accent-900) 55%, transparent);
-}
+.dialog::backdrop { background: var(--color-veu); }
+.dialog-cabecalho { padding-right: 44px; }
+.dialog-fechar { position: absolute; top: 18px; right: 18px; }
 .dialog-title {
   font-family: var(--font-heading); font-weight: var(--font-heading-weight);
-  font-size: 20px; line-height: 1.15; margin: 0;
+  font-size: 23px; letter-spacing: -0.02em; line-height: 1.25; margin: 0;
 }
-.dialog-body { margin: 0; font-size: 14px; color: color-mix(in srgb, var(--color-text) 75%, transparent); }
-.dialog-actions { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: var(--space-2); }
+.dialog-body { margin: 4px 0 0; color: var(--color-text-2); }
+.dialog-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 10px; padding-top: 4px; }
+.dialog-rodape { margin-right: auto; font-weight: 600; }
 
 /* O unico trecho rolavel do dialogo: titulo e acoes ficam fixos quando o formulario
    passa dos 85vh. `min-height: 0` e o que permite o filho de um flex encolher abaixo
-   do proprio conteudo — sem ele o overflow nunca chega a acontecer. */
+   do proprio conteudo — sem ele o overflow nunca chega a acontecer. A margem negativa
+   da folga ao anel de foco, que o overflow recortaria. */
 .dialog-corpo {
-  display: flex; flex-direction: column; gap: var(--space-6);
+  display: flex; flex-direction: column; gap: 20px;
   overflow-y: auto; min-height: 0;
+  margin: 0 -4px; padding: 2px 4px;
 }
-.dialog-secao-titulo {
-  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase; font-weight: 600;
-  color: color-mix(in srgb, var(--color-text) 60%, transparent);
-  margin: 0 0 var(--space-3); padding-bottom: var(--space-2);
-  border-bottom: 1px solid var(--color-divider);
-}
+.dialog-secao-titulo { margin: 0 0 12px; font-size: 16px; }
 /* auto-fit + minmax da 3 colunas no dialogo de cadastro (760px) e colapsa sozinho
    para 1 no celular — sem media query e sem largura fixa por campo. */
 .dialog-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: var(--space-4); align-items: end;
 }
 /* Observacao, avisos e notas explicativas ocupam a linha inteira. */
 .campo-largo { grid-column: 1 / -1; }
+
+/* — casca do painel — */
+.casca { display: flex; gap: 14px; min-height: 100vh; padding: 14px; }
+.casca-menu {
+  position: sticky; top: 14px; flex: none;
+  display: flex; flex-direction: column; gap: 6px;
+  width: 256px; height: calc(100vh - 28px); padding: 4px;
+}
+.casca-menu-recolhido { width: 56px; }
+.casca-menu-lista {
+  flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin;
+  scrollbar-color: var(--color-contorno-suave) transparent;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.casca-conteudo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.casca-topo { display: flex; align-items: center; justify-content: flex-end; gap: 10px; min-height: 46px; }
+.casca-painel {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 18px;
+  padding: 26px; border-radius: var(--radius-painel); background: var(--color-bg);
+}
+.casca-abrir, .casca-veu { display: none; }
+
+.menu-categoria {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 40px; padding: 0 12px 0 16px;
+  border: 0; border-radius: 20px; background: transparent; color: var(--color-text-2);
+  font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.menu-item {
+  position: relative; display: flex; align-items: center; gap: 14px;
+  min-height: 42px; padding: 0 12px 0 16px; border-radius: 21px;
+  color: var(--color-text); font-weight: 500; text-decoration: none;
+}
+.menu-item + .menu-item { margin-top: 2px; }
+.menu-item:hover, .menu-categoria:hover { background: var(--color-selecao); }
+.menu-item[aria-current='page'] { background: var(--color-card); font-weight: 600; }
+.casca-menu-recolhido .menu-item { justify-content: center; padding: 0; }
+.menu-contador {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; height: 24px; margin-left: auto; padding: 0 6px; border-radius: 12px;
+  background: var(--color-danger); color: var(--color-bg); font-size: 13px; font-weight: 600;
+}
+.casca-menu-recolhido .menu-contador {
+  position: absolute; top: 0; right: 0; min-width: 18px; height: 18px; padding: 0 4px;
+}
+.menu-usuario {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 4px;
+  border-radius: 24px; color: inherit; text-decoration: none; line-height: 1.3;
+}
+.menu-usuario:hover { background: var(--color-selecao); }
+.avatar {
+  flex: none; display: flex; align-items: center; justify-content: center; width: 40px; height: 40px;
+  border-radius: 50%; background: var(--color-accent-100); color: var(--color-accent-700); font-weight: 600;
+}
+.marca-bloco {
+  flex: none; display: flex; align-items: center; justify-content: center;
+  width: 48px; height: 48px; border-radius: var(--radius-md); background: var(--color-marca-bloco);
+}
+
+.lancar { position: relative; }
+.lancar-lista {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 30;
+  display: flex; flex-direction: column; min-width: 220px; padding: 6px;
+  border: 1px solid var(--color-divider); border-radius: var(--radius-lg);
+  background: var(--color-card); box-shadow: var(--shadow-lg);
+}
+.lancar-lista a {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 14px;
+  border-radius: 12px; color: var(--color-text); font-weight: 500; text-decoration: none;
+}
+.lancar-lista a:hover { background: var(--color-selecao); }
+
+@media (max-width: 899px) {
+  .casca { padding: 10px; }
+  .casca-abrir { display: inline-flex; margin-right: auto; background: var(--color-card); }
+  .casca-menu {
+    position: fixed; inset: 0 auto 0 0; z-index: 40;
+    width: min(300px, 86vw); height: auto; padding: 14px;
+    background: var(--color-fundo); box-shadow: var(--shadow-lg);
+    visibility: hidden; transform: translateX(-100%);
+    transition: transform 180ms ease, visibility 180ms;
+  }
+  /* Sem atraso na visibilidade ao abrir: elemento ainda oculto não recebe o foco. */
+  .casca-menu[data-aberto='true'] { visibility: visible; transform: none; transition: transform 180ms ease; }
+  .casca-veu {
+    display: block; position: fixed; inset: 0; z-index: 35; border: 0; padding: 0;
+    background: var(--color-veu);
+  }
+  .casca-painel { padding: 18px 14px; border-radius: var(--radius-bloco); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .casca-menu, .casca-menu[data-aberto='true'] { transition: none; }
+}
+@media (max-width: 599px) {
+  .dialog { padding: 20px 18px; }
+  .resumo-coluna { padding: 16px 18px 18px; }
+}
+
+/* — telas de acesso — */
+.acesso { display: flex; gap: 14px; min-height: 100vh; padding: 14px; font-size: 16px; line-height: 1.45; }
+.acesso-marca {
+  position: relative; overflow: hidden; flex: 1.1 1 0; min-width: 0;
+  display: flex; flex-direction: column; gap: 52px;
+  padding: 36px 40px; border-radius: 32px; background: var(--color-hero); color: var(--color-hero-texto);
+}
+.acesso-marca > a { position: relative; width: max-content; }
+.acesso-frase {
+  position: relative; margin: 0; max-width: 12ch;
+  font-size: clamp(38px, 4.6vw, 66px); font-weight: 600; letter-spacing: -0.045em; line-height: 1.02;
+}
+.acesso-arte { position: absolute; left: 0; bottom: 0; width: 100%; height: 58%; }
+.acesso-area { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; padding: 14px 26px 26px; }
+.acesso-formulario {
+  flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 20px;
+  width: 100%; margin: 0 auto; padding: 32px 0;
+}
+.acesso-formulario h1 { margin: 0; font-size: 40px; letter-spacing: -0.04em; line-height: 1.05; }
+.acesso-formulario .input { min-height: 52px; }
+.acesso-formulario .btn { min-height: 54px; font-size: 17px; font-weight: 600; }
+.acesso-voltar { display: flex; align-items: center; gap: 6px; width: fit-content; font-weight: 600; text-decoration: none; }
+.acesso-voltar:hover { text-decoration: underline; }
+.acesso-rodape { padding-top: 20px; border-top: 1px solid var(--color-divider); color: var(--color-text-2); }
+@media (max-width: 820px) {
+  .acesso { flex-direction: column; }
+  .acesso-marca { flex: none; min-height: 112px; padding: 18px 20px; border-radius: var(--radius-painel); }
+  .acesso-frase, .acesso-arte { display: none; }
+  .acesso-area { flex: 1; padding: 8px 14px 24px; }
+  .acesso-formulario { justify-content: flex-start; padding: 18px 0 28px; }
+}

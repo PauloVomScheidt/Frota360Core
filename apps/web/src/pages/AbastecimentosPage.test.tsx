@@ -56,7 +56,7 @@ async function abrirNovo(user: UserEvent) {
   return screen.getByRole('dialog', { name: 'Novo abastecimento' })
 }
 
-async function preencherAbastecimento(user: UserEvent, dialogo: HTMLElement, litros = '40', valorLitro = '6.1') {
+async function preencherAbastecimento(user: UserEvent, dialogo: HTMLElement, litros = '40', valorLitro = '610') {
   const campo = (rotulo: string) => within(dialogo).getByLabelText(rotulo)
   await user.selectOptions(campo('Combustível'), 'Diesel S10')
   await user.type(campo('Litros'), litros)
@@ -139,7 +139,7 @@ describe('AbastecimentosPage — valor total', () => {
 
     expect(total).toHaveAttribute('readonly')
     await user.type(within(dialogo).getByLabelText('Litros'), '48.5')
-    await user.type(within(dialogo).getByLabelText('Valor do litro (R$)'), '6.19')
+    await user.type(within(dialogo).getByLabelText('Valor do litro (R$)'), '619')
     expect(normalizar((total as HTMLInputElement).value)).toBe('R$ 300,22')
 
     await user.type(total, '999')
@@ -150,7 +150,7 @@ describe('AbastecimentosPage — valor total', () => {
     const { user } = montar()
     const dialogo = await abrirNovo(user)
     await user.type(within(dialogo).getByLabelText('Litros'), '20.5')
-    await user.type(within(dialogo).getByLabelText('Valor do litro (R$)'), '5.39')
+    await user.type(within(dialogo).getByLabelText('Valor do litro (R$)'), '539')
     const total = within(dialogo).getByLabelText('Valor total (R$)') as HTMLInputElement
     expect(normalizar(total.value)).toBe('R$ 110,50')
   })

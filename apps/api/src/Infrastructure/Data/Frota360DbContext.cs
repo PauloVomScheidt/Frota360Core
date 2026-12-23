@@ -319,6 +319,7 @@ namespace Frota360.Infrastructure.Data
                 entity.HasKey(t => t.Id);
                 entity.Property(t => t.Nome).HasMaxLength(100).IsRequired();
                 entity.Property(t => t.Ativo).HasDefaultValue(true);
+                entity.Property(t => t.ExigeMotorista).HasDefaultValue(false);
                 entity.Property(t => t.DataInclusao).HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
 
                 // Nome unico por empresa, como no catalogo de manutencao

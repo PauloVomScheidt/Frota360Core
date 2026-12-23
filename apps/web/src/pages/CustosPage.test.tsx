@@ -42,11 +42,16 @@ function montar(resumo: ResumoCustosResponse = RESUMO) {
   return { ...renderizar(<CustosPage />, { rota: '/custos', papel: 'Supervisor' }), resumos }
 }
 
-/** O cartão do KPI — rótulo, valor e detalhe —, esperado até o resumo chegar. */
-async function esperarKpi(rotulo: string, texto: string) {
-  const cartao = (await within(screen.getByRole('main')).findByText(rotulo, { selector: 'span' })).parentElement!.parentElement!
-  await waitFor(() => expect(cartao).toHaveTextContent(texto))
+/** Uma coluna do resumo, esperada até o servidor responder. */
+async function esperarColuna(rotulo: string, ...textos: string[]) {
+  const coluna = within(screen.getByRole('main')).getByRole('group', { name: rotulo })
+  await waitFor(() => textos.forEach((t) => expect(coluna).toHaveTextContent(t)))
 }
+
+const totalChegou = () => esperarColuna('Custo total', 'R$ 12.000')
+const verLancamentos = (placa: string) => screen.findByRole('button', { name: new RegExp(`^Ver lançamentos de .*${placa}`) })
+/** Só as consultas da tabela e do resumo: o gráfico e a comparação usam o mesmo endpoint com outro período. */
+const doRecorte = (resumos: { params: Record<string, string> }[], de: string | undefined) => resumos.filter((c) => c.params.de === de)
 
 /** As opções dos filtros vêm de /veiculo e /motorista: escolher só depois que chegam. */
 async function escolher(user: import('@testing-library/user-event').UserEvent, rotulo: string, opcao: string) {
@@ -63,22 +68,20 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers())
 
 describe('CustosPage — KPIs', () => {
-  it('somam o que o servidor devolveu, com a participação de cada origem', async () => {
+  it('o total vem do servidor, com o valor de cada origem', async () => {
     montar()
     expect(screen.getByRole('heading', { name: 'Custos' })).toBeInTheDocument()
-    await esperarKpi('Custo total', 'R$ 12.000,0037 lançamentos')
-    await esperarKpi('Combustível', 'R$ 7.200,0060% do total')
-    await esperarKpi('Manutenção', 'R$ 3.600,0030% do total')
-    await esperarKpi('Despesas', 'R$ 1.200,0010% do total')
+    await esperarColuna('Custo total', 'R$ 12.000', 'CombustívelR$ 7.200,00', 'ManutençãoR$ 3.600,00', 'DespesasR$ 1.200,00')
+    expect(screen.getByTitle(/^R\$\s12\.000,00$/)).toBeInTheDocument()
   })
 
   it('os dois km dizem de onde vêm: rotas encerradas e odômetro', async () => {
     montar()
-    await esperarKpi('Custo por km', 'R$ 0,4567/km2.000 km em rotas encerradas')
-    await esperarKpi('Consumo médio', '8,5 km/l3.100 km pelo odômetro')
+    await esperarColuna('Custo por km', 'R$ 0,4567', 'Em rotas encerradas2.000 km', 'Lançamentos37')
+    await esperarColuna('Consumo médio', '8,5 km/l', 'Pelo odômetro3.100 km')
   })
 
-  it('período sem gasto e sem rota: participação explícita e R$/km "—", nunca zero', async () => {
+  it('período sem gasto e sem rota: R$/km e consumo ficam "—", nunca zero', async () => {
     montar(
       fabricarResumoCustos({
         totalAbastecimento: 0,
@@ -90,16 +93,20 @@ describe('CustosPage — KPIs', () => {
         porVeiculo: [],
       }),
     )
-    await esperarKpi('Combustível', 'sem gasto no período')
-    await esperarKpi('Custo por km', '—')
-    await esperarKpi('Consumo médio', '—')
+    await esperarColuna('Custo total', 'CombustívelR$ 0,00', 'nada lançado')
+    await esperarColuna('Custo por km', '—')
+    await esperarColuna('Consumo médio', '—')
     expect(await screen.findByText('Nenhum custo lançado no período escolhido.')).toBeInTheDocument()
   })
 
-  it('abre no mês corrente', async () => {
+  it('abre no mês corrente, comparado com o mesmo trecho do mês passado, e o gráfico pede 6 meses', async () => {
     const { resumos } = montar()
-    await esperarKpi('Custo total', 'lançamentos')
-    expect(resumos[0].params).toEqual({ de: '2026-11-01', ate: '2026-11-30' })
+    await totalChegou()
+    await waitFor(() =>
+      expect(new Set(resumos.map((c) => `${c.params.de} ${c.params.ate}`))).toEqual(
+        new Set(['2026-11-01 2026-11-30', '2026-10-01 2026-10-12', '2026-06-01 2026-11-12']),
+      ),
+    )
   })
 
   it('falha ao somar aparece na tabela', async () => {
@@ -115,22 +122,24 @@ describe('CustosPage — por veículo', () => {
     expect(within(await linha('ABC1D01')).getAllByRole('cell')[4]).toHaveTextContent('R$ 9.000,00')
     const semCusto = within(await linha('ABC1D02')).getAllByRole('cell')
     expect(semCusto[4]).toHaveTextContent('R$ 0,00')
-    expect(semCusto[5]).toHaveTextContent('—')
     expect(semCusto[6]).toHaveTextContent('—')
+    expect(semCusto[7]).toHaveTextContent('—')
   })
 
-  it('"Ver" abre os lançamentos do veículo com o recorte da tela, e "Fechar" fecha', async () => {
+  it('o nome do veículo abre os lançamentos do veículo com o recorte da tela, e "Fechar" fecha', async () => {
     const lancamentos = capturar(
       'get',
       '/custo',
       responderJson(paginado([fabricarLancamentoCusto({ categoria: 'Combustível', valor: 650 }), fabricarLancamentoCusto({ origem: 'Despesa', categoria: 'Pedágio', valor: 25.4, motoristaNome: null })])),
     )
     const { user } = montar()
-    await user.click(within(await linha('ABC1D01')).getByRole('button', { name: 'Ver' }))
+    await user.click(await verLancamentos('ABC1D01'))
 
     const dialogo = screen.getByRole('dialog', { name: 'Lançamentos — ABC1D01' })
     expect(await within(dialogo).findByRole('row', { name: /Pedágio/ })).toHaveTextContent('Despesa')
     expect(lancamentos[0].params).toMatchObject({ veiculoId: '1', de: '2026-11-01', ate: '2026-11-30', pagina: '1' })
+
+    expect(dialogo).toHaveTextContent('Total: R$ 9.000,00')
 
     await user.click(within(dialogo).getByRole('button', { name: 'Fechar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -139,7 +148,7 @@ describe('CustosPage — por veículo', () => {
   it('veículo sem lançamento no recorte diz isso no detalhe', async () => {
     capturar('get', '/custo', responderJson(paginado([])))
     const { user } = montar()
-    await user.click(within(await linha('ABC1D02')).getByRole('button', { name: 'Ver' }))
+    await user.click(await verLancamentos('ABC1D02'))
     expect(await within(screen.getByRole('dialog')).findByText('Nenhum custo para os filtros escolhidos.')).toBeInTheDocument()
   })
 })
@@ -147,7 +156,7 @@ describe('CustosPage — por veículo', () => {
 describe('CustosPage — filtros e avisos', () => {
   it('filtrar por motorista vai para o servidor e acende os dois avisos', async () => {
     const { user, resumos } = montar()
-    await esperarKpi('Custo total', 'lançamentos')
+    await totalChegou()
     await escolher(user, 'Motorista', 'João Pereira')
 
     await waitFor(() => expect(resumos.at(-1)?.params).toMatchObject({ motoristaId: '10' }))
@@ -158,7 +167,7 @@ describe('CustosPage — filtros e avisos', () => {
   it('mudar o filtro fecha o detalhe aberto', async () => {
     capturar('get', '/custo', responderJson(paginado([])))
     const { user } = montar()
-    await user.click(within(await linha('ABC1D01')).getByRole('button', { name: 'Ver' }))
+    await user.click(await verLancamentos('ABC1D01'))
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
     await user.selectOptions(screen.getByLabelText('Origem'), 'Manutenção')
@@ -175,15 +184,27 @@ describe('CustosPage — filtros e avisos', () => {
 
   it('"Limpar filtros" e "Atualizar" refazem a soma', async () => {
     const { user, resumos } = montar()
-    await esperarKpi('Custo total', 'lançamentos')
+    await totalChegou()
     await escolher(user, 'Veículo', 'ABC1D02 — Caminhão 2')
     await waitFor(() => expect(resumos.at(-1)?.params.veiculoId).toBe('2'))
 
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
-    await waitFor(() => expect(resumos.at(-1)?.params).toEqual({}))
+    await waitFor(() => expect(doRecorte(resumos, undefined).at(-1)?.params).toEqual({}))
 
-    const antes = resumos.length
-    await user.click(screen.getByRole('button', { name: 'Atualizar' }))
-    await waitFor(() => expect(resumos.length).toBe(antes + 1))
+    const antes = doRecorte(resumos, undefined).length
+    await user.click(await screen.findByRole('button', { name: 'Atualizar' }))
+    await waitFor(() => expect(doRecorte(resumos, undefined)).toHaveLength(antes + 1))
+  })
+
+  it('aponta quem rodou sem abastecimento lançado, mas não quando o próprio filtro esconde os abastecimentos', async () => {
+    const { user } = montar(
+      fabricarResumoCustos({
+        porVeiculo: [fabricarCustoPorVeiculo({ veiculoPlaca: 'ABC1D03', totalAbastecimento: 0, km: 450 })],
+      }),
+    )
+    expect(await screen.findByText(/sem abastecimento lançado/)).toHaveTextContent('ABC1D03')
+
+    await user.selectOptions(screen.getByLabelText('Origem'), 'Manutenção')
+    await waitFor(() => expect(screen.queryByText(/sem abastecimento lançado/)).not.toBeInTheDocument())
   })
 })

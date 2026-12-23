@@ -20,6 +20,7 @@ import type {
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { AppLayout, PageHeader } from '../components/AppLayout'
+import { CampoMoeda } from '../components/CampoMoeda'
 import {
   ConfirmDialog,
   FiltroPeriodo,
@@ -29,6 +30,7 @@ import {
   SecaoCampos,
   TableStates,
 } from '../components/Table'
+import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
 import {
   formatConsumo,
@@ -42,7 +44,7 @@ import {
 import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
 import { valorTotalAbastecimento } from '../lib/abastecimento'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = {
   veiculoId: '',
@@ -196,7 +198,7 @@ function AbastecimentoFormulario({
           )}
 
           {motorista && rotaAtiva && (
-            <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               Você está em rota com{' '}
               <strong style={{ color: 'var(--color-text)' }}>
                 {veiculos.find((v) => v.id === rotaAtiva.codigoVeiculo)?.placa ??
@@ -233,6 +235,7 @@ function AbastecimentoFormulario({
           <input
             id="litros"
             type="number"
+            inputMode="decimal"
             className="input"
             required
             min={0.001}
@@ -243,20 +246,13 @@ function AbastecimentoFormulario({
           />
         </div>
 
-        <div className="field">
-          <label htmlFor="valorLitro">Valor do litro (R$)</label>
-          <input
-            id="valorLitro"
-            type="number"
-            className="input"
-            required
-            min={0.001}
-            step={0.001}
-            placeholder="0,000"
-            value={form.valorLitro}
-            onChange={(e) => onFormChange({ ...form, valorLitro: e.target.value })}
-          />
-        </div>
+        <CampoMoeda
+          id="valorLitro"
+          rotulo="Valor do litro (R$)"
+          required
+          valor={form.valorLitro}
+          onChange={(valorLitro) => onFormChange({ ...form, valorLitro })}
+        />
 
         {/* Somente leitura: o total é derivado, e quem o calcula de verdade é o servidor —
             este campo é o espelho do que ele vai gravar. */}
@@ -301,7 +297,7 @@ function AbastecimentoFormulario({
         </div>
 
         {quilometragemDaFicha !== null && (
-          <p className="campo-largo m-0 text-[13px]" style={{ color: 'var(--color-warning)' }}>
+          <p className="campo-largo m-0 text-sm" style={{ color: 'var(--color-warning)' }}>
             ⚠ O odômetro informado é menor que a quilometragem atual do veículo (
             <strong>{formatKm(quilometragemDaFicha)}</strong>). Confirme se o lançamento é
             retroativo — a ficha do veículo não será alterada.
@@ -309,7 +305,7 @@ function AbastecimentoFormulario({
         )}
 
         {consumoEstimado !== null && (
-          <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+          <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
             Desde o abastecimento de{' '}
             <strong style={{ color: 'var(--color-text)' }}>
               {formatDate(consumoEstimado.anterior.dataAbastecimento)}
@@ -412,13 +408,12 @@ function FiltrosAbastecimento({
   onLimpar: () => void
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-4">
+    <div className="card card-solto card-filtros">
       <div className="field w-[230px]">
         <label htmlFor="filtroVeiculo">Filtrar por veículo</label>
         <select
           id="filtroVeiculo"
           className="input"
-          style={{ borderRadius: 0 }}
           value={filtroVeiculo}
           onChange={(e) => onFiltroVeiculoChange(e.target.value)}
         >
@@ -437,7 +432,6 @@ function FiltrosAbastecimento({
           <select
             id="filtroMotorista"
             className="input"
-            style={{ borderRadius: 0 }}
             value={filtroMotorista}
             onChange={(e) => onFiltroMotoristaChange(e.target.value)}
           >
@@ -455,7 +449,6 @@ function FiltrosAbastecimento({
         <button
           type="button"
           className="btn btn-secondary"
-          style={{ borderRadius: 0, padding: '10px 18px' }}
           onClick={onLimpar}
         >
           Limpar filtros
@@ -499,7 +492,7 @@ function TabelaAbastecimentos({
 }) {
   return (
     <>
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -511,13 +504,12 @@ function TabelaAbastecimentos({
               <th>Posto</th>
               <th>Abastecido</th>
               <th>Valor</th>
-              <th>Observação</th>
-              {mostrarAcoes && <th style={{ width: 90 }}>Ações</th>}
+              {mostrarAcoes && <th className="coluna-fixa" style={{ width: 90 }}>Ações</th>}
             </tr>
           </thead>
           <tbody>
             <TableStates
-              colSpan={(motorista ? 8 : 9) + (mostrarAcoes ? 1 : 0)}
+              colSpan={(motorista ? 7 : 8) + (mostrarAcoes ? 1 : 0)}
               pending={pending}
               error={error}
               empty={isSuccess && quantidade === 0}
@@ -532,9 +524,9 @@ function TabelaAbastecimentos({
             {abastecimentos.map((a) => (
               <tr key={a.id}>
                 <td style={{ whiteSpace: 'nowrap' }}>{formatDate(a.dataAbastecimento)}</td>
-                <td>
-                  <div>{a.veiculoPlaca}</div>
-                  <div className="text-[12px]" style={{ color: mutedText }}>
+                <td className="min-w-[165px]">
+                  <div className="placa">{a.veiculoPlaca}</div>
+                  <div className="line-clamp-2 text-sm" style={{ color: mutedText }} title={a.rotaDescricao ?? undefined}>
                     {a.rotaDescricao ?? a.veiculoNome}
                   </div>
                 </td>
@@ -543,23 +535,27 @@ function TabelaAbastecimentos({
                 <td>{a.tipoCombustivelNome}</td>
                 <td>
                   <div>{a.postoNome}</div>
-                  <div className="text-[12px]" style={{ color: mutedText }}>
+                  <div className="text-sm" style={{ color: mutedText }}>
                     NF {a.notaFiscal}
                   </div>
                 </td>
                 {/* Litros e preço na mesma célula: são um dado só, e a tabela já é larga. */}
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <div>{formatLitros(a.litros)} L</div>
-                  <div className="text-[12px]" style={{ color: mutedText }}>
+                  <div className="text-sm" style={{ color: mutedText }}>
                     {formatMoeda(a.valorLitro)}/L · {a.odometro.toLocaleString('pt-BR')} km
                   </div>
                 </td>
-                <td style={{ whiteSpace: 'nowrap' }}>{formatMoeda(a.valor)}</td>
-                <td style={{ color: a.observacao ? undefined : mutedText }}>
-                  {a.observacao ?? '—'}
+                <td>
+                  <div className="font-semibold whitespace-nowrap">{formatMoeda(a.valor)}</div>
+                  {a.observacao && (
+                    <div className="line-clamp-2 text-sm" style={{ color: mutedText }} title={a.observacao}>
+                      {a.observacao}
+                    </div>
+                  )}
                 </td>
                 {mostrarAcoes && (
-                  <td>
+                  <td className="coluna-fixa">
                     <RowActions
                       // A lista do motorista já vem recortada pelo servidor: toda linha
                       // que ele enxerga é dele, então não há o que esconder aqui.
@@ -579,8 +575,8 @@ function TabelaAbastecimentos({
           pode mexer no que a tela diz que foi gasto. */}
       {quantidade > 0 && (
         <div
-          className="mt-4 flex flex-wrap items-center gap-6 py-3 text-[13px]"
-          style={{ borderTop: '1px solid var(--color-divider)', color: mutedText }}
+          className="flex flex-wrap items-center gap-6"
+          style={{ color: mutedText }}
         >
           <span>
             <strong style={{ color: 'var(--color-text)' }}>{quantidade}</strong>{' '}
@@ -847,6 +843,10 @@ export function AbastecimentosPage() {
     setForm(FORM_VAZIO)
   }
 
+  useAcaoDeNavegacao((acao) => {
+    if (acao.tipo === 'lancar' && podeLancar) abrirCadastro()
+  })
+
   const semVeiculos = veiculosQuery.isSuccess && veiculos.length === 0
   const semMotoristas = !motorista && motoristasQuery.isSuccess && motoristas.length === 0
   // Combustível e posto são obrigatórios: sem catálogo, o formulário não fecha.
@@ -893,7 +893,7 @@ export function AbastecimentosPage() {
         }
       />
 
-      {aberto && podeLancar && (
+      {aberto && podeLancar && (editando || !naoPodeAbrir) && (
         <AbastecimentoFormulario
           editando={editando}
           form={form}

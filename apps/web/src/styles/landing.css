@@ -1,607 +1,206 @@
-/**
- * Pele da landing pública (v4).
- *
- * A landing volta a ser visualmente diferente do painel: cantos arredondados,
- * sombra suave, nav flutuante em pílula — o oposto da v3 ("ficha de
- * controle", reta e sem sombra). Cor, tipografia e sombra continuam saindo
- * de `design-system.css` (nada de hex novo aqui, exceto o que o app não tem:
- * raio arredondado e sombras maiores).
- *
- * Uma exceção: as seções que fingem ser o painel (`.lp-painel`, dentro de um
- * `.lp-dispositivo`) continuam retas e usam as MESMAS classes globais que a
- * UI real (`.table`, `.tag`, `.btn`) — porque elas representam o produto de
- * verdade, e desenhá-las arredondadas mentiria sobre como ele é. Ver
- * docs/contexto-web.md §3.1.
- */
-
+/* Landing pública. Cores, raios e fonte vêm de design-system.css; aqui ficam só o hero,
+   a demonstração e o ritmo das seções. */
 .lp {
-  /* Só três coisas o app não tem: raio, sombra grande para cartão flutuante
-     e um texto em três níveis (o app só tem `.text-muted`, um nível só). */
-  --lp-radius-sm: 12px;
-  --lp-radius-md: 16px;
-  --lp-radius-lg: 20px;
-  --lp-radius-xl: 24px;
-
-  --lp-shadow-sm: 0 10px 28px -14px color-mix(in srgb, var(--color-text) 16%, transparent);
-  --lp-shadow-md: 0 14px 34px -14px color-mix(in srgb, var(--color-text) 18%, transparent);
-  --lp-shadow-lg: 0 22px 54px -24px color-mix(in srgb, var(--color-text) 24%, transparent);
-  --lp-shadow-xl: 0 30px 70px -24px color-mix(in srgb, var(--color-text) 26%, transparent);
-
-  /* Nomes de intenção, não de opacidade — os valores são os do próprio app
-     (`.text-muted` é 55%; aqui viram três degraus em vez de um só). */
-  --tinta-forte: color-mix(in srgb, var(--color-text) 78%, transparent);
-  --tinta-media: color-mix(in srgb, var(--color-text) 62%, transparent);
-  --tinta-fraca: color-mix(in srgb, var(--color-text) 45%, transparent);
-  --regua: color-mix(in srgb, var(--color-text) 9%, transparent);
-  --regua-forte: color-mix(in srgb, var(--color-text) 14%, transparent);
-
-  --t-h1: clamp(38px, 5.6vw, 66px);
-  --t-h2: clamp(28px, 3.6vw, 42px);
-  --t-h2-sm: clamp(26px, 3.2vw, 38px);
-  --t-h3: 21px;
-  --t-lead: 18px;
-  --t-corpo: 16px;
-  --t-sm: 14.5px;
-  --t-cap: 13px;
-
-  --medida: 1100px;
-  --medida-estreita: 820px;
-  --gutter: 24px;
-
-  min-height: 100vh;
-  overflow-x: clip;
-  background: var(--color-bg);
-  color: var(--color-text);
-  font-size: var(--t-corpo);
-  line-height: 1.6;
+  --lp-sobreposicao: clamp(150px, 17.5vw, 250px);
+  --lp-estrada: #0d1c33;
+  min-height: 100vh; font-size: 16px; line-height: 1.45;
 }
-
-/* `:where()` não soma especificidade — o bloco vale (0,1,0) e qualquer classe
-   abaixo o vence. `.lp p { margin: 0 }` (0,1,1) engoliria as margens de
-   `.lp-lead`/`.lp-hero-sub` e o sublinhado de `.lp-cta-mail`. */
-.lp :where(h1, h2, h3) {
-  margin: 0;
-  font-weight: var(--font-heading-weight);
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  text-wrap: balance;
-}
-.lp :where(p) { margin: 0; text-wrap: pretty; }
-.lp :where(ul) { margin: 0; padding: 0; list-style: none; }
-.lp :where(a) { color: inherit; text-decoration: none; }
-.lp :where(table) { width: 100%; border-collapse: collapse; }
-.lp :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
-
-.lp-h1 { font-size: var(--t-h1); }
-.lp-h2 { font-size: var(--t-h2); }
-.lp-h2-sm { font-size: var(--t-h2-sm); }
-.lp-h3 { font-size: var(--t-h3); letter-spacing: -0.015em; }
-
-.lp-lead {
-  font-size: var(--t-lead);
-  color: var(--tinta-forte);
-  max-width: 58ch;
-  margin-top: 18px;
-}
-
-/* Rótulo de seção — o "kicker" do canvas. */
-.lp-campo {
-  font-size: var(--t-cap);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--tinta-fraca);
-  display: block;
-  margin-bottom: 14px;
-}
-.lp-campo-acento { color: var(--color-accent); }
-
-/* ── faixas ───────────────────────────────────────────────────────────────
-   Sem régua entre elas: o espaço é a divisão, não uma linha (o oposto da v3). */
-
-.lp-faixa { margin-top: var(--topo, 120px); }
-.lp-wrap { max-width: var(--medida); margin: 0 auto; padding: 0 var(--gutter); }
-.lp-wrap-estreito { max-width: var(--medida-estreita); }
-@media (max-width: 700px) {
-  .lp-faixa { margin-top: calc(var(--topo, 120px) * 0.5); }
-}
-
-/* ── nav: pílula flutuante ────────────────────────────────────────────────── */
-
-.lp-nav {
-  position: sticky;
-  top: 16px;
-  z-index: 20;
-  width: calc(100% - 2 * var(--gutter));
-  max-width: var(--medida);
-  margin: 16px auto 0;
-  display: flex;
-  align-items: center;
-  gap: 26px;
-  padding: 10px 10px 10px 20px;
-  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 1px solid var(--regua);
-  border-radius: 999px;
-  box-shadow: var(--lp-shadow-sm);
-}
-.lp-brand { display: flex; align-items: center; gap: 9px; margin-right: auto; }
-.lp-nav-links {
-  display: none;
-  gap: 24px;
-  font-size: var(--t-sm);
-  color: var(--tinta-media);
-}
-.lp-nav-links a:hover { color: var(--color-accent); }
-.lp-nav-acoes { display: flex; align-items: center; gap: 6px; }
-@media (min-width: 1000px) {
-  .lp-nav-links { display: flex; }
-  .lp-menu { display: none; }
-}
-
-/* Menu de âncoras no celular — <details> nativo, sem JS e acessível. */
-.lp-menu { position: relative; }
-.lp-menu > summary {
-  list-style: none;
-  cursor: pointer;
-  font-size: var(--t-sm);
-  font-weight: 600;
-  padding: 9px 16px;
-  border-radius: 999px;
-  border: 1px solid var(--regua-forte);
-  color: var(--tinta-forte);
-}
-.lp-menu > summary::-webkit-details-marker { display: none; }
-.lp-menu[open] > summary { background: var(--color-text); color: var(--color-bg); border-color: var(--color-text); }
-.lp-menu-lista {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 10px);
-  min-width: 210px;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-bg);
-  border: 1px solid var(--regua-forte);
-  border-radius: var(--lp-radius-md);
-  box-shadow: var(--lp-shadow-md);
-  padding: 6px;
-}
-.lp-menu-lista a { padding: 11px 12px; border-radius: var(--lp-radius-sm); font-size: var(--t-sm); color: var(--tinta-forte); }
-.lp-menu-lista a:hover { background: var(--color-surface); }
-
-/* ── botões: pílula ───────────────────────────────────────────────────────── */
+.lp strong { font-weight: 600; }
+.lp p { margin: 0; }
+.lp-wrap { width: 100%; max-width: 1200px; margin-inline: auto; padding-inline: clamp(16px, 4vw, 40px); }
+.lp-suave { color: var(--color-text-muted); }
+.lp-moldura { padding: 14px clamp(8px, 1vw, 14px) 0; }
+.lp-so-estreito { display: none; }
 
 .lp-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 9px;
-  border: 1px solid transparent;
-  border-radius: 999px;
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: var(--t-sm);
-  line-height: 1.2;
-  padding: 12px 20px;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.15s ease, color 0.15s ease;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 46px; padding: 0 18px; border: 1px solid transparent; border-radius: var(--radius-pilula);
+  font: inherit; font-weight: 500; text-decoration: none; white-space: nowrap; cursor: pointer;
 }
-.lp-btn-primario { background: var(--color-accent); color: var(--color-bg); }
-.lp-btn-primario:hover { background: var(--color-accent-600); }
-.lp-btn-primario:active { background: var(--color-accent-700); }
-.lp-btn-contorno { border-color: var(--regua-forte); color: var(--color-text); }
-.lp-btn-contorno:hover { background: color-mix(in srgb, var(--color-text) 5%, transparent); }
-.lp-btn-discreto { color: var(--tinta-forte); }
-.lp-btn-discreto:hover { color: var(--color-accent); background: color-mix(in srgb, var(--color-text) 5%, transparent); }
-.lp-btn-claro { background: var(--color-bg); color: var(--color-accent); }
-.lp-btn-claro:hover { background: var(--color-surface); }
-.lp-btn-g { font-size: var(--t-corpo); padding: 16px 26px; }
-.lp-btn-p { padding: 9px 14px; font-size: 14px; }
-.lp-btn-block { width: 100%; }
+.lp-btn-g { min-height: 54px; padding: 0 26px; font-size: 17px; }
+.lp-btn-claro { background: var(--color-hero-texto); color: var(--color-hero); font-weight: 600; }
+.lp-btn-hero { border-color: color-mix(in srgb, var(--color-hero-texto) 55%, transparent); color: var(--color-hero-texto); }
+.lp-btn-hero:hover { background: color-mix(in srgb, var(--color-hero-texto) 12%, transparent); }
+.lp-btn-acao { background: var(--color-acao); color: var(--color-acao-texto); font-weight: 600; }
 
-/* ── hero ─────────────────────────────────────────────────────────────────── */
-
-.lp-hero { padding-top: 64px; padding-bottom: 24px; text-align: center; }
-.lp-hero-topo { display: flex; flex-direction: column; align-items: center; max-width: var(--medida-estreita); margin: 0 auto; }
-.lp-hero h1 { max-width: 20ch; }
-.lp-hero-sub { margin-top: 22px; font-size: var(--t-lead); color: var(--tinta-forte); max-width: 50ch; }
-.lp-hero-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
-.lp-miudo { margin-top: 18px; font-size: 13.5px; color: var(--tinta-fraca); }
-.lp-miudo a { color: var(--tinta-forte); text-decoration: underline; text-underline-offset: 3px; }
-.lp-miudo a:hover { color: var(--color-accent); }
-
-/* ── dispositivo: moldura arredondada + sombra em volta de um mock reto ─────
-   O `.lp-dispositivo` é vitrine (arredondado, sombra); o `.lp-painel` de
-   dentro é o produto de verdade (reto, classes globais). */
-
-.lp-dispositivo {
-  background: var(--color-bg);
-  border: 1px solid var(--regua);
-  border-radius: var(--lp-radius-xl);
-  box-shadow: var(--lp-shadow-xl);
-  overflow: hidden;
+/* — hero — */
+.lp-hero {
+  position: relative; overflow: hidden; border-radius: 32px;
+  padding-bottom: clamp(290px, 32vw, 452px);
+  background: var(--color-hero); color: var(--color-hero-texto);
 }
-.lp-painel { display: grid; grid-template-columns: 1fr; }
-.lp-painel > *, .lp-split > *, .lp-cta-grade > * { min-width: 0; }
-/* Só o mock que tem sidebar (o painel de veículos) abre a segunda coluna —
-   rotas e manutenções são um card só. */
-@media (min-width: 900px) {
-  .lp-painel-com-menu { grid-template-columns: 206px 1fr; }
+.lp-hero :focus-visible, .lp-chamada-texto :focus-visible { outline-color: var(--color-hero-texto); }
+.lp-colinas {
+  position: absolute; left: 0; bottom: calc(var(--lp-sobreposicao) + 18px);
+  width: 100%; height: clamp(80px, 12vw, 170px);
 }
-.lp-painel-aside {
-  display: none;
-  background: var(--color-surface);
-  /* 2px é a espessura real do painel — em escala reduzida ela pesa demais;
-     aqui fica 1px, mesma cor. */
-  border-right: 1px solid var(--color-divider);
-  padding: 18px 12px;
-  flex-direction: column;
-  gap: 20px;
+.lp-estrada {
+  position: absolute; inset: auto 0 0; height: calc(var(--lp-sobreposicao) + 20px); background: var(--lp-estrada);
 }
-@media (min-width: 900px) {
-  .lp-painel-aside { display: flex; }
+.lp-topo { position: relative; display: flex; align-items: center; gap: 12px 28px; padding-top: 18px; }
+.lp-ancoras { display: flex; gap: 26px; margin-left: 12px; }
+.lp-ancoras a { padding: 10px 0; color: inherit; text-decoration: none; }
+.lp-ancoras a:hover { text-decoration: underline; }
+.lp-topo-acoes { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.lp-hero-texto {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 24px;
+  padding-top: clamp(40px, 4.6vw, 66px); text-align: center;
 }
-.lp-painel-item {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 10px;
-  font-size: 13px;
-  color: var(--color-text);
+.lp-hero-texto h1 {
+  max-width: 15ch; margin: 0; font-size: clamp(42px, 6.6vw, 86px);
+  letter-spacing: -0.045em; line-height: 1; text-wrap: balance;
 }
-.lp-painel-item.is-ativo { background: var(--color-accent-100); color: var(--color-accent-700); font-weight: 600; }
-.lp-painel-quad { width: 6px; height: 6px; background: currentColor; flex: none; }
-.lp-painel-user {
-  margin-top: auto;
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-divider);
-  font-size: 12px;
-  line-height: 1.35;
+.lp-hero-texto p { max-width: 52ch; color: var(--color-hero-texto-2); font-size: clamp(18px, 1.6vw, 21px); }
+.lp-hero-ctas { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.lp-hero-nota { color: var(--color-hero-texto-2); }
+
+/* — demonstração — */
+.lp-demo { position: relative; margin-top: calc(-1 * var(--lp-sobreposicao)); }
+.lp-pista { position: relative; height: 0; margin: 0 26px; }
+.lp-pista img {
+  --largura: clamp(160px, 22vw, 300px);
+  position: absolute; bottom: -1px; left: calc((100% - var(--largura)) * var(--percurso));
+  width: var(--largura); max-width: none;
 }
-.lp-painel-avatar {
-  width: 28px;
-  height: 28px;
-  border-radius: 999px;
-  background: var(--color-neutral-300);
-  color: var(--color-neutral-800);
-  font-family: var(--font-heading);
-  font-size: 11px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
+.lp-demo-bloco {
+  position: relative; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px;
+  border-radius: 28px; background: var(--color-bloco-forte); box-shadow: var(--shadow-lg);
 }
-.lp-painel-cab {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 12px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--color-divider);
+.lp-demo-veiculo, .lp-demo-fila { min-width: 0; border-radius: var(--radius-bloco); background: var(--color-card); }
+.lp-demo-veiculo { flex: 1 1 300px; display: flex; flex-direction: column; gap: 20px; padding: 26px; }
+.lp-demo-fila { flex: 2 1 460px; padding: 22px 26px 12px; }
+.lp-demo-titulo { font-size: 18px; }
+.lp-demo-km { font-family: var(--font-mono); font-size: clamp(38px, 4vw, 50px); letter-spacing: -0.05em; line-height: 1.1; }
+.lp-demo-veiculo label { display: block; margin-bottom: 6px; font-weight: 600; }
+.lp-demo-veiculo input { width: 100%; height: 44px; margin: 0; accent-color: var(--color-accent); cursor: pointer; }
+.lp-aviso {
+  margin-top: auto; padding: 15px 17px; border-radius: var(--radius-md);
+  background: var(--color-warning-bg); color: var(--color-warning-aviso);
 }
-.lp-painel-titulo { font-family: var(--font-heading); font-weight: var(--font-heading-weight); font-size: var(--t-h3); }
-.lp-painel-busca {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 180px;
-  padding: 7px 10px;
-  border: 1px solid var(--color-divider);
-  font-size: 13px;
-  color: var(--tinta-fraca);
+.lp-aviso strong { display: block; }
+.lp-aviso-perigo { background: var(--color-danger-bg); color: var(--color-danger); }
+.lp-aviso-neutro { background: var(--color-accent-100); color: var(--color-accent-700); }
+.lp-demo-cabecalho { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; padding-bottom: 14px; }
+.lp-demo-linha {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px;
+  margin: 0 -12px; padding: 15px 12px; border-top: 1px solid var(--color-linha);
 }
-.lp-painel-rodape {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 12px 18px;
-  border-top: 1px solid var(--color-divider);
-  font-size: 12px;
-  color: var(--tinta-fraca);
+.lp-demo-linha.is-destaque { border-radius: var(--radius-md); background: var(--color-detalhe); }
+.lp-demo-linha > :first-child { flex: 1 1 170px; min-width: 0; }
+.lp-demo-linha > :last-child { flex: 1.3 1 200px; min-width: 0; }
+.lp-demo-falta { margin-top: 6px; font-weight: 600; }
+
+/* — seções — */
+.lp-secao {
+  display: flex; flex-direction: column; gap: clamp(28px, 3.4vw, 44px);
+  padding-top: clamp(50px, 9vw, 128px);
 }
-.lp-painel-direita { margin-left: auto; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-@media (max-width: 480px) {
-  .lp-painel-busca { display: none; }
-  .lp-painel-direita { margin-left: 0; }
+.lp-secao h2, .lp-chamada h2 {
+  max-width: 20ch; margin: 0; font-size: clamp(30px, 3.6vw, 46px);
+  letter-spacing: -0.035em; line-height: 1.08; text-wrap: balance;
 }
-/* As tabelas do mock reaproveitam `.table`/`.tag` do design system — mesma
-   classe, mesma UI que o painel logado renderiza de verdade. Só a espessura
-   da régua do cabeçalho (2px no painel real) afina pra 1px: em escala
-   reduzida a régua original chama mais atenção que a própria linha. */
-.lp-painel .table { font-size: 13.5px; }
-.lp-painel .table th { border-bottom-width: 1px; }
-.lp-painel .table th:first-child, .lp-painel .table td:first-child { padding-left: 18px; }
-.lp-painel .table th:last-child, .lp-painel .table td:last-child { padding-right: 18px; }
-.lp-painel-numero { font-variant-numeric: tabular-nums; }
-.lp-painel-numero-dir { text-align: right; }
-.lp-painel-forte { font-weight: 700; }
-.lp-painel-sub { font-size: 12px; color: var(--tinta-fraca); margin-top: 2px; }
-.lp-painel .table { min-width: 620px; }
-
-/* Região rolável genérica — reaproveitada pelo mock do painel, pelo
-   comparativo e pela matriz de permissões. */
-.lp-rolagem { overflow-x: auto; }
-
-.lp-contagem { font-size: var(--t-cap); color: var(--tinta-fraca); }
-
-/* ── trust bar ────────────────────────────────────────────────────────────── */
-
-.lp-fundacoes { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; }
-.lp-fundacoes-rotulo { font-size: 13px; color: var(--tinta-fraca); }
-.lp-fundacao {
-  font-size: 13px;
-  color: var(--tinta-forte);
-  background: var(--color-bg);
-  border: 1px solid var(--regua);
-  padding: 6px 13px;
-  border-radius: 999px;
-}
-
-/* ── stats ────────────────────────────────────────────────────────────────── */
-
-.lp-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 32px; }
-@media (min-width: 720px) { .lp-stats { grid-template-columns: repeat(4, 1fr); } }
-.lp-stat-valor { font-size: 32px; font-weight: var(--font-heading-weight); letter-spacing: -0.02em; line-height: 1; }
-.lp-stat-rotulo { font-size: 14px; color: var(--tinta-media); margin-top: 8px; }
-
-/* ── grades genéricas ─────────────────────────────────────────────────────── */
-
-.lp-grade { display: grid; gap: 24px; grid-template-columns: 1fr; }
-.lp-grade-2 { grid-template-columns: 1fr; }
-.lp-grade-3 { grid-template-columns: 1fr; }
-@media (min-width: 720px) { .lp-grade-2 { grid-template-columns: repeat(2, 1fr); } }
-@media (min-width: 900px) { .lp-grade-3 { grid-template-columns: repeat(3, 1fr); } }
-
-.lp-cartao {
-  background: var(--color-bg);
-  border: 1px solid var(--regua);
-  border-radius: var(--lp-radius-lg);
-  box-shadow: var(--lp-shadow-sm);
-  padding: 28px 26px;
-}
-
-.lp-split { display: grid; gap: 40px; grid-template-columns: 1fr; align-items: start; }
-@media (min-width: 900px) {
-  .lp-split { grid-template-columns: 0.85fr 1.15fr; gap: 48px; }
-}
-/* Manutenção: a tabela pesa mais que os cards ao lado, então a proporção
-   inverte em relação ao `.lp-split` padrão. */
-.lp-split-manutencao { display: grid; gap: 24px; grid-template-columns: 1fr; align-items: start; }
-@media (min-width: 900px) {
-  .lp-split-manutencao { grid-template-columns: 1.55fr 1fr; }
-}
-.lp-manutencao-lateral { display: flex; flex-direction: column; gap: 20px; }
-.lp-manutencao-lateral .lp-cartao { padding: 22px 24px; }
-.lp-tipos-titulo { font-size: 15px; font-weight: 700; }
-.lp-tipos-nota { font-size: 13.5px; color: var(--tinta-fraca); margin-top: 4px; }
-.lp-tipo-linha { display: flex; align-items: center; gap: 12px; padding: 11px 0; border-top: 1px solid var(--regua); font-size: var(--t-sm); }
-.lp-tipo-linha:first-child { border-top: 0; }
-.lp-tipo-intervalo { margin-left: auto; color: var(--tinta-media); font-variant-numeric: tabular-nums; }
-.lp-destaque-kicker { font-size: 13px; font-weight: 700; color: var(--color-accent); }
-.lp-destaque-texto { font-size: var(--t-sm); color: var(--tinta-forte); margin-top: 10px; }
-
-/* ── dores (numeradas) ────────────────────────────────────────────────────── */
-
-.lp-dor-num { font-size: 13px; font-weight: 700; color: var(--color-accent); }
-.lp-dor-texto { font-size: var(--t-sm); color: var(--tinta-forte); margin-top: 10px; }
-
-/* ── comparativo ──────────────────────────────────────────────────────────── */
-
-/* Sem `overflow: hidden`: as linhas não têm fundo próprio, então não há nada
-   pra recortar — e recortar aqui quebraria a rolagem horizontal (o
-   `.lp-rolagem` em volta só enxerga o que transborda de verdade). */
-.lp-compara { border-radius: var(--lp-radius-lg); border: 1px solid var(--regua); box-shadow: var(--lp-shadow-sm); }
-.lp-compara-tabela { min-width: 640px; }
-.lp-compara-linha {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr 1fr;
-  gap: 24px;
-  padding: 18px 26px;
-  border-bottom: 1px solid var(--regua);
-  align-items: start;
-}
-.lp-compara-linha:last-child { border-bottom: 0; }
-.lp-compara-cab { font-size: 13px; color: var(--tinta-fraca); padding-top: 20px; }
-.lp-compara-cab .is-app { color: var(--color-accent); font-weight: 600; }
-.lp-compara-item { font-size: var(--t-sm); font-weight: 600; }
-.lp-compara-antes { font-size: var(--t-sm); color: var(--tinta-fraca); }
-.lp-compara-depois { font-size: var(--t-sm); color: var(--tinta-forte); }
-
-/* ── recursos ─────────────────────────────────────────────────────────────── */
-
-.lp-recurso { display: flex; flex-direction: column; gap: 14px; transition: box-shadow 0.15s ease; }
-.lp-recurso:hover { box-shadow: var(--lp-shadow-md); }
-.lp-recurso-marca {
-  width: 38px;
-  height: 38px;
-  border-radius: var(--lp-radius-sm);
-  background: var(--color-accent-100);
-  color: var(--color-accent);
-  font-family: var(--font-heading);
-  font-weight: 700;
-  font-size: var(--t-sm);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.lp-recurso-texto { font-size: 15.5px; color: var(--tinta-forte); }
-.lp-lista { display: grid; gap: 10px; margin-top: 4px; }
-.lp-lista li { display: grid; grid-template-columns: 16px 1fr; gap: 10px; align-items: start; font-size: var(--t-sm); color: var(--tinta-media); }
-.lp-lista svg { margin-top: 3px; color: var(--color-accent); flex: none; }
-
-/* ── como funciona (única numeração de sequência real) ───────────────────── */
-
-.lp-passo-num {
-  width: 34px;
-  height: 34px;
-  border-radius: 999px;
-  background: var(--color-accent);
-  color: var(--color-bg);
-  font-size: 14px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.lp-passo h3 { margin-top: 12px; }
-.lp-passo p { margin-top: 8px; font-size: 15.5px; color: var(--tinta-forte); }
-
-/* ── permissões ───────────────────────────────────────────────────────────── */
-
-.lp-matriz-cartao { border: 1px solid var(--regua); border-radius: var(--lp-radius-lg); box-shadow: var(--lp-shadow-sm); padding: 6px 20px 12px; }
-.lp-matriz { min-width: 460px; font-size: var(--t-sm); }
-.lp-matriz th {
-  text-align: left;
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--tinta-fraca);
-  padding: 14px 6px;
-}
-/* `relative` dá bloco contentor ao `.lp-oculto` — sem isso ele se posiciona
-   pelo bloco inicial, escapa do `.lp-matriz-rolagem` e do `overflow-x: clip`
-   do `.lp`, e cria rolagem horizontal na página inteira abaixo de 480px. */
-.lp-matriz td { position: relative; padding: 13px 6px; border-top: 1px solid var(--regua); color: var(--tinta-forte); }
-.lp-matriz td + td svg { display: block; }
-.lp-sim { color: var(--color-accent); }
-.lp-nao { color: var(--tinta-media); }
-/* Some da tela, continua no leitor de tela — um ✓ sozinho não se lê. */
-.lp-oculto {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
-  overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
-}
-
-/* ── segurança ────────────────────────────────────────────────────────────── */
-
-.lp-seguranca-kicker { font-size: 13px; font-weight: 700; color: var(--color-accent); }
-.lp-seguranca h3 { font-size: 19px; margin-top: 10px; }
-.lp-seguranca p { font-size: var(--t-sm); color: var(--tinta-forte); margin-top: 8px; }
-
-/* ── objeções ─────────────────────────────────────────────────────────────── */
-
-.lp-objecao-q { font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.35; }
-.lp-objecao-r { font-size: var(--t-sm); color: var(--tinta-forte); margin-top: 12px; }
-
-/* ── faq ──────────────────────────────────────────────────────────────────── */
-
-.lp-faq { border-top: 1px solid var(--regua); }
-.lp-faq > summary {
-  list-style: none;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 20px 0;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.lp-faq > summary::-webkit-details-marker { display: none; }
-.lp-faq > summary:hover { color: var(--color-accent); }
-.lp-faq-sinal {
-  margin-left: auto;
-  flex: none;
-  font-size: 20px;
-  line-height: 1;
-  color: var(--tinta-fraca);
-  transition: transform 0.2s ease, color 0.2s ease;
-}
-.lp-faq[open] .lp-faq-sinal { transform: rotate(45deg); color: var(--color-accent); }
-@media (prefers-reduced-motion: reduce) {
-  .lp-faq-sinal { transition: none; }
-}
-.lp-faq-resposta { padding: 0 0 22px; font-size: 15px; color: var(--tinta-forte); max-width: 64ch; }
-
-/* ── cta final ────────────────────────────────────────────────────────────── */
-
-.lp-cta {
-  background: var(--color-accent);
-  border-radius: var(--lp-radius-xl);
-  padding: 56px 44px;
-}
-.lp-cta-grade { display: grid; gap: 40px; grid-template-columns: 1fr; align-items: center; }
-@media (min-width: 900px) {
-  .lp-cta-grade { grid-template-columns: 1fr 0.85fr; gap: 52px; }
-}
-.lp-cta h2 { color: var(--color-bg); max-width: 18ch; }
-.lp-cta-sub { margin-top: 18px; max-width: 42ch; font-size: var(--t-lead); color: color-mix(in srgb, var(--color-bg) 72%, transparent); }
-.lp-cta-acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-top: 28px; }
-.lp-cta-mail {
-  font-size: var(--t-sm);
-  color: color-mix(in srgb, var(--color-bg) 72%, transparent);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.lp-cta-mail:hover { color: var(--color-bg); }
-.lp-cta .lp-campo { color: color-mix(in srgb, var(--color-bg) 72%, transparent); }
-.lp-cta :focus-visible { outline-color: var(--color-bg); }
-
-.lp-form { background: var(--color-bg); color: var(--color-text); padding: 28px; border-radius: var(--lp-radius-lg); box-shadow: var(--lp-shadow-lg); }
-.lp-form-titulo { font-size: var(--t-cap); font-weight: 700; color: var(--tinta-fraca); }
-.lp-form-campos { display: flex; flex-direction: column; gap: 12px; margin-top: 18px; }
-.lp-input {
-  font: inherit;
-  font-size: var(--t-sm);
-  padding: 12px 14px;
-  border: 1px solid var(--regua-forte);
-  border-radius: var(--lp-radius-sm);
-  background: var(--color-surface);
-  color: var(--color-text);
-  width: 100%;
-}
-.lp-input:focus-visible { border-color: var(--color-accent); outline-offset: 0; }
-.lp-form-nota { font-size: var(--t-cap); color: var(--tinta-fraca); }
-.lp-form-ok { font-size: 15px; color: var(--tinta-forte); }
-.lp-form-ok a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; }
-
-/* ── rodapé ───────────────────────────────────────────────────────────────── */
-
-.lp-rodape {
-  max-width: var(--medida);
-  margin: 0 auto;
-  padding: 40px var(--gutter) 56px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 22px;
-  font-size: var(--t-sm);
-  color: var(--tinta-fraca);
-}
-.lp-rodape a:hover { color: var(--color-accent); }
-
-/* ── revelar ao rolar ─────────────────────────────────────────────────────── */
-
-.lp-revela { opacity: 0; transform: translateY(16px); transition: opacity 0.7s ease, transform 0.7s cubic-bezier(0.2, 0.7, 0.3, 1); }
+.lp-secao h3 { margin: 0; font-size: 23px; letter-spacing: -0.02em; line-height: 1.2; }
+.lp-secao-dupla { display: flex; flex-flow: row wrap; align-items: center; gap: 36px 56px; }
+.lp-secao-topo { align-items: flex-start; }
+.lp-coluna-menor { flex: 1 1 280px; min-width: 0; }
+.lp-coluna-maior { flex: 2 1 520px; min-width: 0; }
+.lp-revela { opacity: 0; transform: translateY(16px); transition: opacity 500ms ease, transform 500ms ease; }
 .lp-revela.is-visivel { opacity: 1; transform: none; }
-@media (prefers-reduced-motion: reduce) {
-  .lp-revela { opacity: 1; transform: none; transition: none; }
-}
 
-@media (max-width: 600px) {
-  .lp { --gutter: 16px; }
-  .lp-cta { padding: 40px 24px; }
+.lp-rolagem {
+  overflow-x: auto; border: 1px solid var(--color-divider); border-radius: var(--radius-painel); background: var(--color-card);
 }
+.lp-rolagem .table :is(th, td) { padding: 15px 18px; }
+.lp-rolagem .table tbody th { font-weight: 500; }
+.lp-comparativo { min-width: 680px; font-size: 17px; }
+.lp-rolagem .lp-comparativo tbody th { font-weight: 600; }
+.lp-comparativo :is(th, td):last-child { width: 40%; background: var(--color-detalhe); font-weight: 500; }
+.lp-comparativo thead th { font-size: 16px; }
+.lp-comparativo thead th:last-child { color: var(--color-link); font-weight: 600; }
+.lp-matriz { min-width: 660px; }
+.lp-sim, .lp-nao { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; }
+.lp-sim { color: var(--color-success-texto); }
+.lp-nao { color: var(--color-text-muted); }
 
-/* Abaixo disto a barra não comporta marca + Entrar + CTA + Seções na mesma
-   linha. "Entrar" sai da barra e passa a viver dentro do menu. */
+.lp-recursos { display: flex; flex-wrap: wrap; gap: 14px; }
+.lp-recurso {
+  flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px;
+  padding: clamp(20px, 2.4vw, 30px); border-radius: 28px; background: var(--color-bloco-forte);
+}
+.lp-recurso-largo { flex: 3 1 460px; }
+.lp-recurso p, .lp-passos p { margin-top: 8px; color: var(--color-text-2); }
+.lp-recurso-card { margin-top: auto; }
+.lp-grafico { display: flex; align-items: flex-end; gap: clamp(8px, 2vw, 22px); height: 190px; margin-top: 14px; }
+.lp-grafico > div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 7px; }
+.lp-grafico-pilha {
+  display: flex; flex-direction: column-reverse; gap: 2px; width: 100%; max-width: 62px; overflow: hidden; border-radius: 9px;
+}
+.lp-celular {
+  width: 100%; max-width: 300px; margin: auto auto 0; padding: 9px; border-radius: 38px;
+  border: 1px solid var(--color-contorno-suave); background: var(--color-marca-bloco);
+}
+.lp-celular > div {
+  display: flex; flex-direction: column; gap: 14px; padding: 24px 18px 18px; border-radius: 30px; background: var(--color-card);
+}
+.lp-trajeto { position: relative; display: flex; flex-direction: column; gap: 16px; padding-left: 24px; }
+.lp-trajeto::before {
+  content: ''; position: absolute; left: 6px; top: 9px; bottom: 9px; width: 2px; background: var(--color-accent);
+}
+.lp-trajeto > * { position: relative; }
+.lp-trajeto > ::before {
+  content: ''; position: absolute; left: -23px; top: 5px; width: 12px; height: 12px;
+  border: 3px solid var(--color-accent); border-radius: 50%; background: var(--color-accent);
+}
+.lp-trajeto > :last-child::before { background: var(--color-card); }
+.lp-celular-dados { display: flex; gap: 22px; padding-top: 12px; border-top: 1px solid var(--color-linha); }
+.lp-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 14px 0; }
+.lp-linha + .lp-linha { border-top: 1px solid var(--color-linha); }
+
+.lp-passos {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 28px;
+  margin: 0; padding: 0; list-style: none;
+}
+.lp-passos li { padding-top: 20px; border-top: 2px solid var(--color-text); }
+.lp-passo-numero { display: block; margin-bottom: 12px; font-size: 44px; font-weight: 600; letter-spacing: -0.04em; line-height: 1; }
+
+.lp-garantias { display: flex; flex-direction: column; gap: 20px; margin: 28px 0 0; padding: 0; list-style: none; }
+.lp-garantias li { display: flex; gap: 12px; color: var(--color-text-2); }
+.lp-garantias svg { flex: none; color: var(--color-accent); }
+.lp-garantias strong { color: var(--color-text); font-size: 17px; }
+
+.lp-duvidas { border-bottom: 1px solid var(--color-contorno-suave); }
+.lp-duvidas details { border-top: 1px solid var(--color-contorno-suave); }
+.lp-duvidas summary {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  padding: 20px 0; font-size: 18px; font-weight: 600; cursor: pointer; list-style: none;
+}
+.lp-duvidas summary::-webkit-details-marker { display: none; }
+.lp-duvidas summary svg { flex: none; color: var(--color-text-muted); }
+.lp-duvidas details[open] summary svg { transform: rotate(45deg); }
+.lp-duvidas p { padding: 0 40px 22px 0; color: var(--color-text-2); font-size: 17px; }
+
+.lp-chamada {
+  padding: clamp(40px, 6vw, 84px) 0; border-radius: 32px; background: var(--color-hero); color: var(--color-hero-texto);
+}
+.lp-chamada-texto { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.lp-chamada h2 { font-size: clamp(34px, 4.4vw, 58px); line-height: 1.04; }
+.lp-chamada-texto p { max-width: 42ch; color: var(--color-hero-texto-2); font-size: 19px; }
+.lp-form {
+  flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 16px;
+  padding: 28px; border-radius: var(--radius-painel); background: var(--color-card); color: var(--color-text);
+}
+.lp-rodape { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; padding-block: 36px 40px; color: var(--color-text-2); }
+.lp-rodape > strong { margin-right: auto; color: var(--color-text); }
+
+@media (max-width: 860px) {
+  .lp-so-largo { display: none; }
+  .lp-so-estreito { display: block; }
+}
 @media (max-width: 560px) {
-  .lp-nav { gap: 12px; padding-left: 14px; }
-  .lp-nav-entrar { display: none; }
-  .lp-nav-acoes { gap: 6px; }
-  .lp-nav-acoes .lp-btn { padding: 9px 12px; }
+  .lp-form { padding: 22px 18px; }
+  .lp-chamada > .lp-wrap { padding-inline: 14px; }
+  .lp-rolagem .table :is(th, td) { padding: 13px 14px; }
 }
-.lp-menu-entrar { display: none; }
-@media (max-width: 560px) {
-  .lp-menu-entrar { display: block; border-top: 1px solid var(--regua); margin-top: 6px; padding-top: 6px; }
-}
-
-/* Em telas bem estreitas sobra só o caminhão: o logotipo escrito não cabe ao
-   lado do CTA e do menu. */
-@media (max-width: 400px) {
-  .lp-nav .lp-brand > span { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.lp) { scroll-behavior: smooth; }
 }

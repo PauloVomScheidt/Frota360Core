@@ -1,17 +1,27 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CustoPorMesResponse } from '../api/types'
 import { formatMoeda, formatMoedaCompacta } from '../lib/format'
-import { escalaDeTresMarcas, nomeDoMes, percentual, rotuloDoMes, SERIES_CUSTO, type SerieCusto } from '../lib/custo'
+import {
+  escalaDeTresMarcas,
+  formatVariacao,
+  mediaDosMesesFechados,
+  nomeDoMes,
+  percentual,
+  rotuloDoMes,
+  SERIES_CUSTO,
+  type SerieCusto,
+} from '../lib/custo'
 import type { Intervalo } from '../lib/periodo'
+import { BarraDeComposicao } from './Blocos'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const ALTURA_PLOT = 280
 /** A escala ocupa 240 dos 280 px: a folga acima é onde cabe o total da coluna mais alta. */
 const ALTURA_ESCALA = 240
 const ALTURA_MINIMA_SEGMENTO = 4
 /** Sólida, e não translúcida: o total da coluna selecionada usa a mesma cor de fundo para cobrir a linha de média. */
-const FUNDO_SELECIONADO = 'color-mix(in srgb, var(--color-accent) 7%, var(--color-bg))'
+const FUNDO_SELECIONADO = 'var(--color-selecao)'
 
 /** Mês em andamento: comparado dia a dia com o mesmo trecho do mês anterior, não com ele inteiro. */
 export interface ComparacaoParcial {
@@ -101,43 +111,44 @@ function TooltipCustoMensal({
   return (
     <div
       role="tooltip"
-      className="pointer-events-none absolute z-10 w-[230px] max-w-full p-3"
+      className="pointer-events-none absolute z-10 w-[240px] max-w-full rounded-[14px] p-3"
       style={{
         left: `${fracao * 100}%`,
         transform: `translateX(-${fracao * 100}%)`,
         bottom: base,
         border: '1px solid var(--color-divider)',
-        background: 'var(--color-bg)',
+        background: 'var(--color-card)',
+        boxShadow: 'var(--shadow-md)',
       }}
     >
-      <div className="text-[11px] uppercase" style={{ letterSpacing: '0.08em', color: mutedText }}>
+      <div className="text-sm" style={{ color: mutedText }}>
         {nomeDoMes(mes)}
       </div>
-      <div className="mt-1 text-lg leading-tight font-extrabold" style={{ fontFamily: 'var(--font-heading)' }}>
+      <div className="mt-1 text-lg leading-tight font-semibold">
         {formatMoeda(valor)}
       </div>
-      <div className="mt-0.5 flex items-center gap-1.5 text-xs">
-        <span style={{ width: 12, height: 2, background: ativa.cor }} />
+      <div className="mt-0.5 flex items-center gap-1.5 text-sm">
+        <span className="amostra" style={{ background: ativa.cor }} />
         {ativa.rotulo} · {percentual(valor, mes.total)} do mês
       </div>
       <div className="mt-2 flex flex-col gap-1 pt-2" style={{ borderTop: '1px solid var(--color-divider)' }}>
         {SERIES_CUSTO.map((s) => (
           <div
             key={s.chave}
-            className="flex items-center justify-between gap-2 text-xs"
+            className="flex items-center justify-between gap-2 text-sm"
             style={{
               color: s.chave === serie ? 'var(--color-text)' : mutedText,
               fontWeight: s.chave === serie ? 600 : 400,
             }}
           >
             <span className="flex items-center gap-1.5">
-              <span style={{ width: 12, height: 2, background: s.cor }} />
+              <span className="amostra" style={{ background: s.cor }} />
               {s.rotulo}
             </span>
             <span className="tabular-nums">{formatMoeda(s.valor(mes))}</span>
           </div>
         ))}
-        <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+        <div className="flex items-center justify-between gap-2 text-sm font-semibold">
           <span>Total do mês</span>
           <span className="tabular-nums">{formatMoeda(mes.total)}</span>
         </div>
@@ -149,88 +160,63 @@ function TooltipCustoMensal({
 /** Custo subir pede atenção (âmbar); cair é o desejável (verde). */
 function ChipDeVariacao({ variacao }: { variacao: number }) {
   const arredondada = Math.round(variacao * 10) / 10
-  const [cor, fundo] =
-    arredondada > 0
-      ? ['var(--color-warning)', 'var(--color-warning-bg)']
-      : arredondada < 0
-        ? ['var(--color-success)', 'var(--color-success-bg)']
-        : ['var(--color-neutral-700)', 'var(--color-neutral-200)']
-  const sinal = arredondada > 0 ? '+' : arredondada < 0 ? '−' : ''
+  const classe = arredondada > 0 ? 'tag-warning' : arredondada < 0 ? 'tag-success' : 'tag-neutral'
 
-  return (
-    <span className="rounded-full px-2 py-1 font-bold tabular-nums" style={{ color: cor, background: fundo }}>
-      {sinal}
-      {Math.abs(arredondada).toLocaleString('pt-BR', {
-        maximumFractionDigits: 1,
-      })}
-      %
-    </span>
-  )
+  return <span className={`tag ${classe} font-semibold tabular-nums`}>{formatVariacao(variacao)}</span>
 }
 
 function ResumoDoMes({ mes, comparacao }: { mes: CustoPorMesResponse; comparacao: Comparacao }) {
   return (
     <aside
-      className="flex flex-col gap-4 border-b pb-6 lg:border-r lg:border-b-0 lg:pr-10 lg:pb-0"
-      style={{ borderColor: 'var(--color-neutral-200)' }}
+      className="flex flex-col gap-4 rounded-[14px] bg-(--color-detalhe) p-4 @xl:flex-row @xl:justify-between @xl:gap-8 @4xl:flex-col @4xl:justify-start @4xl:bg-transparent @4xl:p-0"
       aria-live="polite"
     >
-      <div className="text-xs font-semibold uppercase" style={{ letterSpacing: '0.08em', color: mutedText }}>
+      <div className="flex flex-col gap-2 @4xl:gap-3">
+      <div className="font-medium" style={{ color: 'var(--color-text-2)' }}>
         {nomeDoMes(mes)}
       </div>
-      <div className="text-[32px] leading-none font-extrabold sm:text-[40px]" style={{ letterSpacing: '-0.02em' }}>
+      <div className="text-[26px] leading-none font-semibold @4xl:text-[38px]" style={{ letterSpacing: '-0.03em' }}>
         {formatMoeda(mes.total)}
       </div>
 
       {comparacao.variacao !== null ? (
         <div className="flex flex-col gap-1.5">
-          <div className="flex items-center gap-2 text-[13px]">
+          <div className="flex items-center gap-2 text-sm">
             <ChipDeVariacao variacao={comparacao.variacao} />
             <span style={{ color: mutedText }}>{comparacao.rotulo}</span>
           </div>
           {comparacao.nota && (
-            <p className="m-0 text-xs" style={{ color: mutedText }}>
+            <p className="m-0 text-sm" style={{ color: mutedText }}>
               {comparacao.nota}
             </p>
           )}
         </div>
       ) : (
-        <p className="m-0 text-[13px]" style={{ color: mutedText }}>
+        <p className="m-0 text-sm" style={{ color: mutedText }}>
           {comparacao.nota}
         </p>
       )}
 
-      <div
-        className="mt-1 flex h-2.5 gap-[2px] overflow-hidden rounded-full"
-        style={{ background: 'var(--color-neutral-200)' }}
-      >
-        {mes.total > 0 &&
-          SERIES_CUSTO.filter((s) => s.valor(mes) > 0).map((s) => (
-            <div
-              key={s.chave}
-              style={{
-                flexBasis: 0,
-                flexGrow: s.valor(mes),
-                background: s.cor,
-              }}
-            />
-          ))}
       </div>
+
+      <div className="flex min-w-0 flex-col gap-3 @xl:w-[290px] @4xl:w-auto">
+        <BarraDeComposicao partes={SERIES_CUSTO.map((serie) => ({ chave: serie.chave, cor: serie.cor, valor: serie.valor(mes) }))} />
 
       <div className="flex flex-col gap-2.5">
         {SERIES_CUSTO.map((s) => (
           <div
             key={s.chave}
-            className="grid grid-cols-[10px_1fr_auto_36px] items-center gap-2 text-[13px] sm:gap-2.5 sm:text-sm"
+            className="grid grid-cols-[10px_1fr_auto_36px] items-center gap-2 text-sm sm:gap-2.5"
           >
-            <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: s.cor }} />
+            <span className="amostra" style={{ background: s.cor }} />
             <span>{s.rotulo}</span>
             <span className="font-semibold tabular-nums">{formatMoeda(s.valor(mes))}</span>
-            <span className="text-right text-[13px] tabular-nums" style={{ color: mutedText }}>
+            <span className="text-right text-sm tabular-nums" style={{ color: mutedText }}>
               {mes.total > 0 ? percentual(s.valor(mes), mes.total) : '—'}
             </span>
           </div>
         ))}
+      </div>
       </div>
     </aside>
   )
@@ -245,12 +231,15 @@ function ResumoDoMes({ mes, comparacao }: { mes: CustoPorMesResponse; comparacao
  */
 export function PainelCustoMensal({
   titulo,
+  acoes,
   meses,
   comparacaoParcial,
   textoVazio,
   atualizando = false,
 }: {
-  titulo: string
+  /** Ausente quando o bloco em volta já dá o título. */
+  titulo?: string
+  acoes?: ReactNode
   meses: CustoPorMesResponse[]
   comparacaoParcial?: ComparacaoParcial
   textoVazio: string
@@ -266,8 +255,7 @@ export function PainelCustoMensal({
   const alturaDe = (valor: number) => (valor / teto) * ALTURA_ESCALA
   const alturaSegmento = (valor: number) => Math.max(alturaDe(valor), ALTURA_MINIMA_SEGMENTO)
 
-  const comDados = meses.filter((m) => m.total > 0)
-  const media = comDados.length >= 2 ? comDados.reduce((soma, m) => soma + m.total, 0) / comDados.length : null
+  const media = mediaDosMesesFechados(meses)
 
   function alturaDaPilha(mes: CustoPorMesResponse): number {
     const valores = SERIES_CUSTO.map((s) => s.valor(mes)).filter((v) => v > 0)
@@ -276,43 +264,27 @@ export function PainelCustoMensal({
 
   return (
     <section
-      className="mb-8 flex flex-col gap-6 rounded-[14px] px-4 py-5 sm:px-8 sm:py-7"
-      style={{
-        border: '1px solid var(--color-neutral-300)',
-        background: 'var(--color-bg)',
-        opacity: atualizando ? 0.6 : 1,
-        transition: 'opacity 150ms',
-      }}
+      className="@container flex flex-col gap-5"
+      style={{ opacity: atualizando ? 0.6 : 1, transition: 'opacity 150ms' }}
     >
-      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
-        <div>
-          <h3 style={{ margin: '0 0 4px' }}>{titulo}</h3>
-          <p className="m-0 text-sm" style={{ color: mutedText }}>
-            Combustível, manutenção e despesas lançados por mês
-          </p>
-        </div>
-        {maximo > 0 && (
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[13px]" style={{ color: mutedText }}>
-            {media !== null && (
-              <span className="flex items-center gap-2">
-                <span className="w-4" style={{ borderTop: '1.5px dashed var(--color-neutral-500)' }} />
-                Média{' '}
-                <strong className="font-semibold tabular-nums" style={{ color: 'var(--color-text)' }}>
-                  {formatMoedaCompacta(media)}
-                </strong>
-              </span>
-            )}
-            <span>Passe o mouse ou toque em um mês para ver o detalhe</span>
+      {(titulo || acoes) && (
+        <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
+          <div>
+            {titulo && <h3 className="m-0 text-base">{titulo}</h3>}
+            <p className="m-0" style={{ color: mutedText }}>
+              Toque em um mês para ver a composição
+            </p>
           </div>
-        )}
-      </header>
+          {acoes}
+        </header>
+      )}
 
       {maximo <= 0 ? (
-        <p className="m-0 text-[13px]" style={{ color: mutedText }}>
+        <p className="m-0 text-sm" style={{ color: mutedText }}>
           {textoVazio}
         </p>
       ) : (
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 gap-6 @4xl:grid-cols-[300px_minmax(0,1fr)] @4xl:gap-10">
           <ResumoDoMes mes={meses[indice]} comparacao={compararMes(meses, indice, comparacaoParcial)} />
 
           <div className="flex items-start gap-2 sm:gap-3">
@@ -320,7 +292,7 @@ export function PainelCustoMensal({
               {marcas.map((marca) => (
                 <span
                   key={marca}
-                  className="absolute right-0 text-[11px] whitespace-nowrap tabular-nums sm:text-xs"
+                  className="absolute right-0 text-[13px] whitespace-nowrap tabular-nums"
                   style={{ bottom: alturaDe(marca) - 7, color: mutedText }}
                 >
                   {formatMoedaCompacta(marca)}
@@ -336,7 +308,7 @@ export function PainelCustoMensal({
                     className="absolute right-0 left-0"
                     style={{
                       bottom: alturaDe(marca),
-                      borderTop: '1px solid var(--color-neutral-200)',
+                      borderTop: '1px solid var(--color-linha)',
                     }}
                   />
                 ))}
@@ -362,10 +334,10 @@ export function PainelCustoMensal({
                         {temDados ? (
                           <>
                             <span
-                              className="relative z-[2] mb-1.5 hidden rounded px-1 text-xs font-bold whitespace-nowrap tabular-nums sm:inline"
+                              className="relative z-[2] mb-1.5 hidden rounded px-1 text-sm font-semibold whitespace-nowrap tabular-nums sm:inline"
                               style={{
                                 color: ativo ? 'var(--color-text)' : mutedText,
-                                background: ativo ? FUNDO_SELECIONADO : 'var(--color-bg)',
+                                background: ativo ? FUNDO_SELECIONADO : 'var(--color-card)',
                               }}
                             >
                               {formatMoedaCompacta(mes.total)}
@@ -391,7 +363,7 @@ export function PainelCustoMensal({
                           </>
                         ) : (
                           <>
-                            <span className="mb-2.5 hidden text-xs sm:inline" style={{ color: mutedText }}>
+                            <span className="mb-2.5 hidden text-sm sm:inline" style={{ color: mutedText }}>
                               sem registros
                             </span>
                             <span
@@ -437,10 +409,10 @@ export function PainelCustoMensal({
                 {meses.map((mes, i) => (
                   <span
                     key={`${mes.ano}-${mes.mes}`}
-                    className="text-center text-[11px] sm:text-[13px]"
+                    className="text-center text-sm"
                     style={{
                       color: i === indice ? 'var(--color-text)' : mutedText,
-                      fontWeight: i === indice ? 700 : 500,
+                      fontWeight: i === indice ? 600 : 400,
                     }}
                   >
                     <span className="hidden sm:inline">{rotuloDoMes(mes.ano, mes.mes)}</span>
@@ -448,6 +420,16 @@ export function PainelCustoMensal({
                   </span>
                 ))}
               </div>
+
+              {media !== null && (
+                <p className="mt-2 mb-0 flex flex-wrap items-center gap-2" style={{ color: 'var(--color-text-2)' }}>
+                  <span className="w-6" style={{ borderTop: '2px dashed var(--color-text-2)' }} />
+                  <span>
+                    Média dos meses fechados:{' '}
+                    <strong style={{ color: 'var(--color-text)' }}>{formatMoedaCompacta(media)}</strong>
+                  </span>
+                </p>
+              )}
             </div>
           </div>
         </div>

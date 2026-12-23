@@ -5,7 +5,7 @@ Front-end React da API [Frota360](../api) (`apps/api`, mesmo repositório) — g
 ## Stack
 
 - React 19 + TypeScript + Vite
-- Tailwind CSS 4 + design system "Modernist" (`src/styles/design-system.css`)
+- Tailwind CSS 4 + design system próprio, com modo claro e escuro (`src/styles/design-system.css`)
 - React Router 7
 - TanStack Query 5 + Axios (Bearer + refresh automático com lock)
 - Vitest + jsdom + Testing Library + MSW (testes e cobertura)
@@ -67,10 +67,10 @@ A URL da API vem de `VITE_API_URL` (`.env.development` / `.env.production`).
 
 "Gestão" é todo papel menos `Motorista`, que tem `/minhas-rotas` como home.
 
-A navegação interna é uma **sidebar colapsável** (`AppLayout`) com duas categorias: *Dashboard*
-(as telas da frota) e *Controle* (Usuários, Convites, Auditoria — só para Admin). Para o
-Motorista ela separa o que ele **faz** do que só **consulta**. O estado recolhido/expandido
-fica em `localStorage`.
+A navegação interna é um **menu recolhível** (`AppLayout`), em gaveta no celular, com quatro
+categorias: *Operação*, *Financeiro*, *Parametrização* (Admin/Supervisor) e *Controle* (Admin).
+Para o Motorista ele separa o que ele **faz** do que só **consulta**. As preferências de menu e
+de tema ficam em `localStorage`.
 
 ## Estrutura
 
@@ -87,8 +87,8 @@ src/
 │   ├── useSession.ts   # usuário logado, reativo a login/logout
 │   ├── permissions.ts  # matriz de roles (espelho da API — o servidor é a autoridade)
 │   └── senha.ts        # regras de senha compartilhadas
-├── components/     # AppLayout (sidebar+topbar), Table, AuthScreen, Logo, RequireAuth/RequireAdmin, icons
-├── lib/            # queryClient do TanStack Query, format.ts (datas, km, CPF)
+├── components/     # AppLayout (menu+topo), Blocos, Table, AuthScreen, SeletorTema, Logo, RequireAuth, icons
+├── lib/            # queryClient, format.ts (datas, km, CPF), tema, fila de manutenção, período, custo
 ├── pages/          # telas (o teste de cada uma fica ao lado: LoginPage.test.tsx)
 └── test/           # infraestrutura de testes
     ├── setup.ts            # jest-dom, ciclo de vida do MSW, cleanup, localStorage e polyfill do <dialog>

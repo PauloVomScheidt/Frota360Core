@@ -17,7 +17,7 @@ import {
 import { usePaginacao } from '../lib/paginacao'
 import { formatDate } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = { nome: '', cnpj: '', cidade: '', ativo: 'true' }
 
@@ -211,7 +211,7 @@ export function PostosPage() {
                 onChange={(e) => setForm({ ...form, cidade: e.target.value })}
               />
             </div>
-            <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               O nome é único por empresa. Posto descredenciado some do seletor de lançamento, mas
               continua nomeando os abastecimentos antigos.
             </p>
@@ -236,11 +236,9 @@ export function PostosPage() {
         </FormDialog>
       )}
 
-      <div className="mb-3">
-        <ErrorList mensagens={erroLinha} />
-      </div>
+      <ErrorList mensagens={erroLinha} />
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -279,8 +277,7 @@ export function PostosPage() {
                       {podeCadastrar && (
                         <button
                           type="button"
-                          className="btn btn-secondary"
-                          style={{ borderRadius: 0, padding: '6px 12px', fontSize: 12 }}
+                          className="btn btn-secondary btn-p"
                           onClick={() => alternarAtivoMutation.mutate(posto)}
                           disabled={alternarAtivoMutation.isPending}
                         >
