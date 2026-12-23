@@ -11,8 +11,8 @@ Os alertas de manutenção só apareciam para quem abria o sistema. A gestão pr
 * **O agendador é um `BackgroundService` da API.** Ele acorda a cada 15 minutos e, na segunda-feira a partir das 7h, envia o que faltar.
 * **A semana de cada usuário é reservada no banco antes do envio**, com índice único em `(UsuarioId, Semana)`.
 * **A reserva só é desfeita se o Resend recusar o envio.** Sem resposta, o e-mail pode ter saído, então não é repetido.
-* **Recebem Admin e Supervisor ativos**, que podem desligar no perfil. Sem manutenção atrasada ou vencendo, nada é enviado.
-* **O e-mail não leva custo nem nome de motorista**, porque passa por um operador fora do Brasil ([Segurança e LGPD](Seguranca-e-LGPD)).
+* **Recebem Admin e Supervisor ativos**, que podem desligar no perfil. Sem manutenção ou documento vencido ou vencendo, nada é enviado.
+* **O e-mail não leva custo nem nome de motorista**, e os documentos vão só em contagem por tipo ("CNH: 2 vencendo"), porque passa por um operador fora do Brasil ([Segurança e LGPD](Seguranca-e-LGPD)).
 
 ## Consequências
 

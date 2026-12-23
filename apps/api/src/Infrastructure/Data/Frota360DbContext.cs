@@ -15,6 +15,7 @@ namespace Frota360.Infrastructure.Data
         public DbSet<Abastecimento> Abastecimentos { get; set; }
         public DbSet<TipoDespesa> TiposDespesa { get; set; }
         public DbSet<Despesa> Despesas { get; set; }
+        public DbSet<Documento> Documentos { get; set; }
         public DbSet<TipoCombustivel> TiposCombustivel { get; set; }
         public DbSet<Posto> Postos { get; set; }
         public DbSet<LogAuditoria> LogsAuditoria { get; set; }
@@ -368,6 +369,41 @@ namespace Frota360.Infrastructure.Data
                 entity.HasOne(d => d.Tipo)
                       .WithMany()
                       .HasForeignKey(d => d.TipoDespesaId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(d => d.Motorista)
+                      .WithMany()
+                      .HasForeignKey(d => d.MotoristaId)
+                      .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne<Empresa>()
+                      .WithMany()
+                      .HasForeignKey(d => d.EmpresaId)
+                      .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<Documento>(entity =>
+            {
+                entity.ToTable("Documento", t => t.HasCheckConstraint(
+                    "CK_Documento_UmDono", "num_nonnulls(\"VeiculoId\", \"MotoristaId\") = 1"));
+                entity.HasKey(d => d.Id);
+
+                entity.Property(d => d.Tipo).HasConversion<string>().HasMaxLength(20);
+                entity.Property(d => d.Descricao).HasMaxLength(100);
+                entity.Property(d => d.DataInclusao).HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
+
+                entity.HasIndex(d => new { d.EmpresaId, d.DataVencimento });
+
+                entity.HasIndex(d => new { d.EmpresaId, d.VeiculoId })
+                      .IsUnique()
+                      .HasFilter("\"Tipo\" = 'Licenciamento'");
+                entity.HasIndex(d => new { d.EmpresaId, d.MotoristaId })
+                      .IsUnique()
+                      .HasFilter("\"Tipo\" = 'Cnh'");
+
+                entity.HasOne(d => d.Veiculo)
+                      .WithMany()
+                      .HasForeignKey(d => d.VeiculoId)
                       .OnDelete(DeleteBehavior.Restrict);
 
                 entity.HasOne(d => d.Motorista)

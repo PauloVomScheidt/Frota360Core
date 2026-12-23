@@ -76,9 +76,12 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | GET | `/rota?ativo=`, `/rota/{id}` | Gestão |
 | GET | `/rota/minhas` | Motorista (as próprias) |
 | GET | `/rota/resumo?de=&ate=` | Todos (o motorista recebe só o próprio km) |
+| GET | `/rota/condutor?veiculoId=&momento=` | Gestão — quem estava com o veículo no momento: `Confirmado`, `Possivel` ou `SemRegistro` |
 | POST | `/rota`, `/rota/{id}/encerrar` | Todos (o motorista só as próprias) |
 | POST | `/rota/calcular` | Todos — consulta cobrada à Google, não grava nada |
 | PUT | `/rota/{id}` | Gestão |
+| GET | `/documento`, `/documento/{id}`, `/documento/resumo` | Gestão — vencimentos, com a situação já calculada |
+| POST · PUT | `/documento` | Admin, Supervisor (renovar é o `PUT` da nova data) |
 
 ### Manutenção
 
@@ -89,6 +92,8 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | GET | `/manutencao/ultima?veiculoId=&tipoManutencaoId=` | Gestão — km e data da última execução, ou nulo |
 | GET | `/manutencao/exportar?veiculoId=&status=&situacao=&de=&ate=` | Gestão — planilha `.xlsx` |
 | POST · PUT | `/manutencao`, `/manutencao/{id}/concluir`, `/manutencao/{id}/conclusao` | Admin, Supervisor |
+| GET | `/manutencao/lote/previa?tipoManutencaoId=` | Admin, Supervisor — última execução e pendentes de cada veículo ativo |
+| POST | `/manutencao/lote`, `/manutencao/lote/realizadas` | Admin, Supervisor |
 | GET | `/tipomanutencao?apenasAtivos=` | Gestão |
 | POST · PUT | `/tipomanutencao` | Admin, Supervisor |
 
@@ -124,5 +129,7 @@ Mudar o estado de um registro é uma ação própria, não um `PUT`, porque ela 
 | `POST /rota/{id}/encerrar` `{ kmFinal, dataFim? }` | Calcula o km percorrido, avança o odômetro e atualiza último motorista e última viagem do veículo |
 | `POST /manutencao/{id}/concluir` `{ quilometragemRealizada, dataRealizacao, custo?, observacao?, proxima? }` | Marca como realizada e avança o odômetro se for o caso. Com `proxima: { quilometragemPrevista?, dataPrevista? }`, agenda a seguinte na mesma operação |
 | `PUT /manutencao/{id}/conclusao` com o mesmo corpo | Corrige uma manutenção já concluída; veículo e tipo não mudam, e o odômetro só avança |
+| `POST /manutencao/lote` `{ tipoManutencaoId, dataPrevista?, observacao?, itens: [{ veiculoId, quilometragemPrevista? }] }` | Agenda a mesma manutenção em até 200 veículos; se um for recusado, nenhum é gravado |
+| `POST /manutencao/lote/realizadas` `{ tipoManutencaoId, dataRealizacao, valorTotal?, observacao?, itens: [{ veiculoId, quilometragemRealizada, manutencaoId?, proxima? }] }` | Registra a manutenção já feita em vários veículos: conclui a pendente indicada em `manutencaoId` ou cria a realizada, divide `valorTotal` em partes iguais e avança os odômetros |
 
 O `PUT` dessas entidades não aceita os campos de estado (`ativo`, `dataFim`, `status`).

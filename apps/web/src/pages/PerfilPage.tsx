@@ -10,7 +10,7 @@ import { notificarMudancaDeSessao, useSession } from '../auth/useSession'
 import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
 import { Bloco } from '../components/Blocos'
 import { CampoSenha } from '../components/CampoSenha'
-import { formatCnpj, mascaraCpf, paraInputDate, somenteDigitos } from '../lib/format'
+import { formatCnpj, formatDate, hojeInputDate, mascaraCpf, paraInputDate, somenteDigitos } from '../lib/format'
 
 const mutedText = 'var(--color-text-muted)'
 /**
@@ -56,6 +56,7 @@ export function PerfilPage() {
       queryClient.invalidateQueries({ queryKey: ['perfil'] })
       queryClient.invalidateQueries({ queryKey: ['motoristas'] })
       queryClient.invalidateQueries({ queryKey: ['usuarios'] })
+      queryClient.invalidateQueries({ queryKey: ['documentos'] })
       // O claim `name` do token só muda no próximo refresh: corrigimos a sessão local
       // para o header não continuar mostrando o nome antigo.
       tokenStorage.atualizarNome(atualizado.nome)
@@ -160,7 +161,7 @@ export function PerfilPage() {
                   Receber o resumo semanal por e-mail
                 </label>
                 <span className="text-sm" style={{ color: mutedText }}>
-                  Às segundas-feiras, as manutenções atrasadas e vencendo. Sem pendência, nada é enviado.
+                  Às segundas-feiras, as manutenções e os documentos vencidos ou perto de vencer. Sem pendência, nada é enviado.
                 </span>
               </div>
             )}
@@ -182,6 +183,16 @@ export function PerfilPage() {
                 {perfil?.cnpjEmpresa && <> · CNPJ {formatCnpj(perfil.cnpjEmpresa)}</>} — a conta à qual seu acesso
                 pertence.
               </span>
+              {perfil?.validadeCnh && (
+                <span>
+                  CNH:{' '}
+                  <strong style={{ color: 'var(--color-text)' }}>
+                    {paraInputDate(perfil.validadeCnh) < hojeInputDate() ? 'venceu em' : 'válida até'}{' '}
+                    {formatDate(perfil.validadeCnh)}
+                  </strong>{' '}
+                  — se a data estiver errada, peça a correção à gestão.
+                </span>
+              )}
             </div>
 
             <ErrorList mensagens={erros} />

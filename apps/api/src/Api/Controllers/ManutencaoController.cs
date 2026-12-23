@@ -3,13 +3,16 @@ using FluentValidation;
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Manutencao.Request;
 using Frota360.Application.DTOs.Manutencao.Response;
+using Frota360.Application.UseCases.Manutencoes.Commands.AgendarLote;
 using Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.CorrigirConclusao;
 using Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao;
+using Frota360.Application.UseCases.Manutencoes.Commands.RegistrarLoteRealizado;
 using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById;
+using Frota360.Application.UseCases.Manutencoes.Queries.GetPreviaDoLote;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetUltimaManutencao;
 using Frota360.Application.DTOs.Exportacao;
@@ -32,7 +35,9 @@ namespace Frota360.Api.Controllers
                                       IValidator<CreateManutencaoRequest> createValidator,
                                       IValidator<UpdateManutencaoRequest> updateValidator,
                                       IValidator<ConcluirManutencaoRequest> concluirValidator,
-                                      IValidator<ConsultarManutencoesRequest> consultarValidator) : ControllerBase
+                                      IValidator<ConsultarManutencoesRequest> consultarValidator,
+                                      IValidator<AgendarLoteRequest> agendarLoteValidator,
+                                      IValidator<RegistrarLoteRealizadoRequest> loteRealizadoValidator) : ControllerBase
     {
         /// <summary>Lista as manutenções da frota, opcionalmente filtradas por veículo, status e período.</summary>
         /// <param name="veiculoId">Restringe a um veículo.</param>
@@ -152,6 +157,70 @@ namespace Frota360.Api.Controllers
             var criada = await dispatcher.SendAsync(new CreateManutencaoCommand(request));
             return CreatedAtAction(nameof(GetById), new { id = criada.Id },
                 ApiResponse<ManutencaoResponse>.Ok(criada, "Manutenção agendada com sucesso."));
+        }
+
+        /// <summary>
+        /// O que o lançamento em lote precisa saber de cada veículo ativo sobre aquele tipo: a última
+        /// execução e as pendentes. (Admin, Supervisor)
+        /// </summary>
+        /// <response code="200">Prévia retornada com sucesso</response>
+        /// <response code="403">Sem permissão</response>
+        [HttpGet("lote/previa")]
+        [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
+        [ProducesResponseType<ApiResponse<IReadOnlyList<PreviaDoLoteResponse>>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetPreviaDoLote([FromQuery] int tipoManutencaoId)
+        {
+            var previa = await dispatcher.SendAsync(new GetPreviaDoLoteQuery(tipoManutencaoId));
+            return Ok(ApiResponse<IReadOnlyList<PreviaDoLoteResponse>>.Ok(previa));
+        }
+
+        /// <summary>Agenda a mesma manutenção para até 200 veículos. Grava todas ou nenhuma. (Admin, Supervisor)</summary>
+        /// <response code="200">Lote agendado com sucesso</response>
+        /// <response code="400">Dados inválidos</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="422">Algum veículo não pode ser agendado — a mensagem traz a placa</response>
+        [HttpPost("lote")]
+        [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
+        [ProducesResponseType<ApiResponse<LoteDeManutencoesResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> AgendarLote([FromBody] AgendarLoteRequest request)
+        {
+            var validation = await agendarLoteValidator.ValidateAsync(request);
+            if (!validation.IsValid)
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.",
+                    validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+
+            var lote = await dispatcher.SendAsync(new AgendarLoteCommand(request));
+            return Ok(ApiResponse<LoteDeManutencoesResponse>.Ok(lote, "Manutenções agendadas com sucesso."));
+        }
+
+        /// <summary>
+        /// Registra a mesma manutenção, já feita, em até 200 veículos: conclui a pendente indicada ou cria
+        /// a realizada, divide o total da nota em partes iguais e, se pedido, agenda a próxima. Grava tudo
+        /// ou nada. (Admin, Supervisor)
+        /// </summary>
+        /// <response code="200">Lote registrado com sucesso</response>
+        /// <response code="400">Dados inválidos</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="422">Algum veículo não pode ser registrado — a mensagem traz a placa</response>
+        [HttpPost("lote/realizadas")]
+        [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
+        [ProducesResponseType<ApiResponse<LoteDeManutencoesResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> RegistrarLoteRealizado([FromBody] RegistrarLoteRealizadoRequest request)
+        {
+            var validation = await loteRealizadoValidator.ValidateAsync(request);
+            if (!validation.IsValid)
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.",
+                    validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+
+            var lote = await dispatcher.SendAsync(new RegistrarLoteRealizadoCommand(request));
+            return Ok(ApiResponse<LoteDeManutencoesResponse>.Ok(lote, "Manutenções registradas com sucesso."));
         }
 
         /// <summary>Replaneja uma manutenção ainda pendente. (Admin, Supervisor)</summary>

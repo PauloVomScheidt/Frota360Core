@@ -112,6 +112,25 @@ namespace Frota360.Infrastructure.Repositories
                 .ThenByDescending(m => m.DataRealizacao)
                 .FirstOrDefaultAsync();
 
+        public async Task<IReadOnlyList<Manutencao>> ListarUltimasRealizadasAsync(int empresaId, int tipoManutencaoId)
+            => await context.Manutencoes.AsNoTracking()
+                .Where(m => m.EmpresaId == empresaId
+                         && m.TipoManutencaoId == tipoManutencaoId
+                         && m.Status == StatusManutencao.Realizada
+                         && m.QuilometragemRealizada != null)
+                .GroupBy(m => m.VeiculoId)
+                .Select(g => g.OrderByDescending(m => m.QuilometragemRealizada).ThenByDescending(m => m.DataRealizacao).First())
+                .ToListAsync();
+
+        public async Task<IReadOnlyList<Manutencao>> ListarPorIdsAsync(int empresaId, IReadOnlyCollection<int> ids)
+            => await context.Manutencoes.Where(m => m.EmpresaId == empresaId && ids.Contains(m.Id)).ToListAsync();
+
+        public async Task GravarLoteAsync(IReadOnlyCollection<Manutencao> novas)
+        {
+            context.Manutencoes.AddRange(novas);
+            await context.SaveChangesAsync();
+        }
+
         public async Task<Manutencao> AddAsync(Manutencao manutencao)
         {
             context.Manutencoes.Add(manutencao);

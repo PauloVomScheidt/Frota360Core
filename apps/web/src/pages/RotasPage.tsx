@@ -14,6 +14,7 @@ import type {
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { AppLayout, PageHeader } from '../components/AppLayout'
+import { Bloco, FiltroPilulas } from '../components/Blocos'
 import {
   ConfirmDialog,
   FormDialog,
@@ -25,7 +26,7 @@ import {
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
 import { CheckIcon } from '../components/icons'
-import { formatDate, formatKm, hojeInputDate, paraInputDate } from '../lib/format'
+import { agoraInputDataHora, formatKm, formatMomento, paraInputDataHora } from '../lib/format'
 import { statusDaRota } from '../lib/rota'
 import { veiculosParaLancar } from '../lib/veiculo'
 import { TrajetoRota } from '../components/TrajetoRota'
@@ -116,7 +117,7 @@ function RotaFormulario({
           <input
             id="dataInicio"
             className="input"
-            type="date"
+            type="datetime-local"
             required
             value={form.dataInicio}
             onChange={(e) => onFormChange({ ...form, dataInicio: e.target.value })}
@@ -194,9 +195,24 @@ function RotaFormulario({
   )
 }
 
+type FiltroDeSituacao = 'todas' | 'abertas' | 'encerradas'
+
+const ATIVO_DO_FILTRO: Record<FiltroDeSituacao, boolean | undefined> = {
+  todas: undefined,
+  abertas: true,
+  encerradas: false,
+}
+
+const TEXTO_VAZIO: Record<FiltroDeSituacao, string> = {
+  todas: 'Nenhuma rota cadastrada ainda.',
+  abertas: 'Nenhuma rota aberta.',
+  encerradas: 'Nenhuma rota encerrada.',
+}
+
 /** A tabela — situação de cada rota e as ações por linha (encerrar/editar/excluir). */
 function TabelaRotas({
   rotas,
+  textoVazio,
   colunas,
   mostrarAcoes,
   podeCadastrar,
@@ -209,6 +225,7 @@ function TabelaRotas({
   onExcluir,
 }: {
   rotas: RotaResponse[]
+  textoVazio: string
   colunas: number
   mostrarAcoes: boolean
   podeCadastrar: boolean
@@ -221,7 +238,7 @@ function TabelaRotas({
   onExcluir: (rota: RotaResponse) => void
 }) {
   return (
-    <div className="card card-solto card-rolavel">
+    <div className="card card-rolavel">
       <table className="table">
         <thead>
           <tr>
@@ -243,7 +260,7 @@ function TabelaRotas({
             empty={isSuccess && rotas.length === 0}
             textoCarregando="Carregando rotas…"
             textoErro="Não foi possível carregar as rotas."
-            textoVazio="Nenhuma rota cadastrada ainda."
+            textoVazio={textoVazio}
           />
           {rotas.map((rota) => {
             const status = statusDaRota(rota)
@@ -256,8 +273,8 @@ function TabelaRotas({
                     dele continua identificada. */}
                 <td>{rota.nomeMotorista ?? `#${rota.codigoMotorista}`}</td>
                 <td>{rota.veiculoPlaca ?? `#${rota.codigoVeiculo}`}</td>
-                <td>{formatDate(rota.dataInicio)}</td>
-                <td>{formatDate(rota.dataFim)}</td>
+                <td>{formatMomento(rota.dataInicio)}</td>
+                <td>{formatMomento(rota.dataFim)}</td>
                 <td>
                   {/* `kmPercorrido` só existe depois do encerramento; antes, mostramos a abertura. */}
                   <div>{rota.kmPercorrido != null ? formatKm(rota.kmPercorrido) : '—'}</div>
@@ -349,15 +366,15 @@ function EncerramentoRotaFormulario({
           />
         </div>
         <div className="field">
-          <label htmlFor="dataFim">Data de fim (opcional)</label>
+          <label htmlFor="dataFim">Fim (opcional)</label>
           <input
             id="dataFim"
             className="input"
-            type="date"
+            type="datetime-local"
             // Não pode ser anterior ao início (RN06) nem futura (a API dá margem de
             // 1 dia por causa do fuso). Em branco, a API assume "agora".
-            min={paraInputDate(paraEncerrar.dataInicio)}
-            max={hojeInputDate()}
+            min={paraInputDataHora(paraEncerrar.dataInicio)}
+            max={agoraInputDataHora()}
             value={form.dataFim}
             onChange={(e) => onFormChange({ ...form, dataFim: e.target.value })}
           />
@@ -389,11 +406,13 @@ export function RotasPage() {
   const [paraExcluir, setParaExcluir] = useState<RotaResponse | null>(null)
   const [errosExclusao, setErrosExclusao] = useState<string[]>([])
 
+  const [situacao, setSituacao] = useState<FiltroDeSituacao>('todas')
+  const ativo = ATIVO_DO_FILTRO[situacao]
   const paginacao = usePaginacaoServidor()
 
   const rotasQuery = useQuery({
-    queryKey: ['rotas', paginacao.pagina, paginacao.tamanhoPagina],
-    queryFn: () => rotasApi.getAll({ pagina: paginacao.pagina, tamanhoPagina: paginacao.tamanhoPagina }),
+    queryKey: ['rotas', paginacao.pagina, paginacao.tamanhoPagina, situacao],
+    queryFn: () => rotasApi.getAll({ ativo, pagina: paginacao.pagina, tamanhoPagina: paginacao.tamanhoPagina }),
   })
   const motoristasQuery = useQuery({ queryKey: ['motoristas'], queryFn: motoristasApi.getAll })
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
@@ -539,7 +558,7 @@ export function RotasPage() {
 
   function abrirCadastro() {
     setEditando(null)
-    setForm(FORM_VAZIO)
+    setForm({ ...FORM_VAZIO, dataInicio: agoraInputDataHora() })
     kmSugeridoRef.current = ''
     setErros([])
     setAberto(true)
@@ -563,7 +582,7 @@ export function RotasPage() {
       polylineCodificada: temTracado ? (rota.polylineCodificada ?? null) : null,
       codigoMotorista: String(rota.codigoMotorista),
       codigoVeiculo: String(rota.codigoVeiculo),
-      dataInicio: paraInputDate(rota.dataInicio),
+      dataInicio: paraInputDataHora(rota.dataInicio),
       // Não vai no PUT, mas o estado precisa do campo — a edição nem o exibe.
       kmInicial: String(rota.kmInicial),
     })
@@ -586,7 +605,7 @@ export function RotasPage() {
       // O odômetro atual do veículo é o palpite mais próximo do real; sem o veículo
       // em cache, o km de abertura é o mínimo aceito pela API.
       kmFinal: String(veiculoPorId.get(rota.codigoVeiculo)?.quilometragem ?? rota.kmInicial),
-      dataFim: hojeInputDate(),
+      dataFim: agoraInputDataHora(),
     })
     setErrosEncerramento([])
   }
@@ -643,22 +662,42 @@ export function RotasPage() {
         />
       )}
 
-      <TabelaRotas
-        rotas={rotas}
-        colunas={colunas}
-        mostrarAcoes={mostrarAcoes}
-        podeCadastrar={podeCadastrar}
-        podeExcluir={podeExcluir}
-        pending={rotasQuery.isPending}
-        error={rotasQuery.error}
-        isSuccess={rotasQuery.isSuccess}
-        onEncerrar={abrirEncerramento}
-        onEditar={abrirEdicao}
-        onExcluir={(rota) => {
-          setErrosExclusao([])
-          setParaExcluir(rota)
-        }}
-      />
+      <Bloco
+        titulo="Rotas da frota"
+        acoes={
+          <FiltroPilulas<FiltroDeSituacao>
+            rotulo="Situação"
+            valor={situacao}
+            onMudar={(valor) => {
+              setSituacao(valor)
+              paginacao.resetar()
+            }}
+            opcoes={[
+              { valor: 'todas', rotulo: 'Todas' },
+              { valor: 'abertas', rotulo: 'Abertas' },
+              { valor: 'encerradas', rotulo: 'Encerradas' },
+            ]}
+          />
+        }
+      >
+        <TabelaRotas
+          rotas={rotas}
+          textoVazio={TEXTO_VAZIO[situacao]}
+          colunas={colunas}
+          mostrarAcoes={mostrarAcoes}
+          podeCadastrar={podeCadastrar}
+          podeExcluir={podeExcluir}
+          pending={rotasQuery.isPending}
+          error={rotasQuery.error}
+          isSuccess={rotasQuery.isSuccess}
+          onEncerrar={abrirEncerramento}
+          onEditar={abrirEdicao}
+          onExcluir={(rota) => {
+            setErrosExclusao([])
+            setParaExcluir(rota)
+          }}
+        />
+      </Bloco>
 
       <Paginacao {...paginacao.props(dados)} pending={rotasQuery.isFetching} />
 

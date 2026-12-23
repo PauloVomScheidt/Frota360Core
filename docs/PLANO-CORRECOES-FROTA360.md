@@ -6,7 +6,7 @@
 | Parte | O que é | Itens | Detalhe |
 |---|---|---|---|
 | 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | ✅ Feitos em 23/12/2026; falta o merge |
-| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-05 feitas em 23/12/2026; as demais, detalhar antes de codar |
+| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-07 feitas em 23/12/2026; as demais, detalhar antes de codar |
 | 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | Descrição breve; detalhar antes de codar |
 
 **Marcar como feito:** depois que uma melhoria, um diferencial ou um indicador for feito e testado, marque-o como ✅ Feito neste documento: na tabela da parte e no título do item, com a data.
@@ -267,8 +267,8 @@ Da mais fácil para a mais difícil. O tamanho é uma estimativa relativa, não 
 | MEL-03 | Manutenção que se repete | P | Sim | ✅ Feito |
 | MEL-04 | Aviso antes da data | P | Sim | ✅ Feito |
 | MEL-05 | Alertas por e-mail | M | Sim | ✅ Feito |
-| MEL-06 | Documentos e CNH | M | Sim | |
-| MEL-07 | Multa com motorista identificado | M | Sim | |
+| MEL-06 | Documentos e CNH | M | Sim | ✅ Feito |
+| MEL-07 | Multa com motorista identificado | M | Sim | ✅ Feito |
 | MEL-08 | Detector de abastecimento estranho | M | | |
 | MEL-09 | Importar planilha | M | | |
 | MEL-10 | Checklist de saída por QR Code | M/G | | |
@@ -342,12 +342,16 @@ Envia à gestão um resumo semanal do que está vencendo ou atrasado. O alerta d
 
 ### MEL-06: documentos e CNH
 
+> ✅ **Feito em 23/12/2026** e testado. Falta o merge. É a RN27: tela Documentos, bloco no dashboard, contagem no e-mail semanal e validade da própria CNH no perfil. O aviso começa 30 dias antes. Só Admin e Supervisor cadastram e renovam. Guardar o arquivo do documento ficou de fora.
+
 Controla vencimento de licenciamento, seguro e habilitação, com aviso antecipado. Aparece em todos os concorrentes comparados.
 
 - **Já existe:** a tela e a lógica de alertas, como modelo.
 - **Falta:** o cadastro de documentos de veículo e motorista. Guardar o arquivo pode ficar para depois.
 
 ### MEL-07: multa com motorista identificado
+
+> ✅ **Feito em 23/12/2026** e testado. Falta o merge. É a RN26: "Identificar condutor", em Despesas. As rotas passaram a gravar hora; as anteriores têm só o dia, por isso aparecem como "possíveis", não confirmadas. O controle do prazo de 30 dias para indicar o condutor (CTB, art. 257) ficou para depois: hoje a tela só lembra dele.
 
 A gestão informa veículo, data e hora da multa, e o sistema mostra quem estava com o carro. Responde a uma dor relatada pelo nosso primeiro cliente: saber quem usou cada veículo.
 

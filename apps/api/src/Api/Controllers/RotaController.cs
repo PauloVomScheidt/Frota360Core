@@ -9,6 +9,7 @@ using Frota360.Application.UseCases.Rotas.Commands.DeleteRota;
 using Frota360.Application.UseCases.Rotas.Commands.EncerrarRota;
 using Frota360.Application.UseCases.Rotas.Commands.UpdateRota;
 using Frota360.Application.UseCases.Rotas.Queries.GetAllRotas;
+using Frota360.Application.UseCases.Rotas.Queries.GetCondutor;
 using Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetRotaById;
@@ -27,7 +28,8 @@ namespace Frota360.Api.Controllers
                                 IValidator<UpdateRotaRequest> updateValidator,
                                 IValidator<EncerrarRotaRequest> encerrarValidator,
                                 IValidator<ConsultarRotasRequest> consultarValidator,
-                                IValidator<CalcularRotaRequest> calcularValidator) : ControllerBase
+                                IValidator<CalcularRotaRequest> calcularValidator,
+                                IValidator<ConsultarCondutorRequest> condutorValidator) : ControllerBase
     {
         /// <summary>Retorna todas as rotas da empresa. (Admin, Supervisor, Operador)</summary>
         /// <response code="200">Lista retornada com sucesso</response>
@@ -61,6 +63,31 @@ namespace Frota360.Api.Controllers
         {
             var resumo = await dispatcher.SendAsync(new GetResumoRotasQuery(de, ate));
             return Ok(ApiResponse<ResumoRotasResponse>.Ok(resumo));
+        }
+
+        /// <summary>
+        /// Quem estava com o veículo num momento, pelas rotas registradas (RN26). Serve para
+        /// identificar o condutor de uma multa. (Admin, Supervisor, Operador)
+        /// </summary>
+        /// <response code="200">Consulta respondida, mesmo sem rota no momento</response>
+        /// <response code="400">Veículo ou momento ausente, ou momento no futuro</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="422">Veículo não encontrado</response>
+        [HttpGet("condutor")]
+        [Authorize(Roles = Roles.Gestao)]
+        [ProducesResponseType<ApiResponse<CondutorNoMomentoResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> GetCondutor([FromQuery] ConsultarCondutorRequest request)
+        {
+            var validation = await condutorValidator.ValidateAsync(request);
+            if (!validation.IsValid)
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.",
+                    validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+
+            var condutor = await dispatcher.SendAsync(new GetCondutorQuery(request));
+            return Ok(ApiResponse<CondutorNoMomentoResponse>.Ok(condutor));
         }
 
         /// <summary>

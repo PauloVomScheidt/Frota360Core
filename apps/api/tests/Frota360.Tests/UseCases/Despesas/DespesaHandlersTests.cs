@@ -1,3 +1,4 @@
+using Frota360.Application.Common;
 using Frota360.Application.DTOs.Despesa.Request;
 using Frota360.Application.Interfaces;
 using Frota360.Application.UseCases.Despesas.Commands.CreateDespesa;
@@ -118,6 +119,28 @@ namespace Frota360.Tests.UseCases.Despesas
             await _veiculoRepository.Received(1).GetByIdAsync(5, 1);
             await _tipoRepository.Received(1).GetByIdAsync(3, 1);
             await _repository.Received(1).AddAsync(Arg.Is<Despesa>(d => d.EmpresaId == 1));
+        }
+
+        [Fact]
+        public async Task DataOcorrencia_DeveSerGravadaCorrigidaEAuditada()
+        {
+            ComVeiculoETipo();
+            var infracao = new DateTime(2026, 8, 20, 14, 30, 0);
+            var request = NovoRequest();
+            request.DataOcorrencia = infracao;
+
+            var criada = await CriarCreateHandler().HandleAsync(new CreateDespesaCommand(request));
+            Assert.Equal(infracao, criada.DataOcorrencia);
+
+            _repository.GetByIdAsync(1, 1).Returns(NovaDespesa());
+            var corrigida = await CriarUpdateHandler().HandleAsync(new UpdateDespesaCommand(1, new UpdateDespesaRequest
+            {
+                VeiculoId = 5, TipoDespesaId = 3, Valor = 100m, DataDespesa = new DateTime(2026, 9, 1), DataOcorrencia = infracao
+            }));
+
+            Assert.Equal(infracao, corrigida!.DataOcorrencia);
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Despesa, AcoesAuditoria.Atualizou, 1, Arg.Any<string>(),
+                Arg.Is<IReadOnlyList<AlteracaoCampo>>(a => a.Single().Campo == "Data da ocorrência"));
         }
 
         [Fact]

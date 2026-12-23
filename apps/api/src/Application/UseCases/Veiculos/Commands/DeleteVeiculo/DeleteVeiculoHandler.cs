@@ -11,6 +11,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
                                              IAbastecimentoRepository abastecimentoRepository,
                                              IDespesaRepository despesaRepository,
                                              IManutencaoRepository manutencaoRepository,
+                                             IDocumentoRepository documentoRepository,
                                              ICurrentUserService currentUser,
                                              IAuditoriaService auditoria,
                                              ILogger<DeleteVeiculoHandler> logger)
@@ -50,6 +51,10 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
                 if (await manutencaoRepository.ExisteComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
                     throw new InvalidOperationException(
                         "Não é possível excluir um veículo com manutenções registradas. Inative-o para tirá-lo das listas sem perder o histórico.");
+
+                if (await documentoRepository.ExisteComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
+                    throw new InvalidOperationException(
+                        "Não é possível excluir um veículo com documentos cadastrados. Exclua os documentos antes ou inative o veículo.");
 
                 await repository.DeleteAsync(veiculo);
 

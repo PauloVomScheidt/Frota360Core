@@ -6,6 +6,7 @@ import { porTextoCompleto } from '../test/consultas'
 import {
   fabricarCustoPorMes,
   fabricarCustoPorVeiculo,
+  fabricarDocumento,
   fabricarManutencao,
   fabricarResumoCustos,
   fabricarRota,
@@ -262,5 +263,39 @@ describe('DashboardPage — rotas e ranking', () => {
     await waitFor(() => expect(custos).toHaveLength(6))
     expect(resumoManutencoes).toHaveLength(2)
     expect(pendentes).toHaveLength(2)
+  })
+})
+
+describe('DashboardPage — documentos', () => {
+  const bloco = () => screen.findByRole('region', { name: 'Documentos vencidos ou vencendo' })
+
+  it('lista os urgentes e diz quantos há ao todo', async () => {
+    capturar(
+      'get',
+      '/documento/resumo',
+      responderJson({
+        vencidos: 1,
+        vencendo: 6,
+        urgentes: [fabricarDocumento({ tipo: 'Cnh', motoristaNome: 'João Pereira', situacao: 'Vencido', diasRestantes: -3 })],
+      }),
+    )
+    montar()
+    const linha = within(await bloco()).getByRole('row', { name: /João Pereira/ })
+    expect(linha).toHaveTextContent('CNH')
+    expect(linha).toHaveTextContent('venceu há 3 dias')
+    expect(within(await bloco()).getByRole('link', { name: 'Ver todos (7)' })).toHaveAttribute('href', '/documentos')
+  })
+
+  it('sem nada a vencer, o bloco não aparece', async () => {
+    const resumo = capturar('get', '/documento/resumo', responderJson({ vencidos: 0, vencendo: 0, urgentes: [] }))
+    montar()
+    await waitFor(() => expect(resumo).toHaveLength(1))
+    expect(screen.queryByText('Documentos vencidos ou vencendo')).not.toBeInTheDocument()
+  })
+
+  it('a falha do resumo aparece, em vez de parecer que está tudo em dia', async () => {
+    capturar('get', '/documento/resumo', responderErro(500, ['Erro interno.']))
+    montar()
+    expect(await screen.findByText('Não foi possível carregar os documentos a vencer.')).toBeInTheDocument()
   })
 })

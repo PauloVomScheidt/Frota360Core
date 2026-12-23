@@ -26,6 +26,10 @@ namespace Frota360.Application.UseCases.Despesas.Validator
                 .LessThanOrEqualTo(_ => DateTime.Now.Date.AddDays(1))
                 .WithMessage("A data da despesa não pode ser futura.");
 
+            RuleFor(x => x.DataOcorrencia)
+                .LessThanOrEqualTo(_ => DateTime.Now.AddMinutes(5)).WithMessage("A data da ocorrência não pode ser futura.")
+                .When(x => x.DataOcorrencia.HasValue);
+
             RuleFor(x => x.Observacao)
                 .MaximumLength(500).WithMessage("Observação deve ter no máximo 500 caracteres.");
         }

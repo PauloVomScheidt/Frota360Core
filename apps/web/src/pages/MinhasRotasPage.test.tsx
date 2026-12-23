@@ -13,6 +13,9 @@ vi.mock('../lib/googleMaps', () => import('../test/googleMapsFalso'))
 vi.mock('../components/CampoEndereco', () => import('../test/mapaFalso'))
 vi.mock('../components/MapaRota', () => import('../test/mapaFalso'))
 
+/** O relógio fixado em `montar`, no formato do campo. */
+const AGORA = '2026-11-12T10:00'
+
 const ATIVA = fabricarRota({
   id: 71,
   enderecoPartida: 'Joinville',
@@ -199,7 +202,7 @@ describe('MinhasRotasPage — encerrar', () => {
     const dialogo = await abrirEncerramento(user)
 
     expect(within(dialogo).getByLabelText('Quilometragem final')).toHaveValue(120_000)
-    expect(within(dialogo).getByLabelText('Data de fim (opcional)')).toHaveValue('2026-11-12')
+    expect(within(dialogo).getByLabelText('Fim (opcional)')).toHaveValue(AGORA)
 
     await user.clear(within(dialogo).getByLabelText('Quilometragem final'))
     await user.type(within(dialogo).getByLabelText('Quilometragem final'), '120412')
@@ -207,7 +210,7 @@ describe('MinhasRotasPage — encerrar', () => {
 
     await waitFor(() => expect(encerrar).toHaveLength(1))
     expect(encerrar[0].url.pathname).toMatch(/\/rota\/71\/encerrar$/)
-    expect(encerrar[0].corpo).toEqual({ kmFinal: 120_412, dataFim: '2026-11-12' })
+    expect(encerrar[0].corpo).toEqual({ kmFinal: 120_412, dataFim: AGORA })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     await waitFor(() => expect(minhas.length).toBeGreaterThan(2))
   })
@@ -240,7 +243,7 @@ describe('MinhasRotasPage — abrir rota', () => {
     const { user } = montar({ rotaAtiva: null })
     const dialogo = await abrirFormulario(user)
     expect(within(dialogo).queryByLabelText('Motorista')).not.toBeInTheDocument()
-    expect(within(dialogo).getByLabelText('Início')).toHaveValue('2026-11-12')
+    expect(within(dialogo).getByLabelText('Início')).toHaveValue(AGORA)
   })
 
   it('o POST sai sem codigoMotorista, com o trajeto calculado e o km sugerido', async () => {
@@ -267,7 +270,7 @@ describe('MinhasRotasPage — abrir rota', () => {
       duracaoEstimadaSegundos: 7_920,
       polylineCodificada: 'poly',
       codigoVeiculo: 1,
-      dataInicio: '2026-11-12',
+      dataInicio: AGORA,
       kmInicial: 50_000,
     })
     expect(abrir[0].corpo).not.toHaveProperty('codigoMotorista')

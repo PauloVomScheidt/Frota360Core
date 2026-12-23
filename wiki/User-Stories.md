@@ -122,8 +122,9 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * Ao concluir, informo km, data e custo, e o odômetro do veículo avança se for o caso.
 * Ao concluir, o sistema propõe a próxima manutenção pelo intervalo do tipo, em km e em meses. Posso ajustar ou recusar.
 * Se concluí com um dado errado ou sem o custo, corrijo a conclusão, e a auditoria guarda o que mudou.
+* Lanço a mesma manutenção em vários veículos de uma vez, como a troca de pneus da frota: a fazer, com o km de cada um, ou já feita, mesmo em data passada, com o total da nota dividido entre eles.
 
-*Cobre:* RF20, RF21, RF22, RF23, RN12, RN14, RN17, RN24.
+*Cobre:* RF20, RF21, RF22, RF23, RF39, RN12, RN14, RN17, RN24, RN28.
 
 ### US11 — Ver o custo da frota
 **Como** Supervisor, **quero** ver combustível, manutenção e despesas juntos **para** saber quanto custa cada veículo por quilômetro.
@@ -153,9 +154,9 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * Mostra quantos veículos estão em rota, o custo e o km do mês, o custo por km e o consumo médio.
 * Lista as manutenções atrasadas ou vencendo e as rotas abertas há muito tempo, cada uma com atalho para a tela de detalhe.
 * Mostra a evolução do custo nos últimos 6 meses.
-* Mesmo sem abrir o sistema, Admin e Supervisor recebem às segundas um e-mail com as manutenções atrasadas e vencendo. Quem não quiser desliga no perfil.
+* Mesmo sem abrir o sistema, Admin e Supervisor recebem às segundas um e-mail com as manutenções e os documentos vencidos ou perto de vencer. Quem não quiser desliga no perfil.
 
-*Cobre:* RF30, RF36, RN14, RN25.
+*Cobre:* RF30, RF36, RF38, RN14, RN25, RN27.
 
 ### US14 — Controlar as rotas
 **Como** gestão, **quero** abrir, acompanhar, corrigir e encerrar rotas **para** saber quem está com qual veículo e quanto rodou.
@@ -163,6 +164,7 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * Abrir exige motorista e veículo da empresa e um odômetro inicial maior ou igual ao atual do veículo.
 * Veículo ou motorista que já está em rota não abre outra antes de encerrar a atual.
 * Os endereços têm autocomplete, e posso calcular distância, duração e trajeto no mapa.
+* Na lista, posso ver todas as rotas, só as abertas ou só as encerradas.
 * Encerrar exige odômetro final maior ou igual ao inicial e data de fim não anterior à de início.
 * Ao encerrar, o km percorrido é calculado e a ficha do veículo é atualizada.
 
@@ -173,8 +175,20 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 
 * Veículo e tipo são obrigatórios; o motorista é obrigatório só nos tipos marcados assim no catálogo (multa tem dono, IPVA não).
 * O rodapé mostra quantidade e total do filtro inteiro.
+* Para uma multa, informo veículo, data e hora, e o sistema mostra quem estava com ele e leva os dados para o lançamento.
 
-*Cobre:* RF28, RF33, RN21.
+*Cobre:* RF28, RF33, RF37, RN21, RN26.
+
+### US19 — Acompanhar os documentos da frota
+**Como** gestão, **quero** saber quando vencem o licenciamento, o seguro e a CNH **para** renovar antes de rodar irregular.
+
+* Cada documento é de um veículo ou de um motorista, e o aviso começa 30 dias antes do vencimento.
+* Renovei? Troco a data no mesmo documento. Quem cadastra e renova é Admin e Supervisor.
+* CNH vencida gera aviso, mas não impede abrir rota.
+* O motorista vê a validade da própria CNH no perfil.
+* O menu mostra, ao lado de "Documentos", quantos estão vencidos ou vencendo.
+
+*Cobre:* RF38, RN27.
 
 ---
 

@@ -18,6 +18,7 @@ namespace Frota360.Application.UseCases.Despesas
             MotoristaNome = d.Motorista?.Nome,
             Valor = d.Valor,
             DataDespesa = d.DataDespesa,
+            DataOcorrencia = d.DataOcorrencia,
             Observacao = d.Observacao,
             DataInclusao = d.DataInclusao
         };

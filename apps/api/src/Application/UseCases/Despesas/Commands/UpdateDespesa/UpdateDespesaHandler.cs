@@ -49,6 +49,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
                     .Comparar("Motorista", despesa.Motorista?.Nome, motorista?.Nome)
                     .Comparar("Valor", despesa.Valor, request.Valor)
                     .Comparar("Data", despesa.DataDespesa, request.DataDespesa)
+                    .Comparar("Data da ocorrência", despesa.DataOcorrencia, request.DataOcorrencia)
                     .Comparar("Observação", despesa.Observacao, request.Observacao)
                     .Construir();
 
@@ -57,6 +58,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
                 despesa.MotoristaId = motorista?.Id;
                 despesa.Valor = request.Valor;
                 despesa.DataDespesa = request.DataDespesa;
+                despesa.DataOcorrencia = request.DataOcorrencia;
                 despesa.Observacao = request.Observacao;
 
                 var atualizada = await repository.UpdateAsync(despesa);

@@ -4,6 +4,7 @@ import type {
   CustoPorMesResponse,
   CustoPorVeiculoResponse,
   DespesaResponse,
+  DocumentoResponse,
   LancamentoCustoResponse,
   ResumoCustosResponse,
   LogAuditoriaResponse,
@@ -202,6 +203,18 @@ export function fabricarAbastecimento(
     frentista: null,
     dataAbastecimento: '2026-11-10T09:00:00',
     observacao: null,
+    dataInclusao: DATA_INCLUSAO,
+    ...sobrescrita,
+  }
+}
+
+export function fabricarDocumento(sobrescrita: Partial<DocumentoResponse> = {}): DocumentoResponse {
+  return {
+    id: sobrescrita.id ?? proximoId(),
+    tipo: 'Licenciamento',
+    dataVencimento: '2026-12-10T00:00:00',
+    diasRestantes: 28,
+    situacao: 'Vencendo',
     dataInclusao: DATA_INCLUSAO,
     ...sobrescrita,
   }

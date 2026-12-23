@@ -21,6 +21,7 @@ import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
 import { BotaoExportar } from '../components/BotaoExportar'
 import { CamposDaProximaManutencao } from '../components/CamposDaProximaManutencao'
 import { CampoMoeda } from '../components/CampoMoeda'
+import { LoteDeManutencao } from '../components/LoteDeManutencao'
 import { OpcoesDeVeiculo } from '../components/OpcoesDeVeiculo'
 import { Bloco, ColunaDoResumo, FiltroPilulas, IdentidadeDoVeiculo, QuantoFalta } from '../components/Blocos'
 import { CustoDeManutencao } from '../components/CustoDeManutencao'
@@ -888,6 +889,7 @@ function useManutencoesController() {
 
 export function ManutencoesPage() {
   const c = useManutencoesController()
+  const [loteAberto, setLoteAberto] = useState(false)
   const paginaDaFila = usePaginacao(c.fila.itens.filter((m) => c.aba === 'todas' || situacaoDaPendente(m) === c.aba))
   const contagem = (valor: number) => (c.fila.pendentesQuery.isSuccess ? valor : undefined)
   const onExcluir = c.podeExcluir
@@ -905,6 +907,16 @@ export function ManutencoesPage() {
         acoes={
           <>
             {c.gestao && <BotaoExportar exportacao={c.exportacao} />}
+            {c.podeCadastrar && (
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => setLoteAberto(true)}
+                disabled={c.semCadastrosBase}
+              >
+                Lançar em lote
+              </button>
+            )}
             {c.podeCadastrar && (
               <button
                 type="button"
@@ -956,6 +968,8 @@ export function ManutencoesPage() {
           tipos={c.tipos}
         />
       )}
+
+      {loteAberto && <LoteDeManutencao tipos={c.tipos} veiculos={c.veiculos} onFechar={() => setLoteAberto(false)} />}
 
       <ResumoDasManutencoes fila={c.filaDaFrota} gestao={c.gestao} />
 

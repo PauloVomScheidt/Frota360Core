@@ -3,6 +3,7 @@ using Frota360.Domain.Entities;
 using Frota360.Domain.Enums;
 using Frota360.Infrastructure.Data;
 using Frota360.Infrastructure.Repositories;
+using Microsoft.EntityFrameworkCore;
 
 namespace Frota360.IntegrationTests
 {
@@ -48,6 +49,65 @@ namespace Frota360.IntegrationTests
             DataRealizacao = status == StatusManutencao.Realizada ? DateTime.Now : null,
             DataInclusao = DateTime.Now
         };
+
+        [Fact]
+        public async Task Lote_DeveGravarNovasConcluidasEOdometroJuntosOuNada()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var c = await MontarAsync(contexto);
+            var pendente = Nova(c, c.AtivoId);
+            contexto.Add(pendente);
+            await contexto.SaveChangesAsync();
+            contexto.ChangeTracker.Clear();
+
+            async Task GravarAsync(int tipoDaNova)
+            {
+                await using var doLote = fixture.CriarContexto();
+                var repositorio = new ManutencaoRepository(doLote);
+                var veiculo = Assert.Single(await new VeiculoRepository(doLote).ListarPorIdsAsync(c.EmpresaId, [c.AtivoId]));
+                var concluida = Assert.Single(await repositorio.ListarPorIdsAsync(c.EmpresaId, [pendente.Id]));
+                concluida.Status = StatusManutencao.Realizada;
+                concluida.Custo = 333.34m;
+                veiculo.Quilometragem = 70_000;
+                var nova = Nova(c, c.AtivoId);
+                nova.TipoManutencaoId = tipoDaNova;
+                await repositorio.GravarLoteAsync([nova]);
+            }
+
+            await Assert.ThrowsAnyAsync<Exception>(() => GravarAsync(int.MaxValue));
+            Assert.Equal(StatusManutencao.Pendente, (await contexto.Manutencoes.AsNoTracking().SingleAsync(m => m.EmpresaId == c.EmpresaId)).Status);
+            Assert.Equal(50_000, (await contexto.Veiculos.AsNoTracking().SingleAsync(v => v.Id == c.AtivoId)).Quilometragem);
+
+            await GravarAsync(c.TipoId);
+            var gravadas = await contexto.Manutencoes.AsNoTracking().Where(m => m.EmpresaId == c.EmpresaId).OrderBy(m => m.Id).ToListAsync();
+            Assert.Equal([StatusManutencao.Realizada, StatusManutencao.Pendente], gravadas.Select(m => m.Status));
+            Assert.Equal(333.34m, gravadas[0].Custo);
+            Assert.Equal(70_000, (await contexto.Veiculos.AsNoTracking().SingleAsync(v => v.Id == c.AtivoId)).Quilometragem);
+
+            Assert.Empty(await new ManutencaoRepository(contexto).ListarPorIdsAsync(c.EmpresaId + 1_000_000, [pendente.Id]));
+            Assert.Empty(await new VeiculoRepository(contexto).ListarPorIdsAsync(c.EmpresaId + 1_000_000, [c.AtivoId]));
+        }
+
+        [Fact]
+        public async Task UltimasRealizadas_DeveTrazerUmaPorVeiculoAMaiorQuilometragem()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var c = await MontarAsync(contexto);
+            Manutencao Feita(int veiculoId, int? km)
+            {
+                var m = Nova(c, veiculoId, StatusManutencao.Realizada);
+                m.QuilometragemRealizada = km;
+                return m;
+            }
+            contexto.AddRange(Feita(c.AtivoId, 30_000), Feita(c.AtivoId, 45_000), Feita(c.AtivoId, null), Feita(c.InativoId, 10_000), Nova(c, c.AtivoId));
+            await contexto.SaveChangesAsync();
+            var repositorio = new ManutencaoRepository(contexto);
+
+            var ultimas = await repositorio.ListarUltimasRealizadasAsync(c.EmpresaId, c.TipoId);
+
+            Assert.Equal([10_000, 45_000], ultimas.Select(m => m.QuilometragemRealizada!.Value).Order());
+            Assert.Empty(await repositorio.ListarUltimasRealizadasAsync(c.EmpresaId + 1_000_000, c.TipoId));
+        }
 
         [Fact]
         public async Task PendenciaDeVeiculoInativo_SoApareceQuandoOFiltroPedeOVeiculo()

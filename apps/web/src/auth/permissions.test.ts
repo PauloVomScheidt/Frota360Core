@@ -25,6 +25,7 @@ const MATRIZ: Record<Entrada, Sujeito[]> = {
   excluir: ADMIN_SUPERVISOR,
   editarCadastros: ADMIN_SUPERVISOR,
   editarManutencoes: ADMIN_SUPERVISOR,
+  editarDocumentos: ADMIN_SUPERVISOR,
   editarTiposManutencao: ADMIN_SUPERVISOR,
   editarTiposDespesa: ADMIN_SUPERVISOR,
   editarTiposCombustivel: ADMIN_SUPERVISOR,
@@ -37,6 +38,7 @@ const MATRIZ: Record<Entrada, Sujeito[]> = {
   editarRotas: GESTAO,
   verCustos: GESTAO,
   verDespesas: GESTAO,
+  verDocumentos: GESTAO,
   lancarDespesa: GESTAO,
 
   verVeiculos: TODOS_LOGADOS,

@@ -99,6 +99,35 @@ namespace Frota360.Infrastructure.Repositories
                                && r.Ativo && r.DataFim == null
                                && (ignorarId == null || r.Id != ignorarId));
 
+        public async Task<IReadOnlyList<Rota>> ListarNoMomentoAsync(int empresaId, int veiculoId, DateTime momento)
+        {
+            var dia = momento.Date;
+
+            return await DoVeiculo(empresaId, veiculoId)
+                .Where(r => r.DataInicio <= momento
+                            && ((r.Ativo && r.DataFim == null) || r.DataFim >= momento || r.DataFim == dia))
+                .OrderByDescending(r => r.DataInicio)
+                .ThenByDescending(r => r.Id)
+                .ToListAsync();
+        }
+
+        public async Task<Rota?> GetAnteriorAoMomentoAsync(int empresaId, int veiculoId, DateTime momento)
+            => await DoVeiculo(empresaId, veiculoId)
+                .Where(r => r.DataFim < momento)
+                .OrderByDescending(r => r.DataFim)
+                .ThenByDescending(r => r.Id)
+                .FirstOrDefaultAsync();
+
+        public async Task<Rota?> GetSeguinteAoMomentoAsync(int empresaId, int veiculoId, DateTime momento)
+            => await DoVeiculo(empresaId, veiculoId)
+                .Where(r => r.DataInicio > momento)
+                .OrderBy(r => r.DataInicio)
+                .ThenBy(r => r.Id)
+                .FirstOrDefaultAsync();
+
+        private IQueryable<Rota> DoVeiculo(int empresaId, int veiculoId)
+            => ComIncludes().Where(r => r.EmpresaId == empresaId && r.CodigoVeiculo == veiculoId);
+
         // Rastreado (sem AsNoTracking): serve tanto para leitura quanto para update.
         public async Task<Rota?> GetByIdAsync(int id, int empresaId)
             => await context.Rotas

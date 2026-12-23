@@ -53,6 +53,7 @@ namespace Frota360.IntegrationTests
             Assert.Contains("TipoCombustivel", tabelas);
             Assert.Contains("Posto", tabelas);
             Assert.Contains("Despesa", tabelas);
+            Assert.Contains("Documento", tabelas);
             Assert.Contains("Convite", tabelas);
             Assert.Contains("LogAuditoria", tabelas);
             Assert.Contains("EnvioResumoSemanal", tabelas);

@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { custosApi } from '../api/custos'
+import { documentosApi } from '../api/documentos'
 import { rotasApi } from '../api/rotas'
 import { veiculosApi } from '../api/veiculos'
-import type { ManutencaoResponse, RotaResponse, VeiculoResponse } from '../api/types'
+import type { ManutencaoResponse, ResumoDocumentos, RotaResponse, VeiculoResponse } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { AppLayout, PageHeader } from '../components/AppLayout'
@@ -28,6 +29,7 @@ import {
   preencherMeses,
   variacaoPercentual,
 } from '../lib/custo'
+import { donoDoDocumento, nomeDoDocumento, prazoDoDocumento, SITUACAO_DO_DOCUMENTO } from '../lib/documento'
 import { useFilaDeManutencao } from '../lib/filaDeManutencao'
 import { formatDate, formatDistancia, formatDuracao, formatKm, formatMoeda, formatMoedaInteira } from '../lib/format'
 import { previstaPara } from '../lib/vencimento'
@@ -218,6 +220,49 @@ function ManutencaoDaFrota({
   )
 }
 
+function DocumentosAVencer({ resumo }: { resumo: ResumoDocumentos }) {
+  const total = resumo.vencidos + resumo.vencendo
+  if (total === 0) return null
+
+  return (
+    <Bloco
+      titulo="Documentos vencidos ou vencendo"
+      acoes={
+        <Link to="/documentos" className="pr-2 font-semibold">
+          {total > resumo.urgentes.length ? `Ver todos (${total})` : 'Ver documentos'}
+        </Link>
+      }
+    >
+      <div className="card card-rolavel">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Documento</th>
+              <th>De quem</th>
+              <th>Vencimento</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            {resumo.urgentes.map((d) => (
+              <tr key={d.id}>
+                <td className="font-semibold">{nomeDoDocumento(d)}</td>
+                <td>{donoDoDocumento(d)}</td>
+                <td className="whitespace-nowrap">
+                  {formatDate(d.dataVencimento)} <span style={{ color: mutedText }}>· {prazoDoDocumento(d.diasRestantes)}</span>
+                </td>
+                <td>
+                  <span className={SITUACAO_DO_DOCUMENTO[d.situacao].classe}>{SITUACAO_DO_DOCUMENTO[d.situacao].rotulo}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </Bloco>
+  )
+}
+
 /** As esquecidas vêm na frente: o servidor manda a mais recente primeiro, e elas sumiriam do corte. */
 function rotasParaMostrar(rotas: RotaResponse[]): RotaResponse[] {
   const esquecidas = rotas
@@ -332,6 +377,8 @@ export function DashboardPage() {
     queryFn: () => custosApi.resumo(semestre),
   })
 
+  const documentosQuery = useQuery({ queryKey: ['documentos', 'resumo'], queryFn: documentosApi.resumo })
+
   const fila = useFilaDeManutencao()
 
   const consultas = [
@@ -341,6 +388,7 @@ export function DashboardPage() {
     custoDoMesQuery,
     custoComparacaoQuery,
     custoSemestreQuery,
+    documentosQuery,
     fila.resumoQuery,
     fila.pendentesQuery,
   ]
@@ -420,6 +468,11 @@ export function DashboardPage() {
       </div>
 
       <ManutencaoDaFrota fila={fila} rotas={rotasAtivas} veiculos={veiculos} podeEditar={podeEditar} />
+
+      {documentosQuery.data && <DocumentosAVencer resumo={documentosQuery.data} />}
+      {documentosQuery.isError && (
+        <p className="aviso">Não foi possível carregar os documentos a vencer.</p>
+      )}
 
       <Bloco titulo="Custo no tempo e por veículo">
         <div className="grid grid-cols-1 gap-1.5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">

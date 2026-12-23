@@ -115,6 +115,7 @@ export interface PerfilResponse extends UsuarioResponse {
   nomeEmpresa: string
   cnpjEmpresa?: string | null
   recebeResumoSemanal: boolean
+  validadeCnh?: string | null
 }
 
 export interface AlterarRoleRequest {
@@ -347,6 +348,40 @@ export interface UltimaManutencao {
   dataRealizacao: string
 }
 
+/** `GET /manutencao/lote/previa`: um por veículo ativo; `pendentes` começa pela que vence primeiro. */
+export interface PreviaDoLote {
+  veiculoId: number
+  ultima: UltimaManutencao | null
+  pendentes: { id: number; quilometragemPrevista: number | null; dataPrevista: string | null }[]
+}
+
+export interface AgendarLoteRequest {
+  tipoManutencaoId: number
+  dataPrevista: string | null
+  observacao: string | null
+  itens: { veiculoId: number; quilometragemPrevista: number | null }[]
+}
+
+export interface RegistrarLoteRealizadoRequest {
+  tipoManutencaoId: number
+  dataRealizacao: string
+  /** Total da nota: quem divide entre os veículos é o servidor (RN28). */
+  valorTotal: number | null
+  observacao: string | null
+  itens: {
+    veiculoId: number
+    quilometragemRealizada: number
+    /** Pendente que esta execução conclui; nula, nasce já realizada. */
+    manutencaoId: number | null
+    proxima: ConcluirManutencaoRequest['proxima']
+  }[]
+}
+
+export interface LoteDeManutencoes {
+  quantidade: number
+  proximasAgendadas: number
+}
+
 export type SituacaoPendenteApi = 'Atrasada' | 'Vencendo' | 'EmDia'
 
 /** `GET /manutencao/exportar`: a situação é filtro só da exportação; na tela ela é uma aba. */
@@ -423,6 +458,7 @@ export type EntidadeAuditada =
   | 'Abastecimento'
   | 'TipoManutencao'
   | 'Despesa'
+  | 'Documento'
   | 'TipoDespesa'
   | 'TipoCombustivel'
   | 'Posto'
@@ -727,6 +763,47 @@ export interface PostoResponse {
   dataInclusao: string
 }
 
+// ---------- Documento ----------
+
+/** Espelham os enums do Domain: mexeu num, mexa no outro. */
+export type TipoDocumento = 'Licenciamento' | 'Seguro' | 'Cnh' | 'Outro'
+export type SituacaoDoDocumento = 'Vencido' | 'Vencendo' | 'EmDia' | 'SemAviso'
+
+/** Tipo e dono não mudam depois do cadastro. */
+export interface AtualizarDocumentoRequest {
+  descricao: string | null
+  dataVencimento: string
+}
+
+export interface DocumentoRequest extends AtualizarDocumentoRequest {
+  tipo: TipoDocumento
+  veiculoId: number | null
+  motoristaId: number | null
+}
+
+export interface DocumentoResponse {
+  id: number
+  tipo: TipoDocumento
+  veiculoId?: number | null
+  veiculoNome?: string | null
+  veiculoPlaca?: string | null
+  motoristaId?: number | null
+  motoristaNome?: string | null
+  descricao?: string | null
+  dataVencimento: string
+  /** Zero no dia do vencimento, em que o documento ainda vale. */
+  diasRestantes: number
+  situacao: SituacaoDoDocumento
+  dataInclusao: string
+}
+
+/** `GET /documento/resumo`: as contagens não têm teto; `urgentes` traz no máximo 5. */
+export interface ResumoDocumentos {
+  vencidos: number
+  vencendo: number
+  urgentes: DocumentoResponse[]
+}
+
 // ---------- Tipo de despesa ----------
 
 /** Catálogo de tipos da empresa; alimenta o select da tela de despesas. */
@@ -767,6 +844,8 @@ export interface DespesaRequest {
   motoristaId?: number | null
   valor: number
   dataDespesa: string
+  /** Data e hora da infração, no caso da multa. */
+  dataOcorrencia?: string | null
   observacao?: string | null
 }
 
@@ -809,6 +888,18 @@ export interface AbastecimentoAnteriorResponse {
   odometro: number
 }
 
+/** Espelha o enum `SituacaoDoCondutor` da API (RN26). */
+export type SituacaoDoCondutor = 'Confirmado' | 'Possivel' | 'SemRegistro'
+
+/** `GET /rota/condutor`: quem estava com o veículo num momento, pelas rotas registradas. */
+export interface CondutorNoMomento {
+  situacao: SituacaoDoCondutor
+  rotas: RotaResponse[]
+  /** As rotas vizinhas do veículo, só em `SemRegistro`. */
+  anterior?: RotaResponse | null
+  seguinte?: RotaResponse | null
+}
+
 /** Agregados de `/rota/resumo`: rotas encerradas no período e o km que somaram. */
 export interface ResumoRotas {
   quantidade: number
@@ -840,6 +931,7 @@ export interface DespesaResponse {
   motoristaNome?: string | null
   valor: number
   dataDespesa: string
+  dataOcorrencia?: string | null
   observacao?: string | null
   dataInclusao: string
 }

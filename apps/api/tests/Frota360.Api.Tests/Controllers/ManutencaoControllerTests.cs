@@ -2,13 +2,16 @@ using Frota360.Api.Controllers;
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Manutencao.Request;
 using Frota360.Application.DTOs.Manutencao.Response;
+using Frota360.Application.UseCases.Manutencoes.Commands.AgendarLote;
 using Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.CorrigirConclusao;
 using Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Commands.DeleteManutencao;
+using Frota360.Application.UseCases.Manutencoes.Commands.RegistrarLoteRealizado;
 using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById;
+using Frota360.Application.UseCases.Manutencoes.Queries.GetPreviaDoLote;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetUltimaManutencao;
 using Frota360.Domain.Common;
@@ -22,9 +25,11 @@ namespace Frota360.Api.Tests.Controllers
 
         private ManutencaoController Controller(bool valido = true) => valido
             ? new(_dispatcher, Validacao.Aceita<CreateManutencaoRequest>(), Validacao.Aceita<UpdateManutencaoRequest>(),
-                Validacao.Aceita<ConcluirManutencaoRequest>(), Validacao.Aceita<ConsultarManutencoesRequest>())
+                Validacao.Aceita<ConcluirManutencaoRequest>(), Validacao.Aceita<ConsultarManutencoesRequest>(),
+                Validacao.Aceita<AgendarLoteRequest>(), Validacao.Aceita<RegistrarLoteRealizadoRequest>())
             : new(_dispatcher, Validacao.Recusa<CreateManutencaoRequest>(), Validacao.Recusa<UpdateManutencaoRequest>(),
-                Validacao.Recusa<ConcluirManutencaoRequest>(), Validacao.Recusa<ConsultarManutencoesRequest>());
+                Validacao.Recusa<ConcluirManutencaoRequest>(), Validacao.Recusa<ConsultarManutencoesRequest>(),
+                Validacao.Recusa<AgendarLoteRequest>(), Validacao.Recusa<RegistrarLoteRealizadoRequest>());
 
         [Fact]
         public async Task GetAll_DeveDevolverAPaginaDoFiltroOu400()
@@ -35,6 +40,22 @@ namespace Frota360.Api.Tests.Controllers
 
             Assert.Same(pagina, Resposta.Ok<ResultadoPaginado<ManutencaoResponse>>(await Controller().GetAll(filtro)));
             Resposta.Invalido(await Controller(valido: false).GetAll(filtro));
+        }
+
+        [Fact]
+        public async Task Lote_DeveDevolverAPreviaEOsTotaisOu400()
+        {
+            IReadOnlyList<PreviaDoLoteResponse> previa = [new() { VeiculoId = 3 }];
+            var (agendamento, realizadas) = (new AgendarLoteRequest(), new RegistrarLoteRealizadoRequest());
+            _dispatcher.SendAsync(new GetPreviaDoLoteQuery(4)).Returns(previa);
+            _dispatcher.SendAsync(new AgendarLoteCommand(agendamento)).Returns(new LoteDeManutencoesResponse { Quantidade = 2 });
+            _dispatcher.SendAsync(new RegistrarLoteRealizadoCommand(realizadas)).Returns(new LoteDeManutencoesResponse { Quantidade = 5 });
+
+            Assert.Same(previa, Resposta.Ok<IReadOnlyList<PreviaDoLoteResponse>>(await Controller().GetPreviaDoLote(4)));
+            Assert.Equal(2, Resposta.Ok<LoteDeManutencoesResponse>(await Controller().AgendarLote(agendamento)).Quantidade);
+            Assert.Equal(5, Resposta.Ok<LoteDeManutencoesResponse>(await Controller().RegistrarLoteRealizado(realizadas)).Quantidade);
+            Resposta.Invalido(await Controller(valido: false).AgendarLote(agendamento));
+            Resposta.Invalido(await Controller(valido: false).RegistrarLoteRealizado(realizadas));
         }
 
         [Fact]

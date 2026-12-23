@@ -55,6 +55,8 @@ export const pode = {
   verCustos: gestao,
   /** Tela `/despesas`: custos avulsos (pedágio, multa, IPVA). Lançamento administrativo. */
   verDespesas: gestao,
+  /** Tela `/documentos`. O motorista vê só a validade da própria CNH, em `/perfil`. */
+  verDocumentos: gestao,
 
   // ----- Ações -----
   /** Resumo semanal por e-mail (RN25). Espelha `Roles.RecebemResumoSemanal`. */
@@ -72,6 +74,8 @@ export const pode = {
   lancarAbastecimento: (role?: Role) => role !== undefined,
   /** Lançar e corrigir despesa — toda a gestão, Operador incluído. */
   lancarDespesa: gestao,
+  /** Cadastrar e renovar documentos — mesma régua de veículos. */
+  editarDocumentos: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   /** Manter o catálogo de tipos de despesa (todos da gestão apenas visualizam). */
   editarTiposDespesa: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   /**

@@ -15,6 +15,9 @@ namespace Frota360.Infrastructure.Repositories
         public async Task<Veiculo?> GetByIdAsync(int id, int empresaId)
             => await context.Veiculos.FirstOrDefaultAsync(v => v.Id == id && v.EmpresaId == empresaId);
 
+        public async Task<IReadOnlyList<Veiculo>> ListarPorIdsAsync(int empresaId, IReadOnlyCollection<int> ids)
+            => await context.Veiculos.Where(v => v.EmpresaId == empresaId && ids.Contains(v.Id)).ToListAsync();
+
         public async Task<Veiculo> AddAsync(Veiculo veiculo)
         {
             context.Veiculos.Add(veiculo);
