@@ -5,7 +5,7 @@
 
 | Parte | O que é | Itens | Detalhe |
 |---|---|---|---|
-| 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | Prontos para executar |
+| 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | ✅ Feitos em 23/12/2026; falta o merge |
 | 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | Descrição breve; detalhar antes de codar |
 | 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | Descrição breve; detalhar antes de codar |
 
@@ -17,11 +17,11 @@
 
 Nenhum foi reproduzido com o sistema rodando, por isso cada correção começa por um teste que falha.
 
-| ID | Problema | Camadas | Tamanho | Migration |
-|---|---|---|---|---|
-| COR-01 | Limite de login é compartilhado por todos os clientes | API, front | P | Não |
-| COR-02 | Veículo ou motorista pode ter duas rotas abertas | API, front | M | Sim |
-| COR-03 | Manutenção concluída não pode ser corrigida | API, front | M | Não |
+| ID | Problema | Camadas | Tamanho | Migration | Situação |
+|---|---|---|---|---|---|
+| COR-01 | Limite de login é compartilhado por todos os clientes | API, front | P | Não | ✅ Feito |
+| COR-02 | Veículo ou motorista pode ter duas rotas abertas | API, front | M | Sim | ✅ Feito |
+| COR-03 | Manutenção concluída não pode ser corrigida | API, front | M | Não | ✅ Feito |
 
 As três são independentes. Ordem sugerida: COR-01, COR-02, COR-03, um PR para cada.
 
@@ -37,6 +37,8 @@ As três são independentes. Ordem sugerida: COR-01, COR-02, COR-03, um PR para 
 ---
 
 ## COR-01: limite de login por IP
+
+> ✅ **Feito em 23/12/2026**, na branch `fix/limite-login-e-rota-unica`. Falta o merge. O limite ficou em 10/min no login e 30/min no refresh, por IP.
 
 ### Problema
 
@@ -76,14 +78,14 @@ options.AddPolicy("auth", context =>
 
 ### Decisão pendente
 
-- [ ] O login fica em 5/min por IP? Pode ser pouco quando a equipe inteira entra no mesmo horário, pelo mesmo motivo acima. Sugestão: 10/min.
+- [x] O login fica em 5/min por IP? Pode ser pouco quando a equipe inteira entra no mesmo horário, pelo mesmo motivo acima. **Decidido: 10/min.**
 
 ### Testes
 
-- [ ] Dois IPs diferentes: esgotar o limite de um não afeta o outro.
-- [ ] Mesmo IP: a chamada acima do limite recebe 429 no envelope `ApiResponse`.
-- [ ] `/auth/refresh` não consome o limite do login.
-- [ ] Front: refresh com 429 não limpa a sessão; refresh com 401 continua limpando.
+- [x] Dois IPs diferentes: esgotar o limite de um não afeta o outro.
+- [x] Mesmo IP: a chamada acima do limite recebe 429 no envelope `ApiResponse`.
+- [x] `/auth/refresh` não consome o limite do login.
+- [x] Front: refresh com 429 não limpa a sessão; refresh com 401 continua limpando.
 
 Os limites vivem hoje dentro do `Program.cs`, que nenhuma suíte alcança. Para testar, extraia a configuração para uma classe própria, como já foi feito com `Observabilidade.cs`.
 
@@ -94,6 +96,8 @@ Os limites vivem hoje dentro do `Program.cs`, que nenhuma suíte alcança. Para 
 ---
 
 ## COR-02: uma rota aberta por veículo e por motorista
+
+> ✅ **Feito em 23/12/2026**, na branch `fix/limite-login-e-rota-unica`. Falta o merge. A regra é a RN22. Em 22/12/2026 não havia duplicatas em produção; repita a consulta abaixo antes do merge.
 
 ### Problema
 
@@ -154,18 +158,18 @@ Se aparecer alguma linha, encerre as rotas sobrando pela tela antes do merge.
 
 ### Decisão pendente
 
-- [ ] A gestão pode registrar uma viagem antiga enquanto o veículo está em rota? Com esta correção, não: toda rota nasce aberta. Sugestão: aceitar a restrição, porque o km inicial menor que o odômetro já barra a maioria desses casos.
+- [x] A gestão pode registrar uma viagem antiga enquanto o veículo está em rota? Com esta correção, não: toda rota nasce aberta. **Adotado: a restrição foi aceita**, porque o km inicial menor que o odômetro já barra a maioria desses casos.
 
 ### Testes
 
-- [ ] Abrir com veículo em rota: 422, e o odômetro não muda.
-- [ ] Abrir com motorista em rota: 422.
-- [ ] Depois de encerrar, o mesmo veículo e o mesmo motorista abrem nova rota.
-- [ ] Editar a própria rota aberta sem trocar nada funciona.
-- [ ] Editar passando para veículo ou motorista ocupado: 422.
-- [ ] Rota aberta de outra empresa não interfere.
-- [ ] Integração: os dois índices recusam duplicata aberta e aceitam várias encerradas.
-- [ ] Rodar `scripts/seed-demo.ps1` numa empresa vazia. Ele abre rotas pela API e deve terminar com duas em andamento.
+- [x] Abrir com veículo em rota: 422, e o odômetro não muda.
+- [x] Abrir com motorista em rota: 422.
+- [x] Depois de encerrar, o mesmo veículo e o mesmo motorista abrem nova rota.
+- [x] Editar a própria rota aberta sem trocar nada funciona.
+- [x] Editar passando para veículo ou motorista ocupado: 422.
+- [x] Rota aberta de outra empresa não interfere.
+- [x] Integração: os dois índices recusam duplicata aberta e aceitam várias encerradas.
+- [x] Rodar `scripts/seed-demo.ps1` numa empresa vazia. Ele abre rotas pela API e deve terminar com duas em andamento.
 
 ### Documentação
 
@@ -174,6 +178,8 @@ Criar a RN22 ("um veículo e um motorista têm no máximo uma rota aberta") no R
 ---
 
 ## COR-03: corrigir manutenção concluída
+
+> ✅ **Feito em 23/12/2026**, na branch `fix/limite-login-e-rota-unica`. Falta o merge. O item 4, opcional, não foi feito. O RFC não foi atualizado, porque está congelado.
 
 ### Problema
 
@@ -209,17 +215,17 @@ O corpo pode reusar `ConcluirManutencaoRequest` e seu validator, porque os campo
 
 ### Decisão pendente
 
-- [x] Haverá prazo para corrigir? Mudar o custo de um mês antigo altera relatórios já consultados. Sugestão: sem prazo, porque a auditoria registra a mudança.
+- [x] Haverá prazo para corrigir? Mudar o custo de um mês antigo altera relatórios já consultados. **Adotado: sem prazo**, porque a auditoria registra a mudança.
 
 ### Testes
 
-- [ ] Informar o custo que faltava: a manutenção entra nas somas e sai da contagem "sem custo".
-- [ ] Corrigir uma pendente: 422.
-- [ ] Km maior avança o odômetro; km menor não o reduz.
-- [ ] A auditoria traz só os campos que mudaram.
-- [ ] Manutenção de outra empresa: 404.
-- [ ] Controller: 200, 400 e 404. O 422 sai do handler.
-- [ ] Front: "Corrigir" não aparece para Operador, para Motorista nem em linha pendente.
+- [x] Informar o custo que faltava: a manutenção entra nas somas e sai da contagem "sem custo".
+- [x] Corrigir uma pendente: 422.
+- [x] Km maior avança o odômetro; km menor não o reduz.
+- [x] A auditoria traz só os campos que mudaram.
+- [x] Manutenção de outra empresa: 404.
+- [x] Controller: 200, 400 e 404. O 422 sai do handler.
+- [x] Front: "Corrigir" não aparece para Operador, para Motorista nem em linha pendente.
 
 ### Documentação
 
