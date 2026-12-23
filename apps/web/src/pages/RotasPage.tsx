@@ -22,13 +22,14 @@ import {
   SecaoCampos,
   TableStates,
 } from '../components/Table'
+import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
 import { CheckIcon } from '../components/icons'
 import { formatDate, formatKm, hojeInputDate, paraInputDate } from '../lib/format'
 import { statusDaRota } from '../lib/rota'
 import { TrajetoRota } from '../components/TrajetoRota'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = {
   enderecoPartida: '',
@@ -177,7 +178,7 @@ function RotaFormulario({
           </div>
         )}
         {!editando && (
-          <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+          <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
             A quilometragem inicial já vem sugerida com o odômetro atual do veículo. Ela não pode
             ser menor que esse número — e, se for maior, o odômetro do veículo é atualizado já na
             abertura da rota. O encerramento é feito depois, pela ação "Encerrar" na linha da rota.
@@ -215,7 +216,7 @@ function TabelaRotas({
   onExcluir: (rota: RotaResponse) => void
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="card card-solto card-rolavel">
       <table className="table">
         <thead>
           <tr>
@@ -243,7 +244,7 @@ function TabelaRotas({
             const status = statusDaRota(rota)
             return (
               <tr key={rota.id}>
-                <td className="font-semibold">
+                <td className="celula-endereco font-semibold">
                   {rota.enderecoPartida} → {rota.enderecoChegada}
                 </td>
                 {/* Desnormalizado: um motorista rebaixado sai da lista, mas a rota
@@ -255,7 +256,7 @@ function TabelaRotas({
                 <td>
                   {/* `kmPercorrido` só existe depois do encerramento; antes, mostramos a abertura. */}
                   <div>{rota.kmPercorrido != null ? formatKm(rota.kmPercorrido) : '—'}</div>
-                  <div className="text-[12px]" style={{ color: mutedText }}>
+                  <div className="text-sm" style={{ color: mutedText }}>
                     {rota.kmFinal != null
                       ? `${formatKm(rota.kmInicial)} → ${formatKm(rota.kmFinal)}`
                       : `desde ${formatKm(rota.kmInicial)}`}
@@ -271,8 +272,7 @@ function TabelaRotas({
                       {podeCadastrar && rota.ativo && (
                         <button
                           type="button"
-                          className="btn btn-secondary"
-                          style={{ borderRadius: 0, padding: '6px 12px', fontSize: 12 }}
+                          className="btn btn-secondary btn-p"
                           onClick={() => onEncerrar(rota)}
                         >
                           <CheckIcon size={14} />
@@ -592,6 +592,10 @@ export function RotasPage() {
     setErrosEncerramento([])
   }
 
+  useAcaoDeNavegacao((acao) => {
+    if (acao.tipo === 'lancar' && podeCadastrar) abrirCadastro()
+  })
+
   const semCadastrosBase =
     (motoristasQuery.isSuccess && motoristas.length === 0) ||
     (veiculosQuery.isSuccess && veiculos.length === 0)
@@ -619,7 +623,7 @@ export function RotasPage() {
         }
       />
 
-      {aberto && podeCadastrar && (
+      {aberto && podeCadastrar && (editando || !semCadastrosBase) && (
         <RotaFormulario
           editando={editando}
           form={form}

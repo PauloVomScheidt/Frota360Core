@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { describe, expect, it } from 'vitest'
 import type { Role, VeiculoResponse } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
-import { fabricarVeiculo } from '../test/fabricas'
+import { fabricarManutencao, fabricarVeiculo, paginado } from '../test/fabricas'
 import { renderizar } from '../test/renderizar'
 import { VeiculosPage } from './VeiculosPage'
 
@@ -38,10 +38,38 @@ describe('VeiculosPage — listagem', () => {
     montar()
     expect(screen.getByRole('heading', { name: 'Veículos' })).toBeInTheDocument()
     const bau = within(await linha('Caminhão Baú')).getAllByRole('cell')
-    expect(bau[3]).toHaveTextContent('Em rota')
-    expect(bau[4]).toHaveTextContent('50.000 km')
+    expect(bau[0]).toHaveTextContent('Volvo')
+    expect(bau[2]).toHaveTextContent('Em rota')
+    expect(bau[3]).toHaveTextContent('50.000 km')
     expect(bau[5]).toHaveTextContent('João Pereira')
-    expect(within(await linha('Truck')).getAllByRole('cell')[3]).toHaveTextContent('Disponível')
+    expect(within(await linha('Truck')).getAllByRole('cell')[2]).toHaveTextContent('Disponível')
+  })
+
+  it('a próxima manutenção é a mais urgente do veículo, e não a de menor km previsto', async () => {
+    capturar(
+      'get',
+      '/manutencao',
+      responderJson(
+        paginado([
+          fabricarManutencao({ id: 1, veiculoId: 1, tipoManutencaoNome: 'Alinhamento', atrasada: false, kmRestantes: 4000 }),
+          fabricarManutencao({ id: 2, veiculoId: 1, tipoManutencaoNome: 'Troca de óleo', atrasada: false, kmRestantes: 120 }),
+        ]),
+      ),
+    )
+    montar()
+    await waitFor(async () =>
+      expect(within(await linha('Caminhão Baú')).getAllByRole('cell')[4]).toHaveTextContent('faltam 120 km'),
+    )
+  })
+
+  it('as pílulas separam quem está em rota de quem está disponível', async () => {
+    const { user } = montar()
+    await linha('Truck')
+    await user.click(screen.getByRole('button', { name: /^Em rota/ }))
+    expect(screen.queryByRole('row', { name: /Truck/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /^Disponíveis/ }))
+    expect(await linha('Truck')).toBeInTheDocument()
+    expect(screen.queryByRole('row', { name: /Caminhão Baú/ })).not.toBeInTheDocument()
   })
 
   it('frota vazia', async () => {

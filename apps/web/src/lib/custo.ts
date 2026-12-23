@@ -99,15 +99,14 @@ export function formatConsumo(valor: number | null | undefined): string {
 export type SerieCusto = 'abastecimento' | 'manutencao' | 'despesa'
 
 /**
- * Degraus 500/400/300 da rampa do acento: são categorias, não situações. Passam na separação
- * para daltonismo (ΔE ≥ 18); o 300 fica abaixo de 3:1 contra a superfície, e por isso a
- * identidade nunca depende só da cor — legenda, tooltip e a tabela para leitor de tela.
+ * Categorias, não situações. A série 3 fica abaixo de 3:1 contra o card no modo claro, e por
+ * isso a identidade nunca depende só da cor: há legenda, tooltip e nome acessível na coluna.
  * A ordem é a do empilhamento, de baixo para cima.
  */
 export const SERIES_CUSTO: { chave: SerieCusto; rotulo: string; cor: string; valor: (m: CustoPorMesResponse) => number }[] = [
-  { chave: 'abastecimento', rotulo: 'Combustível', cor: 'var(--color-accent-500)', valor: (m) => m.totalAbastecimento },
-  { chave: 'manutencao', rotulo: 'Manutenção', cor: 'var(--color-accent-400)', valor: (m) => m.totalManutencao },
-  { chave: 'despesa', rotulo: 'Despesas', cor: 'var(--color-accent-300)', valor: (m) => m.totalDespesa },
+  { chave: 'abastecimento', rotulo: 'Combustível', cor: 'var(--grafico-1)', valor: (m) => m.totalAbastecimento },
+  { chave: 'manutencao', rotulo: 'Manutenção', cor: 'var(--grafico-2)', valor: (m) => m.totalManutencao },
+  { chave: 'despesa', rotulo: 'Despesas', cor: 'var(--grafico-3)', valor: (m) => m.totalDespesa },
 ]
 
 export function nomeDoMes(m: CustoPorMesResponse): string {
@@ -117,4 +116,32 @@ export function nomeDoMes(m: CustoPorMesResponse): string {
 
 export function percentual(parte: number, total: number): string {
   return `${Math.round((parte / total) * 100)}%`
+}
+
+/**
+ * Espera a série de `preencherMeses`, cujo último item é o mês em andamento: incluí-lo puxaria
+ * a média para baixo. Com menos de dois meses fechados com lançamento não há o que comparar.
+ */
+export function mediaDosMesesFechados(meses: CustoPorMesResponse[]): number | null {
+  const fechados = meses.slice(0, -1).filter((m) => m.total > 0)
+  if (fechados.length < 2) return null
+  return fechados.reduce((soma, m) => soma + m.total, 0) / fechados.length
+}
+
+/** Variação percentual com sinal, ou nulo quando não há base de comparação. */
+export function variacaoPercentual(atual: number, anterior: number): number | null {
+  return anterior > 0 ? ((atual - anterior) / anterior) * 100 : null
+}
+
+export function formatVariacao(variacao: number): string {
+  const arredondada = Math.round(variacao * 10) / 10
+  const sinal = arredondada > 0 ? '+' : arredondada < 0 ? '−' : ''
+  return `${sinal}${Math.abs(arredondada).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`
+}
+
+/** Custo subir pede atenção (âmbar); cair é o desejável (verde). */
+export function corDaVariacao(variacao: number): string | undefined {
+  const arredondada = Math.round(variacao * 10) / 10
+  if (arredondada === 0) return undefined
+  return arredondada > 0 ? 'var(--color-warning)' : 'var(--color-success-texto)'
 }

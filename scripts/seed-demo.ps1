@@ -41,8 +41,17 @@
 .PARAMETER Confirmar
     Pula a confirmação final (para execução sem terminal interativo).
 
+.PARAMETER Continuar
+    Retoma uma empresa já populada por este script: encerra as rotas que ficaram abertas e
+    simula do dia da última rota até hoje, partindo do odômetro, do tanque e das
+    preventivas que estão no banco. Não cria usuários nem veículos e dispensa -EmailBase.
+    Com -Simular, lê a API mas não grava nada.
+
+.PARAMETER Desde
+    Só com -Continuar: força o dia inicial, quando já existe rota lançada hoje.
+
 .PARAMETER Simular
-    Só calcula e mostra quantos lançamentos seriam feitos, sem chamar a API.
+    Só calcula e mostra quantos lançamentos seriam feitos, sem gravar nada.
 
 .EXAMPLE
     ./scripts/seed-demo.ps1 -Simular
@@ -52,6 +61,9 @@
 
 .EXAMPLE
     ./scripts/seed-demo.ps1 -ApiUrl https://api.frota360app.com.br/api/v1 -EmailAdmin voce@empresa.com -EmailBase fulano@gmail.com
+
+.EXAMPLE
+    ./scripts/seed-demo.ps1 -ApiUrl https://api.frota360app.com.br/api/v1 -EmailAdmin voce@empresa.com -Continuar
 #>
 [CmdletBinding()]
 param(
@@ -62,6 +74,8 @@ param(
     [int]    $Semente = 360,
     [Security.SecureString] $SenhaAdmin,
     [Security.SecureString] $SenhaUsuarios,
+    [switch] $Continuar,
+    [Nullable[DateTime]] $Desde,
     [switch] $Simular,
     [switch] $Confirmar
 )
@@ -75,9 +89,12 @@ function Passo($texto) { Write-Host "`n$texto" -ForegroundColor Cyan }
 function Ok($texto)    { Write-Host "    $texto" -ForegroundColor Green }
 function Nota($texto)  { Write-Host "    $texto" -ForegroundColor DarkGray }
 
-if (-not $Simular) {
+$semApi = $Simular -and -not $Continuar
+if ($Desde -and -not $Continuar) { throw '-Desde só vale com -Continuar.' }
+
+if (-not $semApi) {
     if (-not $EmailAdmin) { throw 'Informe -EmailAdmin (ou use -Simular).' }
-    if ($EmailBase -notmatch '^[^@\s]+@[^@\s]+$') { throw 'Informe -EmailBase com um e-mail válido que você controla.' }
+    if (-not $Continuar -and $EmailBase -notmatch '^[^@\s]+@[^@\s]+$') { throw 'Informe -EmailBase com um e-mail válido que você controla.' }
 }
 
 if ($ApiUrl -like 'https://localhost*' -and -not ('TrustLocalDevCert' -as [type])) {
@@ -172,12 +189,21 @@ function Enviar([string] $metodo, [string] $caminho, $corpo, [bool] $autenticado
 }
 
 function Api([string] $metodo, [string] $caminho, $corpo = $null) {
-    if ($Simular) {
+    if ($semApi -or ($Simular -and $metodo -ne 'Get')) {
         $script:chamadas++
         $script:idFalso++
         return [pscustomobject]@{ id = $script:idFalso }
     }
     (Ler-Corpo (Enviar $metodo $caminho $corpo $true)).dados
+}
+
+function Ler-Paginas([string] $caminho, [scriptblock] $parar = { $false }) {
+    for ($pagina = 1; ; $pagina++) {
+        $dados = Api 'Get' "$caminho&pagina=$pagina&tamanhoPagina=100"
+        $itens = @($dados.itens | Where-Object { $_ })
+        $itens
+        if ($pagina -ge $dados.totalPaginas -or $itens.Count -eq 0 -or (& $parar $itens[-1])) { return }
+    }
 }
 
 function Entrar {
@@ -298,6 +324,13 @@ $preventivas = @(
     @{ Tipo = 'Revisão geral';               Intervalo = 20000; Custo = @(900, 1500) }
     @{ Tipo = 'Troca de pastilhas de freio'; Intervalo = 30000; Custo = @(320, 480) }
 )
+# Pendências soltas que o retrato final cria; na continuação são concluídas e não se renovam.
+$avulsas = @(
+    @{ Tipo = 'Troca de filtro de ar'; Intervalo = 0; Custo = @(90, 160) }
+    @{ Tipo = 'Troca de pneus';        Intervalo = 0; Custo = @(1400, 2200) }
+    @{ Tipo = 'Troca de bateria';      Intervalo = 0; Custo = @(450, 700) }
+    @{ Tipo = 'Rodízio de pneus';      Intervalo = 0; Custo = @(80, 130) }
+)
 $fatorIntervalo = @{ leve = 1.0; van = 1.0; medio = 1.5; pesado = 2.0 }
 
 $multas = @(
@@ -309,6 +342,9 @@ $multas = @(
 
 $hoje   = (Get-Date).Date
 $inicio = $hoje.AddMonths(-$Meses)
+$inicioDosPrecos = $inicio
+$ultimoDia = $hoje.AddDays(-1)
+$diasDeAtraso = 25
 # Os dois veículos que ficam com a preventiva atrasada no fim da simulação.
 $veiculosQueAtrasam = @('Saveiro Robust', 'Delivery 11.180')
 
@@ -316,7 +352,7 @@ $veiculosQueAtrasam = @('Saveiro Robust', 'Delivery 11.180')
 # 1. Sessão e verificação
 # ============================================================================
 
-if ($Simular) {
+if ($semApi) {
     Passo "SIMULAÇÃO - nenhuma chamada à API será feita ($Meses meses, semente $Semente)"
 } else {
     Passo "Entrando como $EmailAdmin em $ApiUrl"
@@ -327,16 +363,38 @@ if ($Simular) {
     Ok "empresa: $($sessao.nomeEmpresa)"
 
     $existentes = @(Api 'Get' '/veiculo' | Where-Object { $_ })
-    if ($existentes.Count -gt 0) {
-        throw "A empresa '$($sessao.nomeEmpresa)' já tem $($existentes.Count) veículo(s). Este script é para empresa vazia."
+    if ($Continuar) {
+        $ausentes = @($frota | Where-Object { $existentes.nomeVeiculo -notcontains $_.Nome })
+        if ($ausentes.Count -eq $frota.Count) { throw "A empresa '$($sessao.nomeEmpresa)' não foi populada por este script; rode sem -Continuar." }
+        foreach ($v in $ausentes) { Nota "$($v.Nome) não existe mais - fica de fora" }
+        $frota = @($frota | Where-Object { $existentes.nomeVeiculo -contains $_.Nome })
+
+        $ultima = Api 'Get' '/rota?pagina=1&tamanhoPagina=1'
+        if ($ultima.total -eq 0) { throw 'Nenhuma rota encontrada para continuar.' }
+        $inicio = if ($Desde) { $Desde.Date } else { ([DateTime]$ultima.itens[0].dataInicio).Date }
+        if ($inicio -ge $hoje) { throw 'Já existe rota de hoje: a massa está em dia. Para preencher um intervalo mesmo assim, use -Desde.' }
+
+        $primeira = Api 'Get' "/rota?pagina=$($ultima.total)&tamanhoPagina=1"
+        $inicioDosPrecos = ([DateTime]$primeira.itens[0].dataInicio).Date
+        $ultimoDia = $hoje
+        $diasDeAtraso = 7
+        $rng = New-Object Random($Semente + $inicio.Year * 1000 + $inicio.DayOfYear)
+    } else {
+        if ($existentes.Count -gt 0) {
+            throw "A empresa '$($sessao.nomeEmpresa)' já tem $($existentes.Count) veículo(s). Use -Continuar para seguir de onde parou."
+        }
+
+        if (-not $SenhaUsuarios) { $SenhaUsuarios = Read-Host 'Senha para os motoristas e o supervisor (mín. 6, com maiúscula e número)' -AsSecureString }
+        $script:senhaUsuariosTexto = Texto-Plano $SenhaUsuarios
+        if ($script:senhaUsuariosTexto -notmatch '^(?=.*[A-Z])(?=.*\d).{6,}$') { throw 'A senha precisa de 6+ caracteres, uma maiúscula e um número.' }
     }
 
-    if (-not $SenhaUsuarios) { $SenhaUsuarios = Read-Host 'Senha para os motoristas e o supervisor (mín. 6, com maiúscula e número)' -AsSecureString }
-    $script:senhaUsuariosTexto = Texto-Plano $SenhaUsuarios
-    if ($script:senhaUsuariosTexto -notmatch '^(?=.*[A-Z])(?=.*\d).{6,}$') { throw 'A senha precisa de 6+ caracteres, uma maiúscula e um número.' }
-
-    Write-Host "`nIsto vai gravar alguns milhares de registros em '$($sessao.nomeEmpresa)'." -ForegroundColor Yellow
-    if (-not $Confirmar -and (Read-Host "Digite 'sim' para continuar") -ne 'sim') { Write-Host 'Cancelado.'; exit 1 }
+    if ($Simular) {
+        Nota 'SIMULAÇÃO - só leitura, nada será gravado'
+    } else {
+        Write-Host "`nIsto vai gravar registros em '$($sessao.nomeEmpresa)', de $($inicio.ToString('dd/MM/yyyy')) até hoje." -ForegroundColor Yellow
+        if (-not $Confirmar -and (Read-Host "Digite 'sim' para continuar") -ne 'sim') { Write-Host 'Cancelado.'; exit 1 }
+    }
 }
 
 # ============================================================================
@@ -345,7 +403,7 @@ if ($Simular) {
 
 function Mapa-Por-Nome([string] $caminho) {
     $mapa = @{}
-    if ($Simular) { return $mapa }
+    if ($semApi) { return $mapa }
     foreach ($item in @(Api 'Get' $caminho)) { $mapa[$item.nome] = $item.id }
     $mapa
 }
@@ -366,14 +424,16 @@ foreach ($c in $precoBase.Keys)  { Id-Do-Catalogo $tiposCombustivel $c '/tipocom
 foreach ($d in @('Pedágio', 'Multa de trânsito', 'Seguro', 'Lavagem', 'Estacionamento', 'IPVA')) {
     Id-Do-Catalogo $tiposDespesa $d '/tipodespesa' | Out-Null
 }
-foreach ($m in ($preventivas.Tipo + 'Troca de filtro de ar', 'Troca de pneus', 'Troca de bateria')) {
+foreach ($m in ($preventivas.Tipo + $avulsas.Tipo)) {
     if (-not $tiposManutencao.ContainsKey($m)) {
         $tiposManutencao[$m] = (Api 'Post' '/tipomanutencao' @{ nome = $m }).id
     }
 }
 
+$postosExistentes = Mapa-Por-Nome '/posto'
 foreach ($p in $postos) {
-    $p.Id = (Api 'Post' '/posto' @{ nome = $p.Nome; cidade = $p.Cidade }).id
+    $p.Id = $postosExistentes[$p.Nome]
+    if (-not $p.Id) { $p.Id = (Api 'Post' '/posto' @{ nome = $p.Nome; cidade = $p.Cidade }).id }
 }
 Ok "$($postos.Count) postos credenciados"
 
@@ -394,25 +454,27 @@ function Convidar([string] $email, [string] $role, [string] $nome) {
     Ok "$nome ($role) - $email"
 }
 
-Passo 'Usuários (o limite de 5 aceites por minuto pode pausar esta etapa)'
-for ($i = 0; $i -lt $nomesMotoristas.Count; $i++) {
-    Convidar (Email-Derivado "motorista$($i + 1)") 'Motorista' $nomesMotoristas[$i]
+if (-not $Continuar) {
+    Passo 'Usuários (o limite de 5 aceites por minuto pode pausar esta etapa)'
+    for ($i = 0; $i -lt $nomesMotoristas.Count; $i++) {
+        Convidar (Email-Derivado "motorista$($i + 1)") 'Motorista' $nomesMotoristas[$i]
+    }
+    Convidar (Email-Derivado 'supervisor') 'Supervisor' $nomeSupervisor
 }
-Convidar (Email-Derivado 'supervisor') 'Supervisor' $nomeSupervisor
 
 $motoristas = @()
-if ($Simular) {
+if ($semApi) {
     for ($i = 0; $i -lt $nomesMotoristas.Count; $i++) {
         $motoristas += @{ Id = $i + 1; Nome = $nomesMotoristas[$i]; Livre = $inicio }
     }
 } else {
-    $emails = 1..$nomesMotoristas.Count | ForEach-Object { Email-Derivado "motorista$_" }
+    $emails = if ($Continuar) { @() } else { 1..$nomesMotoristas.Count | ForEach-Object { Email-Derivado "motorista$_" } }
     foreach ($m in @(Api 'Get' '/motorista')) {
-        if ($emails -contains $m.email.ToLowerInvariant()) {
+        if ($emails -contains $m.email.ToLowerInvariant() -or ($Continuar -and $m.ativo -and $nomesMotoristas -contains $m.nome)) {
             $motoristas += @{ Id = $m.id; Nome = $m.nome; Livre = $inicio }
         }
     }
-    if ($motoristas.Count -eq 0) { throw 'Nenhum motorista encontrado depois dos convites.' }
+    if ($motoristas.Count -eq 0) { throw 'Nenhum motorista da massa de demonstração foi encontrado.' }
 }
 
 # ============================================================================
@@ -420,7 +482,57 @@ if ($Simular) {
 # ============================================================================
 
 Passo 'Frota'
-foreach ($v in $frota) {
+function Retomar-Veiculo($v, $pendentes, $despesas, $rotas) {
+    $atual = $existentes | Where-Object { $_.nomeVeiculo -eq $v.Nome } | Select-Object -First 1
+    $v.Id = $atual.id
+    $v.Placa = $atual.placa
+    $v.Km = [int]$atual.quilometragem
+    $v.Livre = $inicio
+    $v.Seguros = @($despesas | Where-Object { $_.veiculoId -eq $v.Id -and $_.tipoDespesaNome -eq 'Seguro' } |
+                   ForEach-Object { ([DateTime]$_.dataDespesa).ToString('yyyy-MM') })
+
+    $abastecido = (Api 'Get' "/abastecimento?veiculoId=$($v.Id)&pagina=1&tamanhoPagina=1").itens | Select-Object -First 1
+    $rodados = if ($abastecido) { $v.Km - $abastecido.odometro } else { 0 }
+    $v.Litros = [Math]::Max(0.1 * $v.Tanque, $v.Tanque - $rodados / $v.Kml)
+
+    $lavagem = $despesas | Where-Object { $_.veiculoId -eq $v.Id -and $_.tipoDespesaNome -eq 'Lavagem' } | Select-Object -First 1
+    $v.UltimaLavagem = if ($lavagem) { ([DateTime]$lavagem.dataDespesa).Date } else { $inicio.AddDays(-28) }
+
+    $v.Pendentes = @()
+    foreach ($p in @($pendentes | Where-Object { $_.veiculoId -eq $v.Id })) {
+        $prev = $preventivas + $avulsas | Where-Object { $_.Tipo -eq $p.tipoManutencaoNome } | Select-Object -First 1
+        if (-not $prev) { continue }
+        $v.Pendentes += @{
+            Id = $p.id; Prev = $prev; Intervalo = [int]($prev.Intervalo * $fatorIntervalo[$v.Classe])
+            Prevista = $p.quilometragemPrevista; Prazo = $p.dataPrevista; Folga = (SortearInt 0 400)
+        }
+    }
+
+    foreach ($rota in @($rotas | Where-Object { $_.codigoVeiculo -eq $v.Id -and $_.dataFim })) {
+        $livre = ([DateTime]$rota.dataFim).Date.AddDays(1)
+        if ($livre -gt $v.Livre) { $v.Livre = $livre }
+    }
+}
+
+if ($Continuar) {
+    $corte = $inicio.AddDays(-5)
+    $rotas = @(Ler-Paginas '/rota?' { param($r) [DateTime]$r.dataInicio -lt $corte })
+    $rotasAbertas = @(Ler-Paginas '/rota?ativo=true')
+    $pendentes = @(Ler-Paginas '/manutencao?status=Pendente')
+    $despesas = @(Ler-Paginas "/despesa?de=$($inicio.AddDays(-60).ToString('yyyy-MM-dd'))")
+    foreach ($m in $motoristas) {
+        foreach ($rota in @($rotas | Where-Object { $_.codigoMotorista -eq $m.Id -and $_.dataFim })) {
+            $livre = ([DateTime]$rota.dataFim).Date.AddDays(1)
+            if ($livre -gt $m.Livre) { $m.Livre = $livre }
+        }
+    }
+    foreach ($v in $frota) {
+        Retomar-Veiculo $v $pendentes $despesas $rotas
+        Ok "$($v.Placa)  $($v.Marca) $($v.Nome)  $($v.Km) km"
+    }
+}
+
+foreach ($v in @($frota | Where-Object { -not $Continuar })) {
     $v.Placa = Nova-Placa
     $v.Km = $v.KmIni + (SortearInt -3000 3000)
     $v.Id = (Api 'Post' '/veiculo' @{
@@ -449,7 +561,7 @@ foreach ($v in $frota) {
 $contagem = [ordered]@{ Rotas = 0; Abastecimentos = 0; Manutencoes = 0; Despesas = 0 }
 
 function Preco-Do-Litro([string] $comb, $posto, [DateTime] $dia) {
-    $tendencia = ($dia - $inicio).TotalDays * 0.0018
+    $tendencia = ($dia - $inicioDosPrecos).TotalDays * 0.0018
     [decimal][Math]::Round($precoBase[$comb] + $posto.Ajuste + $tendencia + (Sortear -0.04 0.04), 2)
 }
 
@@ -510,12 +622,18 @@ function Rodar($v, $m, [int] $km, [DateTime] $saida, [double] $horas) {
 
 function Concluir-Preventivas($v, [DateTime] $quando, [bool] $deixarAtrasar) {
     foreach ($p in @($v.Pendentes)) {
-        if ($v.Km -lt $p.Prevista - $p.Folga -or $deixarAtrasar) { continue }
+        $venceu = $v.Km -ge $p.Prevista - $p.Folga -or ($p.Prazo -and [DateTime]$p.Prazo -le $quando)
+        if (-not $venceu -or $deixarAtrasar) { continue }
         $custo = (Sortear $p.Prev.Custo[0] $p.Prev.Custo[1]) * $v.Mult
         Api 'Post' "/manutencao/$($p.Id)/concluir" @{
             quilometragemRealizada = $v.Km; dataRealizacao = (DataIso $quando); custo = (Dinheiro $custo)
         } | Out-Null
         $contagem.Manutencoes++
+
+        if ($p.Intervalo -eq 0) {
+            $v.Pendentes = @($v.Pendentes | Where-Object { $_.Id -ne $p.Id })
+            continue
+        }
 
         $p.Prevista = [int]([Math]::Round(($v.Km + $p.Intervalo) / 100) * 100)
         $p.Folga = SortearInt 0 400
@@ -525,12 +643,47 @@ function Concluir-Preventivas($v, [DateTime] $quando, [bool] $deixarAtrasar) {
     }
 }
 
-Passo "Operação de $($inicio.ToString('dd/MM/yyyy')) a $($hoje.AddDays(-1).ToString('dd/MM/yyyy'))"
-$multasPendentes = @($multas | ForEach-Object { $inicio.AddDays((SortearInt 5 ((($hoje - $inicio).Days) - 5))) } | Sort-Object)
 $limiteFim = (Get-Date).AddHours(-1)
+
+function Encerrar-Rota-Esquecida($rota) {
+    $v = $frota | Where-Object { $_.Id -eq $rota.codigoVeiculo }
+    $m = $motoristas | Where-Object { $_.Id -eq $rota.codigoMotorista }
+    $saida = [DateTime]$rota.dataInicio
+    if ($saida.Date -ge $hoje) {
+        if ($v) { $v.Livre = [DateTime]::MaxValue }
+        if ($m) { $m.Livre = [DateTime]::MaxValue }
+        return
+    }
+    if (-not $v -or -not $m) { return }
+
+    $destino = $locaisRegionais | Where-Object { $_.Endereco -eq $rota.enderecoChegada }
+    $km = if ($destino) { [int]((Distancia-Km $deposito $destino) * 1.28 * 2 + (SortearInt 8 40)) } else { SortearInt 80 170 }
+    $horas = $km / $velocidade[$v.Classe] + 1
+    if ($horas -gt 11) { $horas += 10 }
+    $chegada = $saida.AddHours($horas)
+    if ($chegada -gt $limiteFim) { $chegada = $limiteFim; $horas = ($chegada - $saida).TotalHours }
+
+    Rodar $v $m $km $saida $horas
+    $v.Km += $km
+    Api 'Post' "/rota/$($rota.id)/encerrar" @{ kmFinal = $v.Km; dataFim = (DataIso $chegada) } | Out-Null
+    $livre = $chegada.Date.AddDays(1)
+    foreach ($quem in $v, $m) { if ($livre -gt $quem.Livre) { $quem.Livre = $livre } }
+    Ok "rota de $($m.Nome) com $($v.Placa), aberta em $($saida.ToString('dd/MM')), encerrada com $km km"
+}
+
+if ($Continuar) {
+    Passo 'Rotas que ficaram abertas'
+    foreach ($rota in $rotasAbertas) { Encerrar-Rota-Esquecida $rota }
+}
+
+Passo "Operação de $($inicio.ToString('dd/MM/yyyy')) a $($ultimoDia.ToString('dd/MM/yyyy'))"
+$diasSimulados = ($hoje - $inicio).Days
+$multasNoPeriodo = if ($Continuar) { @(Embaralhar $multas | Select-Object -First ([int][Math]::Floor($diasSimulados / 30 + 0.5))) } else { $multas }
+$margem = [Math]::Min(5, [int][Math]::Floor($diasSimulados / 3))
+$multasPendentes = @($multasNoPeriodo | ForEach-Object { $inicio.AddDays((SortearInt $margem ($diasSimulados - $margem))) } | Sort-Object)
 $mesAtual = -1
 
-for ($dia = $inicio; $dia -lt $hoje; $dia = $dia.AddDays(1)) {
+for ($dia = $inicio; $dia -le $ultimoDia; $dia = $dia.AddDays(1)) {
     if ($dia.Month -ne $mesAtual) {
         $mesAtual = $dia.Month
         Nota ("{0:MM/yyyy}  ({1} chamadas até aqui)" -f $dia, $script:chamadas)
@@ -539,8 +692,9 @@ for ($dia = $inicio; $dia -lt $hoje; $dia = $dia.AddDays(1)) {
         foreach ($v in $frota) {
             $vencimento = (Get-Date -Year $dia.Year -Month $dia.Month -Day 10).Date
             if ($vencimento -lt $inicio -or $vencimento -ge $hoje) { continue }
+            if ($v.Seguros -contains $vencimento.ToString('yyyy-MM')) { continue }
             Lancar-Despesa $v 'Seguro' ((Sortear 170 230) * $v.Mult) $vencimento $null "Parcela mensal do seguro - $($vencimento.ToString('MM/yyyy'))"
-            if ($v.Classe -eq 'pesado' -and $dia.Month -eq $inicio.AddMonths(1).Month) {
+            if (-not $Continuar -and $v.Classe -eq 'pesado' -and $dia.Month -eq $inicio.AddMonths(1).Month) {
                 Lancar-Despesa $v 'IPVA' ($v.Mult * 980) $vencimento $null "IPVA $($dia.Year) - parcela única"
             }
         }
@@ -548,7 +702,7 @@ for ($dia = $inicio; $dia -lt $hoje; $dia = $dia.AddDays(1)) {
 
     if ($dia.DayOfWeek -eq 'Sunday') { continue }
     $probabilidade = if ($dia.DayOfWeek -eq 'Saturday') { 0.25 } else { 0.72 }
-    $fimDaJanela = $dia -ge $hoje.AddDays(-25)
+    $fimDaJanela = $dia -ge $hoje.AddDays(-$diasDeAtraso)
 
     foreach ($v in (Embaralhar $frota)) {
         if ($v.Livre -gt $dia -or -not (Chance $probabilidade)) { continue }
@@ -587,7 +741,7 @@ for ($dia = $inicio; $dia -lt $hoje; $dia = $dia.AddDays(1)) {
             Lancar-Despesa $v 'Estacionamento' (Sortear 12 35) $saida.AddHours(2) $m.Id $null
         }
         if ($multasPendentes.Count -gt 0 -and $dia -ge $multasPendentes[0]) {
-            $multa = $multas[4 - $multasPendentes.Count]
+            $multa = @($multasNoPeriodo)[@($multasNoPeriodo).Count - $multasPendentes.Count]
             Lancar-Despesa $v 'Multa de trânsito' $multa.Valor $saida.AddHours(1) $m.Id $multa.Obs
             $multasPendentes = @($multasPendentes | Select-Object -Skip 1)
         }
@@ -610,32 +764,36 @@ for ($dia = $inicio; $dia -lt $hoje; $dia = $dia.AddDays(1)) {
 
 Passo 'Situação atual'
 
+# Na continuação os tipos e veículos mudam, para não repetir o que acabou de ser feito.
+$retrato = if ($Continuar) {
+    @{ Atrasada = 'Rodízio de pneus'; Bateria = 'Fiorino Furgão'
+       Vencendo = @(@('Daily 35-160', 'Troca de filtro de ar'), @('Strada Freedom', 'Troca de filtro de ar'), @('Accelo 1017', 'Troca de pneus')) }
+} else {
+    @{ Atrasada = 'Troca de filtro de ar'; Bateria = 'Strada Freedom'
+       Vencendo = @(@('Fiorino Furgão', 'Troca de filtro de ar'), @('Master Furgão', 'Troca de filtro de ar'), @('Atego 2430', 'Troca de pneus')) }
+}
+
+function Agendar([string] $veiculo, [string] $tipo, [int] $kmAdiante, [string] $obs, $prazo) {
+    $v = $frota | Where-Object { $_.Nome -eq $veiculo }
+    if (-not $v -or ($v.Pendentes | Where-Object { $_.Prev.Tipo -eq $tipo })) { return }
+    $corpo = @{ veiculoId = $v.Id; tipoManutencaoId = $tiposManutencao[$tipo]; quilometragemPrevista = $v.Km + $kmAdiante }
+    if ($obs) { $corpo.observacao = $obs }
+    if ($prazo) { $corpo.dataPrevista = DataIso $prazo }
+    Api 'Post' '/manutencao' $corpo | Out-Null
+}
+
 # Atrasadas: os veículos de $veiculosQueAtrasam passaram da prevista sem concluir.
 # Se a sorte não os levou até lá, força uma preventiva já vencida.
 foreach ($nome in $veiculosQueAtrasam) {
     $v = $frota | Where-Object { $_.Nome -eq $nome }
     if (-not ($v.Pendentes | Where-Object { $_.Prevista -le $v.Km })) {
-        Api 'Post' '/manutencao' @{
-            veiculoId = $v.Id; tipoManutencaoId = $tiposManutencao['Troca de filtro de ar']
-            quilometragemPrevista = $v.Km - (SortearInt 300 900); observacao = 'Ficou para a próxima parada'
-        } | Out-Null
+        Agendar $nome $retrato.Atrasada (-(SortearInt 300 900)) 'Ficou para a próxima parada'
     }
 }
 
 # Vencendo: dentro da faixa de aviso de 500 km.
-foreach ($par in @(@('Fiorino Furgão', 'Troca de filtro de ar'), @('Master Furgão', 'Troca de filtro de ar'), @('Atego 2430', 'Troca de pneus'))) {
-    $v = $frota | Where-Object { $_.Nome -eq $par[0] }
-    Api 'Post' '/manutencao' @{
-        veiculoId = $v.Id; tipoManutencaoId = $tiposManutencao[$par[1]]; quilometragemPrevista = $v.Km + (SortearInt 150 450)
-    } | Out-Null
-}
-
-$strada = $frota | Where-Object { $_.Nome -eq 'Strada Freedom' }
-Api 'Post' '/manutencao' @{
-    veiculoId = $strada.Id; tipoManutencaoId = $tiposManutencao['Troca de bateria']
-    quilometragemPrevista = $strada.Km + 8000; dataPrevista = (DataIso $hoje.AddDays(12))
-    observacao = 'Bateria falhando na partida a frio'
-} | Out-Null
+foreach ($par in $retrato.Vencendo) { Agendar $par[0] $par[1] (SortearInt 150 450) }
+Agendar $retrato.Bateria 'Troca de bateria' 8000 'Bateria falhando na partida a frio' $hoje.AddDays(12)
 Ok 'manutenções atrasadas e vencendo para o dashboard'
 
 $emRota = @(
@@ -643,9 +801,11 @@ $emRota = @(
     @{ Veiculo = 'Atego 2430';   Destino = $locaisRegionais[2] }
 )
 $saidaHoje = (Get-Date).AddMinutes(-40)
-for ($i = 0; $i -lt $emRota.Count; $i++) {
-    $v = $frota | Where-Object { $_.Nome -eq $emRota[$i].Veiculo }
-    $m = $motoristas[$i]
+$disponiveis = @($motoristas | Where-Object { $_.Livre -ne [DateTime]::MaxValue })
+for ($i = 0; $i -lt [Math]::Min($emRota.Count, $disponiveis.Count); $i++) {
+    $v = $frota | Where-Object { $_.Nome -eq $emRota[$i].Veiculo -and $_.Livre -ne [DateTime]::MaxValue }
+    if (-not $v) { continue }
+    $m = $disponiveis[$i]
     Abrir-Rota $v $m $saidaHoje $emRota[$i].Destino | Out-Null
     Ok "$($m.Nome) em rota com $($v.Placa) ($($v.Nome))"
 }
@@ -658,7 +818,7 @@ Passo 'Pronto'
 foreach ($k in $contagem.Keys) { Write-Host ('    {0,-16} {1}' -f $k, $contagem[$k]) }
 Write-Host ('    {0,-16} {1}' -f 'Chamadas à API', $script:chamadas)
 
-if (-not $Simular) {
+if (-not $Simular -and -not $Continuar) {
     Write-Host "`nLogins criados (senha informada no início):" -ForegroundColor Green
     for ($i = 0; $i -lt $nomesMotoristas.Count; $i++) {
         Write-Host ('    {0,-40} Motorista  {1}' -f (Email-Derivado "motorista$($i + 1)"), $nomesMotoristas[$i])

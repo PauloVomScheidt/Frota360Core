@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
-import { fabricarManutencao, paginado } from '../test/fabricas'
+import { fabricarManutencao, fabricarResumoCustos, paginado } from '../test/fabricas'
 import { renderizar } from '../test/renderizar'
 import { ManutencoesPage } from './ManutencoesPage'
 
@@ -46,55 +46,90 @@ const CONCLUIDA = fabricarManutencao({
 })
 
 function montar(papel: Role = 'Admin') {
-  const lista = capturar('get', '/manutencao', responderJson(paginado([ATRASADA, VENCENDO, PENDENTE, CONCLUIDA])))
+  // Como o servidor: por km previsto, sem nenhuma ordem de urgência.
+  const lista = capturar('get', '/manutencao', ({ params }) =>
+    responderJson(paginado(params.status === 'Realizada' ? [CONCLUIDA] : [PENDENTE, VENCENDO, ATRASADA]))(),
+  )
+  capturar('get', '/custo/resumo', responderJson(fabricarResumoCustos({ totalAbastecimento: 0, totalManutencao: 3200, totalDespesa: 0 })))
+  capturar('get', '/manutencao/resumo', responderJson({ atrasadas: 1, vencendo: 1, urgentes: [] }))
   const tela = renderizar(<ManutencoesPage />, { rota: '/manutencoes', papel })
   return { ...tela, lista }
 }
 
 const linha = (tipo: string) => screen.findByRole('row', { name: new RegExp(tipo) })
+const pilula = (nome: string) => within(screen.getByRole('group', { name: 'Situação' })).getByRole('button', { name: new RegExp(`^${nome}`) })
+const abrirHistorico = (user: UserEvent) => user.click(pilula('Histórico'))
+/** Só o que a tabela do histórico pediu: o resumo do topo também conta as concluídas do mês, com `tamanhoPagina` 1. */
+const doHistorico = (lista: { params: Record<string, string> }[]) => lista.filter((c) => c.params.status === 'Realizada' && c.params.tamanhoPagina !== '1')
 
 afterEach(() => vi.useRealTimers())
 
 describe('ManutencoesPage — situação', () => {
   it.each([
-    ['Troca de óleo', 'Atrasada', '1.320 km em atraso'],
-    ['Revisão de freios', 'Vencendo', 'faltam 500 km'],
-    ['Alinhamento', 'Pendente', 'faltam 2.000 km'],
-    ['Troca de pneus', 'Concluída', '20/10/2026 · 118.000 km'],
-  ])('%s aparece como %s, com o andamento "%s"', async (tipo, situacao, andamento) => {
+    ['Troca de óleo', '1.320 km em atraso'],
+    ['Revisão de freios', 'faltam 500 km'],
+    ['Alinhamento', 'faltam 2.000 km'],
+  ])('%s diz quanto falta: "%s"', async (tipo, andamento) => {
     montar()
-    const celulas = within(await linha(tipo)).getAllByRole('cell')
-    expect(celulas[3]).toHaveTextContent(situacao)
-    expect(celulas[4]).toHaveTextContent(andamento)
+    expect(await linha(tipo)).toHaveTextContent(andamento)
+  })
+
+  it('a fila sai da mais urgente para a menos, na ordem que o servidor não dá', async () => {
+    montar()
+    await linha('Troca de óleo')
+    const textos = screen.getAllByRole('row').map((l) => l.textContent ?? '')
+    const posicao = (tipo: string) => textos.findIndex((t) => t.includes(tipo))
+    expect(posicao('Troca de óleo')).toBeLessThan(posicao('Revisão de freios'))
+    expect(posicao('Revisão de freios')).toBeLessThan(posicao('Alinhamento'))
+  })
+
+  it.each([
+    ['Atrasadas', 'Troca de óleo'],
+    ['Vencendo', 'Revisão de freios'],
+    ['Em dia', 'Alinhamento'],
+  ])('a pílula "%s" mostra só %s', async (nome, tipo) => {
+    const { user } = montar()
+    await linha('Troca de óleo')
+    await user.click(pilula(nome))
+    for (const outro of ['Troca de óleo', 'Revisão de freios', 'Alinhamento']) {
+      expect(screen.queryAllByRole('row', { name: new RegExp(outro) })).toHaveLength(outro === tipo ? 1 : 0)
+    }
   })
 
   it('atrasada prevalece mesmo com km sobrando (vencida pelo prazo)', async () => {
-    capturar(
-      'get',
-      '/manutencao',
-      responderJson(paginado([fabricarManutencao({ tipoManutencaoNome: 'Lubrificação', atrasada: true, kmRestantes: 300 })])),
-    )
-    renderizar(<ManutencoesPage />, { papel: 'Admin' })
-    expect(within(await linha('Lubrificação')).getAllByRole('cell')[3]).toHaveTextContent('Atrasada')
+    const vencida = fabricarManutencao({ tipoManutencaoNome: 'Lubrificação', atrasada: true, kmRestantes: 300, dataPrevista: '2026-11-05T00:00:00' })
+    const { user } = montar()
+    capturar('get', '/manutencao', responderJson(paginado([vencida])))
+    await user.click(pilula('Atrasadas'))
+    expect(await linha('Lubrificação')).toHaveTextContent('prazo venceu em 05/11/2026')
   })
 
   it('linha concluída é histórico: sem concluir e sem editar', async () => {
-    montar()
+    const { user } = montar()
+    await abrirHistorico(user)
     const concluida = await linha('Troca de pneus')
+    expect(concluida).toHaveTextContent('20/10/2026')
+    expect(concluida).toHaveTextContent('118.000 km')
     expect(within(concluida).queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument()
     expect(within(concluida).queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument()
     expect(within(concluida).getByRole('button', { name: /^Excluir/ })).toBeInTheDocument()
   })
 
   it('a gestão vê o custo', async () => {
-    montar('Supervisor')
+    const { user } = montar('Supervisor')
+    expect(await screen.findByRole('heading', { name: 'Custo de manutenção' })).toBeInTheDocument()
+    await abrirHistorico(user)
     expect(await screen.findByRole('columnheader', { name: 'Custo' })).toBeInTheDocument()
     expect(within(await linha('Troca de pneus')).getByText(/R\$\s3\.200,00/)).toBeInTheDocument()
   })
 
   it('o motorista lê a lista sem a coluna de custo e sem nenhuma ação', async () => {
-    montar('Motorista')
+    const { user } = montar('Motorista')
     await linha('Troca de óleo')
+    expect(screen.queryByRole('heading', { name: 'Custo de manutenção' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('columnheader', { name: /Aç/ })).not.toBeInTheDocument()
+    await abrirHistorico(user)
+    await linha('Troca de pneus')
     expect(screen.queryByRole('columnheader', { name: 'Custo' })).not.toBeInTheDocument()
     expect(screen.queryByRole('columnheader', { name: 'Ações' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Nova manutenção' })).not.toBeInTheDocument()
@@ -110,7 +145,7 @@ describe('ManutencoesPage — excluir só para quem pode.excluir', () => {
   ])('%s: botão excluir visível = %s', async (papel, visivel) => {
     montar(papel)
     await linha('Troca de óleo')
-    expect(screen.queryAllByRole('button', { name: /^Excluir a manutenção/ })).toHaveLength(visivel ? 4 : 0)
+    expect(screen.queryAllByRole('button', { name: /^Excluir a manutenção/ })).toHaveLength(visivel ? 3 : 0)
   })
 
   it('exclui depois de confirmar', async () => {
@@ -128,6 +163,7 @@ describe('ManutencoesPage — excluir só para quem pode.excluir', () => {
     const mensagem = 'Manutenção concluída com custo não pode ser excluída.'
     capturar('delete', '/manutencao/:id', responderErro(422, [mensagem]))
     const { user } = montar()
+    await abrirHistorico(user)
     await user.click(within(await linha('Troca de pneus')).getByRole('button', { name: /^Excluir/ }))
     const confirmacao = screen.getByRole('alertdialog')
     await user.click(within(confirmacao).getByRole('button', { name: 'Excluir' }))
@@ -158,7 +194,7 @@ describe('ManutencoesPage — concluir', () => {
 
     await user.clear(within(dialogo).getByLabelText('Quilometragem realizada'))
     await user.type(within(dialogo).getByLabelText('Quilometragem realizada'), '120350')
-    await user.type(within(dialogo).getByLabelText('Custo (opcional)'), '450.5')
+    await user.type(within(dialogo).getByLabelText('Custo (opcional)'), '45050')
     await user.type(within(dialogo).getByLabelText('Observação (opcional)'), '  trocado filtro junto  ')
     await user.click(within(dialogo).getByRole('button', { name: 'Concluir' }))
 
@@ -301,30 +337,31 @@ describe('ManutencoesPage — agendar e editar', () => {
 })
 
 describe('ManutencoesPage — filtros', () => {
-  it('filtrar por situação pede o status ao servidor e volta para a página 1', async () => {
+  it('o histórico pede as concluídas ao servidor, desde a página 1', async () => {
     const { user, lista } = montar()
     await linha('Troca de óleo')
-    await user.selectOptions(screen.getByLabelText('Situação'), 'Concluídas')
-    await waitFor(() => expect(lista.at(-1)?.params).toMatchObject({ status: 'Realizada', pagina: '1' }))
+    expect(doHistorico(lista)).toHaveLength(0)
+    await abrirHistorico(user)
+    await waitFor(() => expect(doHistorico(lista).at(-1)?.params).toMatchObject({ status: 'Realizada', pagina: '1' }))
   })
 
-  it('com período ativo, avisa qual data cada situação considera, e "Limpar filtros" desfaz tudo', async () => {
+  it('o período só existe no histórico, e "Limpar filtros" o desfaz', async () => {
     const { user, lista } = montar()
     await linha('Troca de óleo')
+    expect(screen.queryByLabelText('Período')).not.toBeInTheDocument()
 
+    await abrirHistorico(user)
     await user.selectOptions(screen.getByLabelText('Período'), 'Este mês')
-    expect(screen.getByText(/considera a/)).toBeInTheDocument()
-    await waitFor(() => expect(lista.at(-1)?.params.de).toBeDefined())
+    await waitFor(() => expect(doHistorico(lista).at(-1)?.params.de).toBeDefined())
 
     await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
-    await waitFor(() => expect(lista.at(-1)?.params.de).toBeUndefined())
-    expect(screen.queryByText(/considera a/)).not.toBeInTheDocument()
+    await waitFor(() => expect(doHistorico(lista).at(-1)?.params.de).toBeUndefined())
   })
 
   it('filtrar por veículo manda o veiculoId', async () => {
     const { user, lista } = montar()
     await linha('Troca de óleo')
     await user.selectOptions(screen.getByLabelText('Filtrar por veículo'), 'ABC1D02 — Caminhão 2')
-    await waitFor(() => expect(lista.at(-1)?.params).toMatchObject({ veiculoId: '2' }))
+    await waitFor(() => expect(lista.some((c) => c.params.veiculoId === '2')).toBe(true))
   })
 })

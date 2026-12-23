@@ -6,6 +6,7 @@ import type { VeiculoRequest, VeiculoResponse } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { AppLayout, PageHeader } from '../components/AppLayout'
+import { Bloco, FiltroPilulas, QuantoFalta } from '../components/Blocos'
 import {
   ConfirmDialog,
   FormDialog,
@@ -15,11 +16,14 @@ import {
   TableStates,
 } from '../components/Table'
 import { usePaginacao } from '../lib/paginacao'
+import { useFilaDeManutencao } from '../lib/filaDeManutencao'
 import { formatDate, formatKm } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', quilometragem: '' }
+
+type FiltroDeSituacao = 'todos' | 'emRota' | 'disponiveis'
 
 export function VeiculosPage() {
   const queryClient = useQueryClient()
@@ -27,6 +31,7 @@ export function VeiculosPage() {
   const podeCadastrar = pode.editarCadastros(user?.role)
   const podeExcluir = pode.excluir(user?.role)
 
+  const [situacao, setSituacao] = useState<FiltroDeSituacao>('todos')
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<VeiculoResponse | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
@@ -35,6 +40,7 @@ export function VeiculosPage() {
   const [errosExclusao, setErrosExclusao] = useState<string[]>([])
 
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
+  const fila = useFilaDeManutencao()
 
   // Cadastro e edição compartilham o mesmo formulário: o id decide o verbo HTTP.
   const salvarMutation = useMutation({
@@ -43,6 +49,8 @@ export function VeiculosPage() {
     onSuccess: () => {
       fecharForm()
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      // O odômetro editado muda `atrasada` e `kmRestantes` das manutenções do veículo.
+      queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
     },
     onError: (error) =>
       setErros(
@@ -60,6 +68,7 @@ export function VeiculosPage() {
       setErrosExclusao([])
       if (editando?.id === id) fecharForm()
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
       // A lista de rotas mostra a placa do veículo.
       queryClient.invalidateQueries({ queryKey: ['rotas'] })
     },
@@ -110,7 +119,13 @@ export function VeiculosPage() {
   }
 
   const veiculos = veiculosQuery.data ?? []
-  const p = usePaginacao(veiculos)
+  const emRota = veiculos.filter((v) => v.emRota)
+  const filtrados =
+    situacao === 'emRota' ? emRota : situacao === 'disponiveis' ? veiculos.filter((v) => !v.emRota) : veiculos
+  const p = usePaginacao(filtrados)
+  // A fila já vem da mais urgente para a menos: a primeira de cada veículo é a próxima dele.
+  const proximaPorVeiculo = new Map(fila.itens.toReversed().map((m) => [m.veiculoId, m]))
+  const contagem = (valor: number) => (veiculosQuery.isSuccess ? valor : undefined)
   const mostrarAcoes = podeCadastrar || podeExcluir
   const colunas = mostrarAcoes ? 8 : 7
 
@@ -118,7 +133,7 @@ export function VeiculosPage() {
     <AppLayout>
       <PageHeader
         titulo="Veículos"
-        subtitulo="Cadastro de veículos da frota."
+        subtitulo="Situação, odômetro e a próxima manutenção de cada veículo."
         acoes={
           podeCadastrar && (
             <button
@@ -196,7 +211,7 @@ export function VeiculosPage() {
                 onChange={(e) => setForm({ ...form, quilometragem: e.target.value })}
               />
             </div>
-            <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               A quilometragem também avança sozinha pelos lançamentos de rota, manutenção e
               abastecimento — nenhum deles a faz retroceder.
             </p>
@@ -204,66 +219,96 @@ export function VeiculosPage() {
         </FormDialog>
       )}
 
-      <div className="overflow-x-auto">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Veículo</th>
-              <th>Marca</th>
-              <th>Placa</th>
-              <th>Situação</th>
-              <th>Quilometragem</th>
-              <th>Último motorista</th>
-              <th>Cadastrado em</th>
-              {mostrarAcoes && <th style={{ textAlign: 'right' }}>Ações</th>}
-            </tr>
-          </thead>
-          <tbody>
-            <TableStates
-              colSpan={colunas}
-              pending={veiculosQuery.isPending}
-              error={veiculosQuery.error}
-              empty={veiculosQuery.isSuccess && veiculos.length === 0}
-              textoCarregando="Carregando veículos…"
-              textoErro="Não foi possível carregar os veículos."
-              textoVazio="Nenhum veículo cadastrado ainda."
-            />
-            {p.itensDaPagina.map((v) => (
-              <tr key={v.id}>
-                <td className="font-semibold">{v.nomeVeiculo}</td>
-                <td>{v.marcaVeiculo}</td>
-                <td>{v.placa}</td>
-                <td>
-                  {/* `emRota` vem derivado da API: a lista de rotas é fechada para o
-                      motorista, que enxerga esta tela — cruzar aqui daria 403 para ele. */}
-                  <span className={v.emRota ? 'tag tag-accent' : 'tag tag-success'}>
-                    {v.emRota ? 'Em rota' : 'Disponível'}
-                  </span>
-                </td>
-                <td>{formatKm(v.quilometragem)}</td>
-                <td>{v.ultimoMotorista || '—'}</td>
-                <td>{formatDate(v.dataInclusao)}</td>
-                {mostrarAcoes && (
-                  <td>
-                    <RowActions
-                      descricao={`o veículo ${v.placa}`}
-                      onEditar={podeCadastrar ? () => abrirEdicao(v) : undefined}
-                      onExcluir={
-                        podeExcluir
-                          ? () => {
-                              setErrosExclusao([])
-                              setParaExcluir(v)
-                            }
-                          : undefined
-                      }
-                    />
-                  </td>
-                )}
+      <Bloco
+        titulo="Frota cadastrada"
+        acoes={
+          <FiltroPilulas<FiltroDeSituacao>
+            rotulo="Situação"
+            valor={situacao}
+            onMudar={setSituacao}
+            opcoes={[
+              { valor: 'todos', rotulo: 'Todos', quantidade: contagem(veiculos.length) },
+              { valor: 'emRota', rotulo: 'Em rota', quantidade: contagem(emRota.length) },
+              { valor: 'disponiveis', rotulo: 'Disponíveis', quantidade: contagem(veiculos.length - emRota.length) },
+            ]}
+          />
+        }
+      >
+        <div className="card card-rolavel">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Veículo</th>
+                <th>Placa</th>
+                <th>Situação</th>
+                <th>Odômetro</th>
+                <th>Próxima manutenção</th>
+                <th>Último motorista</th>
+                <th>Cadastrado em</th>
+                {mostrarAcoes && <th style={{ textAlign: 'right' }}>Ações</th>}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+            </thead>
+            <tbody>
+              <TableStates
+                colSpan={colunas}
+                pending={veiculosQuery.isPending}
+                error={veiculosQuery.error}
+                empty={veiculosQuery.isSuccess && filtrados.length === 0}
+                textoCarregando="Carregando veículos…"
+                textoErro="Não foi possível carregar os veículos."
+                textoVazio={veiculos.length === 0 ? 'Nenhum veículo cadastrado ainda.' : 'Nenhum veículo nesta situação.'}
+              />
+              {p.itensDaPagina.map((v) => {
+                const proxima = proximaPorVeiculo.get(v.id)
+                return (
+                  <tr key={v.id}>
+                    <td>
+                      <div className="font-semibold">{v.nomeVeiculo}</div>
+                      <div style={{ color: mutedText }}>{v.marcaVeiculo}</div>
+                    </td>
+                    <td className="placa whitespace-nowrap">{v.placa}</td>
+                    <td>
+                      {/* `emRota` vem derivado da API: a lista de rotas é fechada para o
+                          motorista, que enxerga esta tela — cruzar aqui daria 403 para ele. */}
+                      <span className={v.emRota ? 'tag tag-accent' : 'tag tag-success'}>
+                        {v.emRota ? 'Em rota' : 'Disponível'}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap">{formatKm(v.quilometragem)}</td>
+                    <td>
+                      {proxima ? (
+                        <QuantoFalta manutencao={proxima} intervaloKm={fila.intervaloKm(proxima)} />
+                      ) : (
+                        <span style={{ color: mutedText }}>
+                          {fila.pendentesQuery.isSuccess && !fila.incompleta ? 'Nada agendado' : '—'}
+                        </span>
+                      )}
+                    </td>
+                    <td>{v.ultimoMotorista || '—'}</td>
+                    <td>{formatDate(v.dataInclusao)}</td>
+                    {mostrarAcoes && (
+                      <td>
+                        <RowActions
+                          descricao={`o veículo ${v.placa}`}
+                          onEditar={podeCadastrar ? () => abrirEdicao(v) : undefined}
+                          onExcluir={
+                            podeExcluir
+                              ? () => {
+                                  setErrosExclusao([])
+                                  setParaExcluir(v)
+                                }
+                              : undefined
+                          }
+                        />
+                      </td>
+                    )}
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </div>
+      </Bloco>
 
       <Paginacao {...p} pending={veiculosQuery.isFetching} />
 

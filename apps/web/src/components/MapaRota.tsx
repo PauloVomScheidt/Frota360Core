@@ -1,10 +1,16 @@
 import { useEffect } from 'react'
 import { AdvancedMarker, Map, Pin, useMap, useMapsLibrary } from '@vis.gl/react-google-maps'
 import { CENTRO_PADRAO } from '../lib/googleMaps'
+import { useTema, type Tema } from '../lib/tema'
 
 interface Ponto {
   lat: number
   lng: number
+}
+
+/** O Maps não aceita `var()`: as cores precisam chegar resolvidas, e de novo a cada troca de tema. */
+function corDoToken(token: string): string {
+  return getComputedStyle(document.documentElement).getPropertyValue(token).trim()
 }
 
 /**
@@ -22,8 +28,16 @@ export function MapaRota({
   chegada: Ponto | null
   polyline: string | null
 }) {
+  const tema = useTema()
+  const partidaCor = corDoToken('--color-accent')
+  const chegadaCor = corDoToken('--color-danger')
+  const miolo = corDoToken('--color-bg')
+
   return (
     <Map
+      // O Maps só lê o esquema de cores na criação do mapa.
+      key={tema}
+      colorScheme={tema === 'escuro' ? 'DARK' : 'LIGHT'}
       className="mapa-rota"
       defaultCenter={CENTRO_PADRAO}
       defaultZoom={3}
@@ -34,15 +48,15 @@ export function MapaRota({
     >
       {partida && (
         <AdvancedMarker position={partida} title="Partida">
-          <Pin background="#1f3a5f" borderColor="#1f3a5f" glyphColor="#fdfaf6" />
+          <Pin background={partidaCor} borderColor={partidaCor} glyphColor={miolo} />
         </AdvancedMarker>
       )}
       {chegada && (
         <AdvancedMarker position={chegada} title="Chegada">
-          <Pin background="#a03123" borderColor="#a03123" glyphColor="#fdfaf6" />
+          <Pin background={chegadaCor} borderColor={chegadaCor} glyphColor={miolo} />
         </AdvancedMarker>
       )}
-      <Tracado partida={partida} chegada={chegada} polyline={polyline} />
+      <Tracado partida={partida} chegada={chegada} polyline={polyline} tema={tema} />
     </Map>
   )
 }
@@ -51,10 +65,12 @@ function Tracado({
   partida,
   chegada,
   polyline,
+  tema,
 }: {
   partida: Ponto | null
   chegada: Ponto | null
   polyline: string | null
+  tema: Tema
 }) {
   const map = useMap()
   const geometry = useMapsLibrary('geometry')
@@ -71,7 +87,7 @@ function Tracado({
       ? new google.maps.Polyline({
           path: caminho,
           map,
-          strokeColor: '#1f3a5f',
+          strokeColor: corDoToken('--color-accent'),
           strokeOpacity: 0.9,
           strokeWeight: 4,
         })
@@ -93,7 +109,7 @@ function Tracado({
     }
 
     return () => linha?.setMap(null)
-  }, [map, geometry, polyline, partida, chegada])
+  }, [map, geometry, polyline, partida, chegada, tema])
 
   return null
 }

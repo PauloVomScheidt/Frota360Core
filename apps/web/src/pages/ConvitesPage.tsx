@@ -9,7 +9,7 @@ import { FormDialog, Paginacao, SecaoCampos, TableStates } from '../components/T
 import { usePaginacao } from '../lib/paginacao'
 import { formatDateTime } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 type StatusConvite = 'Utilizado' | 'Expirado' | 'Pendente'
 
@@ -143,7 +143,7 @@ export function ConvitesPage() {
                 ))}
               </select>
             </div>
-            <p className="campo-largo m-0 text-xs" style={{ color: mutedText }}>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               {DESCRICAO_ROLE[role]} Reenviar para o mesmo e-mail invalida o convite pendente
               anterior.
             </p>
@@ -151,33 +151,25 @@ export function ConvitesPage() {
         </FormDialog>
       )}
 
-      <div className="mb-4">
-        <ErrorList mensagens={erroLinha} />
-      </div>
+      <ErrorList mensagens={erroLinha} />
 
       {linkGerado && (
-        <div
-          className="mb-8 flex flex-wrap items-center gap-3 p-4"
-          style={{ border: '1px solid var(--color-accent-300)', background: 'var(--color-accent-100)' }}
-        >
+        <div className="aviso aviso-info flex flex-wrap items-center gap-3">
           <div className="min-w-[240px] flex-1">
-            <div
-              className="mb-1 text-[11px] uppercase"
-              style={{ letterSpacing: '0.08em', color: 'var(--color-accent-800)' }}
-            >
+            <div className="mb-1 font-semibold">
               Link do convite
             </div>
-            <code className="text-xs break-all" style={{ color: 'var(--color-accent-800)' }}>
+            <code className="text-sm break-all">
               {linkGerado}
             </code>
           </div>
-          <button type="button" className="btn btn-secondary" style={{ borderRadius: 0 }} onClick={copiarLink}>
+          <button type="button" className="btn btn-secondary" onClick={copiarLink}>
             {copiado ? 'Copiado!' : 'Copiar link'}
           </button>
         </div>
       )}
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -212,14 +204,13 @@ export function ConvitesPage() {
                   <td>{formatDateTime(convite.dataInclusao)}</td>
                   <td>
                     {status === 'Utilizado' ? (
-                      <span className="text-xs" style={{ color: mutedText }}>
+                      <span className="text-sm" style={{ color: mutedText }}>
                         Aceito em {formatDateTime(convite.utilizadoEm)}
                       </span>
                     ) : (
                       <button
                         type="button"
                         className="btn btn-secondary"
-                        style={{ borderRadius: 0 }}
                         disabled={cancelarMutation.isPending}
                         onClick={() => cancelarMutation.mutate(convite.id)}
                       >

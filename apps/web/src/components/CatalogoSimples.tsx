@@ -9,9 +9,9 @@ import { ConfirmDialog, FormDialog, Paginacao, RowActions, SecaoCampos, TableSta
 import { usePaginacao } from '../lib/paginacao'
 import { formatDate } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
-const FORM_VAZIO = { nome: '', ativo: 'true' }
+const FORM_VAZIO = { nome: '', ativo: 'true', opcao: 'false' }
 
 interface ItemCatalogo {
   id: number
@@ -20,15 +20,26 @@ interface ItemCatalogo {
   dataInclusao: string
 }
 
-interface ApiCatalogo<T> {
+type CorpoCatalogo<K extends string> = { nome: string } & Record<K, boolean>
+
+interface ApiCatalogo<T, K extends string> {
   getAll: () => Promise<T[]>
-  create: (body: { nome: string }) => Promise<T>
-  update: (id: number, body: { nome: string; ativo: boolean }) => Promise<T>
+  create: (body: CorpoCatalogo<K>) => Promise<T>
+  update: (id: number, body: CorpoCatalogo<K> & { ativo: boolean }) => Promise<T>
   remove: (id: number) => Promise<void>
 }
 
-interface CatalogoSimplesProps<T> {
-  api: ApiCatalogo<T>
+/** Campo sim/não que só um dos catálogos tem: vira coluna na tabela e select no formulário. */
+interface OpcaoCatalogo<K extends string> {
+  campo: K
+  rotulo: string
+  ligada: string
+  desligada: string
+}
+
+interface CatalogoSimplesProps<T, K extends string> {
+  api: ApiCatalogo<T, K>
+  opcao?: OpcaoCatalogo<K>
   /** Raiz da chave de cache: cobre o catálogo completo e a lista de ativos do seletor. */
   chave: string
   /** Chaves das telas que desnormalizam o nome do item. */
@@ -49,11 +60,13 @@ interface CatalogoSimplesProps<T> {
 }
 
 /**
- * Tela de catálogo nome + situação (tipos de combustível e de despesa): cadastro e edição no
- * mesmo modal, inativar pela linha e excluir com confirmação.
+ * Tela de catálogo nome + situação (tipos de combustível e de despesa), com uma opção sim/não
+ * a mais quando o catálogo pede: cadastro e edição no mesmo modal, inativar pela linha e
+ * excluir com confirmação.
  */
-export function CatalogoSimples<T extends ItemCatalogo>({
+export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K extends string = never>({
   api,
+  opcao,
   chave,
   invalidarTambem,
   podeEditar,
@@ -68,7 +81,7 @@ export function CatalogoSimples<T extends ItemCatalogo>({
   textoVazio,
   tituloExclusao,
   mensagemExclusao,
-}: Readonly<CatalogoSimplesProps<T>>) {
+}: Readonly<CatalogoSimplesProps<T, K>>) {
   const queryClient = useQueryClient()
   const user = useSession()
   const podeCadastrar = podeEditar(user?.role)
@@ -94,10 +107,15 @@ export function CatalogoSimples<T extends ItemCatalogo>({
     }
   }
 
+  const montarCorpo = (nome: string, valorOpcao: boolean) =>
+    ({ nome, ...(opcao && { [opcao.campo]: valorOpcao }) }) as CorpoCatalogo<K>
+
   // Cadastro e edição compartilham o mesmo formulário: o id decide o verbo HTTP.
   const salvarMutation = useMutation({
-    mutationFn: ({ id, body }: { id: number | null; body: { nome: string; ativo: boolean } }) =>
-      id === null ? api.create({ nome: body.nome }) : api.update(id, body),
+    mutationFn: (id: number | null) => {
+      const corpo = montarCorpo(form.nome.trim(), form.opcao === 'true')
+      return id === null ? api.create(corpo) : api.update(id, { ...corpo, ativo: form.ativo === 'true' })
+    },
     onSuccess: () => {
       fecharForm()
       invalidar()
@@ -113,7 +131,11 @@ export function CatalogoSimples<T extends ItemCatalogo>({
 
   // Atalho da linha: inativar tira o item do seletor sem apagar o histórico.
   const alternarAtivoMutation = useMutation({
-    mutationFn: (item: T) => api.update(item.id, { nome: item.nome, ativo: !item.ativo }),
+    mutationFn: (item: T) =>
+      api.update(item.id, {
+        ...montarCorpo(item.nome, opcao ? item[opcao.campo] : false),
+        ativo: !item.ativo,
+      }),
     onSuccess: () => {
       setErroLinha([])
       invalidar()
@@ -135,10 +157,7 @@ export function CatalogoSimples<T extends ItemCatalogo>({
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    salvarMutation.mutate({
-      id: editando?.id ?? null,
-      body: { nome: form.nome.trim(), ativo: form.ativo === 'true' },
-    })
+    salvarMutation.mutate(editando?.id ?? null)
   }
 
   function abrirCadastro() {
@@ -150,7 +169,11 @@ export function CatalogoSimples<T extends ItemCatalogo>({
 
   function abrirEdicao(item: T) {
     setEditando(item)
-    setForm({ nome: item.nome, ativo: String(item.ativo) })
+    setForm({
+      nome: item.nome,
+      ativo: String(item.ativo),
+      opcao: String(opcao ? item[opcao.campo] : false),
+    })
     setErros([])
     setAberto(true)
   }
@@ -165,7 +188,7 @@ export function CatalogoSimples<T extends ItemCatalogo>({
   const itens = itensQuery.data ?? []
   const p = usePaginacao(itens)
   const mostrarAcoes = podeCadastrar || podeExcluir
-  const colunas = mostrarAcoes ? 4 : 3
+  const colunas = 3 + (opcao ? 1 : 0) + (mostrarAcoes ? 1 : 0)
 
   return (
     <AppLayout>
@@ -206,6 +229,20 @@ export function CatalogoSimples<T extends ItemCatalogo>({
                 onChange={(e) => setForm({ ...form, nome: e.target.value })}
               />
             </div>
+            {opcao && (
+              <div className="field">
+                <label htmlFor={`opcao${idCampos}`}>{opcao.rotulo}</label>
+                <select
+                  id={`opcao${idCampos}`}
+                  className="input"
+                  value={form.opcao}
+                  onChange={(e) => setForm({ ...form, opcao: e.target.value })}
+                >
+                  <option value="false">{opcao.desligada}</option>
+                  <option value="true">{opcao.ligada}</option>
+                </select>
+              </div>
+            )}
             {editando && (
               <div className="field">
                 <label htmlFor={`ativo${idCampos}`}>Situação</label>
@@ -220,22 +257,21 @@ export function CatalogoSimples<T extends ItemCatalogo>({
                 </select>
               </div>
             )}
-            <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               {nota}
             </p>
           </SecaoCampos>
         </FormDialog>
       )}
 
-      <div className="mb-3">
-        <ErrorList mensagens={erroLinha} />
-      </div>
+      <ErrorList mensagens={erroLinha} />
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
               <th>Tipo</th>
+              {opcao && <th>{opcao.rotulo}</th>}
               <th>Situação</th>
               <th>Cadastrado em</th>
               {mostrarAcoes && <th style={{ textAlign: 'right' }}>Ações</th>}
@@ -254,6 +290,7 @@ export function CatalogoSimples<T extends ItemCatalogo>({
             {p.itensDaPagina.map((item) => (
               <tr key={item.id} style={{ opacity: item.ativo ? 1 : 0.6 }}>
                 <td className="font-semibold">{item.nome}</td>
+                {opcao && <td>{item[opcao.campo] ? opcao.ligada : opcao.desligada}</td>}
                 <td>
                   <span className={item.ativo ? 'tag tag-success' : 'tag tag-neutral'}>
                     {item.ativo ? 'Ativo' : 'Inativo'}
@@ -266,8 +303,7 @@ export function CatalogoSimples<T extends ItemCatalogo>({
                       {podeCadastrar && (
                         <button
                           type="button"
-                          className="btn btn-secondary"
-                          style={{ padding: '6px 12px', fontSize: 12 }}
+                          className="btn btn-secondary btn-p"
                           onClick={() => alternarAtivoMutation.mutate(item)}
                           disabled={alternarAtivoMutation.isPending}
                         >

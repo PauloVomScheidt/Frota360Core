@@ -10,7 +10,7 @@ import { ConfirmDialog, Paginacao, TableStates } from '../components/Table'
 import { usePaginacao } from '../lib/paginacao'
 import { formatDate } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 /**
  * As duas ações desta tela mexem na conta de outra pessoa e derrubam a sessão dela.
@@ -161,11 +161,9 @@ export function UsuariosPage() {
         subtitulo="Permissões e acesso da equipe. Alterar permissão ou desativar encerra a sessão do usuário."
       />
 
-      <div className="mb-4">
-        <ErrorList mensagens={erros} />
-      </div>
+      <ErrorList mensagens={erros} />
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -192,7 +190,7 @@ export function UsuariosPage() {
                 <td className="font-semibold">
                   {usuario.nome}
                   {ehEuMesmo(usuario) && (
-                    <span className="ml-2 text-xs font-normal" style={{ color: mutedText }}>
+                    <span className="ml-2 text-sm font-normal" style={{ color: mutedText }}>
                       (você)
                     </span>
                   )}
@@ -201,7 +199,7 @@ export function UsuariosPage() {
                 <td>
                   <select
                     className="input"
-                    style={{ borderRadius: 0, width: 140 }}
+                    style={{ width: 140 }}
                     value={usuario.role}
                     disabled={salvando || ehEuMesmo(usuario)}
                     onChange={(e) => pedirTrocaDeRole(usuario, e.target.value as Role)}
@@ -221,7 +219,6 @@ export function UsuariosPage() {
                   <button
                     type="button"
                     className="btn btn-secondary"
-                    style={{ borderRadius: 0 }}
                     disabled={salvando || ehEuMesmo(usuario)}
                     onClick={() => alternarAtivo(usuario)}
                   >
@@ -236,7 +233,7 @@ export function UsuariosPage() {
 
       <Paginacao {...p} pending={usuariosQuery.isFetching} />
 
-      <p className="mt-4 text-[13px]" style={{ color: mutedText }}>
+      <p className="m-0" style={{ color: mutedText }}>
         A empresa precisa ter sempre ao menos um administrador ativo — a API recusa rebaixar ou
         desativar o último. Sua própria conta não pode ser alterada por aqui.
       </p>

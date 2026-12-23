@@ -11,15 +11,15 @@ namespace Frota360.Domain.Common
     /// </summary>
     public static class TiposDespesaPadrao
     {
-        public static readonly IReadOnlyList<string> Itens =
+        public static readonly IReadOnlyList<(string Nome, bool ExigeMotorista)> Itens =
         [
-            "Pedágio",
-            "Multa de trânsito",
-            "IPVA",
-            "Licenciamento",
-            "Seguro",
-            "Lavagem",
-            "Estacionamento"
+            ("Pedágio", false),
+            ("Multa de trânsito", true),
+            ("IPVA", false),
+            ("Licenciamento", false),
+            ("Seguro", false),
+            ("Lavagem", false),
+            ("Estacionamento", false)
         ];
     }
 }

@@ -336,5 +336,5 @@ export function fabricarTipoManutencao(
 
 export function fabricarTipoDespesa(sobrescrita: Partial<TipoDespesaResponse> = {}): TipoDespesaResponse {
   const id = sobrescrita.id ?? proximoId()
-  return { id, nome: `Despesa ${id}`, ativo: true, dataInclusao: DATA_INCLUSAO, ...sobrescrita }
+  return { id, nome: `Despesa ${id}`, ativo: true, exigeMotorista: false, dataInclusao: DATA_INCLUSAO, ...sobrescrita }
 }

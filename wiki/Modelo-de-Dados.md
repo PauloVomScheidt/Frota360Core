@@ -141,6 +141,7 @@ erDiagram
         int Id PK
         string Nome "único por empresa"
         bool Ativo
+        bool ExigeMotorista
     }
     LOG_AUDITORIA {
         long Id PK

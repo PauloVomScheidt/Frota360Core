@@ -397,3 +397,6 @@ appsettings.Local.json
 
 # Commit em produção, gravado na EC2 pelo scripts/deploy-ec2.sh
 .versao-implantada
+
+# Credenciais e backups da base local de teste (ver CLAUDE.md)
+/dados-teste/

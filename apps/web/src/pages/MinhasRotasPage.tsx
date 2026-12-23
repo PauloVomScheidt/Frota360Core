@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { abastecimentosApi } from '../api/abastecimentos'
@@ -15,6 +15,7 @@ import type {
   RotaResponse,
   VeiculoResponse,
 } from '../api/types'
+import { Bloco, ColunaDoResumo } from '../components/Blocos'
 import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
 import { FormDialog, Paginacao, SecaoCampos, TableStates } from '../components/Table'
 import { usePaginacaoServidor } from '../lib/paginacao'
@@ -28,12 +29,12 @@ import {
   hojeInputDate,
   paraInputDate,
 } from '../lib/format'
-import { badgeDaManutencao, estaVencendo, textoKmRestantes } from '../lib/manutencao'
+import { badgeDaManutencao, detalheDaManutencao, estaVencendo } from '../lib/manutencao'
 import { mesAteHoje } from '../lib/periodo'
 import { statusDaRota } from '../lib/rota'
 import { TrajetoRota } from '../components/TrajetoRota'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 // Sem `codigoMotorista`: quem decide o motorista é o servidor, pela claim do JWT.
 const FORM_VAZIO = {
@@ -160,9 +161,10 @@ function MinhaRotaFormulario({
             antes de sair. Não bloqueia — quem decide é o motorista. */}
         {pendenciasDoVeiculoEscolhido.length > 0 && (
           <div
-            className="campo-largo p-3 text-[13px]"
+            className="campo-largo p-3 text-sm"
             style={{
               border: `1px solid ${corDoAlerta}`,
+              borderRadius: 'var(--radius-md)',
               background: 'var(--color-surface)',
             }}
           >
@@ -187,7 +189,7 @@ function MinhaRotaFormulario({
             </ul>
           </div>
         )}
-        <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
+        <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
           A quilometragem inicial já vem sugerida com o odômetro do veículo. Confira no painel
           antes de sair: ela não pode ser menor que esse número e, se for maior, o odômetro é
           corrigido para o valor informado.
@@ -214,91 +216,52 @@ function RotaAtivaCard({
   onEncerrar: (rota: RotaResponse) => void
 }) {
   return (
-    <section className="mb-8">
-      <h2
-        className="mb-3 text-[11px] uppercase"
-        style={{ fontFamily: 'var(--font-heading)', letterSpacing: '0.08em', color: mutedText }}
-      >
-        Rota em andamento
-      </h2>
+    <Bloco titulo="Rota em andamento">
+      <div className="card p-5">
+        {pending && <p className="m-0" style={{ color: mutedText }}>Carregando suas rotas…</p>}
 
-      {pending && <p className="m-0 text-[13px]" style={{ color: mutedText }}>Carregando suas rotas…</p>}
+        {error && <ErrorList mensagens={mensagensDeErro(error, 'Não foi possível carregar suas rotas.')} />}
 
-      {error && <ErrorList mensagens={mensagensDeErro(error, 'Não foi possível carregar suas rotas.')} />}
+        {isSuccess && !rotaAtiva && (
+          <p className="m-0" style={{ color: mutedText }}>
+            Nenhuma rota aberta no momento. Use "Abrir rota" ao iniciar a viagem.
+          </p>
+        )}
 
-      {isSuccess && !rotaAtiva && (
-        <p className="m-0 text-[13px]" style={{ color: mutedText }}>
-          Nenhuma rota aberta no momento. Use "Abrir rota" ao iniciar a viagem.
-        </p>
-      )}
-
-      {rotaAtiva && (
-        <div
-          className="flex flex-wrap items-end justify-between gap-6 p-5"
-          style={{ border: '2px solid var(--color-text)', background: 'var(--color-surface)' }}
-        >
-          <div className="min-w-[240px]">
-            <div className="mb-2 flex items-center gap-3">
-              <span className="text-lg font-bold">
-                {rotaAtiva.enderecoPartida} → {rotaAtiva.enderecoChegada}
-              </span>
-              <span className={statusDaRota(rotaAtiva).classe}>{statusDaRota(rotaAtiva).rotulo}</span>
+        {rotaAtiva && (
+          <div className="flex flex-wrap items-end justify-between gap-6">
+            <div className="min-w-0 flex-[1_1_240px]">
+              <div className="mb-2 flex flex-wrap items-center gap-3">
+                <span className="text-lg font-semibold">
+                  {rotaAtiva.enderecoPartida} → {rotaAtiva.enderecoChegada}
+                </span>
+                <span className={statusDaRota(rotaAtiva).classe}>{statusDaRota(rotaAtiva).rotulo}</span>
+              </div>
+              <div className="text-sm" style={{ color: mutedText }}>
+                {descreverVeiculo(rotaAtiva.codigoVeiculo)} · aberta em {formatDate(rotaAtiva.dataInicio)} ·
+                saiu com {formatKm(rotaAtiva.kmInicial)}
+                {rotaAtiva.dataCalculoRota &&
+                  ` · estimativa de ${formatDistancia(rotaAtiva.distanciaMetros)} em ${formatDuracao(rotaAtiva.duracaoEstimadaSegundos)}`}
+              </div>
             </div>
-            <div className="text-[13px]" style={{ color: mutedText }}>
-              {descreverVeiculo(rotaAtiva.codigoVeiculo)} · aberta em {formatDate(rotaAtiva.dataInicio)} ·
-              saiu com {formatKm(rotaAtiva.kmInicial)}
-              {rotaAtiva.dataCalculoRota &&
-                ` · estimativa de ${formatDistancia(rotaAtiva.distanciaMetros)} em ${formatDuracao(rotaAtiva.duracaoEstimadaSegundos)}`}
+            <div className="flex flex-wrap gap-2">
+              <Link to="/abastecimentos" className="btn btn-secondary">
+                <FuelIcon size={16} />
+                Lançar abastecimento
+              </Link>
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={() => onEncerrar(rotaAtiva)}
+              >
+                <CheckIcon size={16} />
+                Encerrar rota
+              </button>
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Link to="/abastecimentos" className="btn btn-secondary" style={{ padding: '12px 20px' }}>
-              <FuelIcon size={16} />
-              Lançar abastecimento
-            </Link>
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ padding: '12px 24px' }}
-              onClick={() => onEncerrar(rotaAtiva)}
-            >
-              <CheckIcon size={16} />
-              Encerrar rota
-            </button>
-          </div>
-        </div>
-      )}
-    </section>
-  )
-}
-
-function CartaoDoMes({ rotulo, children }: { rotulo: string; children: ReactNode }) {
-  return (
-    <div
-      className="flex flex-col gap-2 p-5"
-      style={{ borderRight: '1px solid var(--color-divider)', background: 'var(--color-surface)' }}
-    >
-      <span
-        className="text-[11px] uppercase"
-        style={{ letterSpacing: '0.08em', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}
-      >
-        {rotulo}
-      </span>
-      {children}
-    </div>
-  )
-}
-
-function ValorDoMes({ valor, detalhe }: { valor: string; detalhe: string }) {
-  return (
-    <>
-      <span className="text-[26px] leading-none font-extrabold" style={{ fontFamily: 'var(--font-heading)' }}>
-        {valor}
-      </span>
-      <span className="text-xs" style={{ color: 'var(--color-accent-700)' }}>
-        {detalhe}
-      </span>
-    </>
+        )}
+      </div>
+    </Bloco>
   )
 }
 
@@ -317,72 +280,52 @@ function MeuMes({
   manutencaoCarregada: boolean
 }) {
   const badge = manutencaoDaRota ? badgeDaManutencao(manutencaoDaRota) : null
-  const andamento = manutencaoDaRota ? textoKmRestantes(manutencaoDaRota.kmRestantes) : null
+  const cor = manutencaoDaRota?.atrasada
+    ? 'var(--color-danger)'
+    : manutencaoDaRota && estaVencendo(manutencaoDaRota)
+      ? 'var(--color-warning)'
+      : undefined
+  const emDia = placaDaRota !== null && manutencaoCarregada && !manutencaoDaRota
 
   return (
-    <section
-      className="mb-8 grid grid-cols-1 md:grid-cols-3"
-      style={{ border: '1px solid var(--color-divider)' }}
-      aria-label="Meu mês"
-    >
-      <CartaoDoMes rotulo="Km rodado no mês">
-        <ValorDoMes
-          valor={kmDoMes ? kmDoMes.kmTotal.toLocaleString('pt-BR') : '—'}
-          detalhe={
-            kmDoMes ? `${kmDoMes.quantidade} ${kmDoMes.quantidade === 1 ? 'rota encerrada' : 'rotas encerradas'}` : ''
-          }
-        />
-      </CartaoDoMes>
-
-      <CartaoDoMes rotulo="Meus abastecimentos">
-        <ValorDoMes
-          valor={abastecimentosDoMes ? String(abastecimentosDoMes.quantidade) : '—'}
-          detalhe={abastecimentosDoMes ? `no mês · ${formatMoeda(abastecimentosDoMes.valorTotal)}` : ''}
-        />
-      </CartaoDoMes>
-
-      <CartaoDoMes rotulo={placaDaRota ? `Manutenção do ${placaDaRota}` : 'Manutenção do veículo'}>
-        {!placaDaRota && (
-          <span className="text-[13px]" style={{ color: mutedText }}>
-            Abra uma rota para ver a situação do veículo.
-          </span>
-        )}
-        {placaDaRota && manutencaoCarregada && !manutencaoDaRota && (
-          <>
-            <span>
-              <span className="tag tag-success">Em dia</span>
-            </span>
-            <span className="text-sm" style={{ color: mutedText }}>
-              Nenhuma manutenção pendente.
-            </span>
-          </>
-        )}
-        {manutencaoDaRota && badge && (
-          <>
-            <span>
-              <span className={badge.classe}>{badge.rotulo}</span>
-            </span>
-            <span className="text-sm">
-              <strong className="font-semibold">{manutencaoDaRota.tipoManutencaoNome}</strong>
-              {andamento && (
-                <span
-                  className="font-semibold"
-                  style={{
-                    color: manutencaoDaRota.atrasada
-                      ? 'var(--color-danger)'
-                      : estaVencendo(manutencaoDaRota)
-                        ? 'var(--color-warning)'
-                        : mutedText,
-                  }}
-                >
-                  {' '}
-                  · {andamento}
-                </span>
+    <section className="bloco" aria-label="Meu mês">
+      <div className="card resumo">
+        <div className="resumo-grade">
+          <ColunaDoResumo
+            rotulo="Km rodado no mês"
+            valor={kmDoMes ? kmDoMes.kmTotal.toLocaleString('pt-BR') : '—'}
+            unidade={kmDoMes ? 'km' : undefined}
+            detalhe={
+              kmDoMes && `${kmDoMes.quantidade} ${kmDoMes.quantidade === 1 ? 'rota encerrada' : 'rotas encerradas'}`
+            }
+          />
+          <ColunaDoResumo
+            rotulo="Meus abastecimentos"
+            valor={abastecimentosDoMes ? abastecimentosDoMes.quantidade : '—'}
+            detalhe={abastecimentosDoMes && `no mês · ${formatMoeda(abastecimentosDoMes.valorTotal)}`}
+          />
+          <div className="resumo-coluna">
+            <div className="resumo-rotulo">
+              {placaDaRota ? `Manutenção do ${placaDaRota}` : 'Manutenção do veículo'}
+              {badge && <span className={badge.classe}>{badge.rotulo}</span>}
+              {emDia && <span className="tag tag-success">Em dia</span>}
+            </div>
+            <div className="mt-2" style={{ color: mutedText }}>
+              {!placaDaRota && 'Abra uma rota para ver a situação do veículo.'}
+              {emDia && 'Nenhuma manutenção pendente.'}
+              {manutencaoDaRota && (
+                <>
+                  <strong style={{ color: 'var(--color-text)' }}>{manutencaoDaRota.tipoManutencaoNome}</strong>
+                  <span className="font-semibold" style={{ color: cor }}>
+                    {' '}
+                    · {detalheDaManutencao(manutencaoDaRota)}
+                  </span>
+                </>
               )}
-            </span>
-          </>
-        )}
-      </CartaoDoMes>
+            </div>
+          </div>
+        </div>
+      </div>
     </section>
   )
 }
@@ -402,15 +345,8 @@ function HistoricoRotasTabela({
   isSuccess: boolean
 }) {
   return (
-    <>
-      <h2
-        className="mb-3 text-[11px] uppercase"
-        style={{ fontFamily: 'var(--font-heading)', letterSpacing: '0.08em', color: mutedText }}
-      >
-        Histórico
-      </h2>
-
-      <div className="overflow-x-auto">
+    <Bloco titulo="Histórico">
+      <div className="card card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -436,7 +372,7 @@ function HistoricoRotasTabela({
               const status = statusDaRota(rota)
               return (
                 <tr key={rota.id}>
-                  <td className="font-semibold">
+                  <td className="celula-endereco font-semibold">
                     {rota.enderecoPartida} → {rota.enderecoChegada}
                   </td>
                   <td>{veiculoPorId.get(rota.codigoVeiculo)?.placa ?? `#${rota.codigoVeiculo}`}</td>
@@ -445,7 +381,7 @@ function HistoricoRotasTabela({
                   <td>
                     {/* `kmPercorrido` só existe depois do encerramento. */}
                     <div>{rota.kmPercorrido != null ? formatKm(rota.kmPercorrido) : '—'}</div>
-                    <div className="text-[12px]" style={{ color: mutedText }}>
+                    <div className="text-sm" style={{ color: mutedText }}>
                       {rota.kmFinal != null
                         ? `${formatKm(rota.kmInicial)} → ${formatKm(rota.kmFinal)}`
                         : `desde ${formatKm(rota.kmInicial)}`}
@@ -460,7 +396,7 @@ function HistoricoRotasTabela({
           </tbody>
         </table>
       </div>
-    </>
+    </Bloco>
   )
 }
 

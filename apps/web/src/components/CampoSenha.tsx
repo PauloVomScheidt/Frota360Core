@@ -21,7 +21,7 @@ export function CampoSenha({ id, rotulo, autoComplete, valor, onChange, placehol
       <div className="relative flex">
         <input
           id={id}
-          className="input w-full pr-10"
+          className="input pr-12"
           type={visivel ? 'text' : 'password'}
           autoComplete={autoComplete}
           placeholder={placeholder}
@@ -31,12 +31,12 @@ export function CampoSenha({ id, rotulo, autoComplete, valor, onChange, placehol
         />
         <button
           type="button"
-          className="absolute top-0 right-0 bottom-0 flex w-10 cursor-pointer items-center justify-center border-0 bg-transparent"
-          style={{ color: 'color-mix(in srgb, var(--color-text) 55%, transparent)' }}
+          className="absolute top-0 right-0 bottom-0 flex w-12 cursor-pointer items-center justify-center border-0 bg-transparent"
+          style={{ color: 'var(--color-text-muted)' }}
           onClick={() => setVisivel((v) => !v)}
           aria-label={`${visivel ? 'Ocultar' : 'Mostrar'} ${rotulo.toLowerCase()}`}
         >
-          {visivel ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+          {visivel ? <EyeOffIcon size={20} /> : <EyeIcon size={20} />}
         </button>
       </div>
     </div>

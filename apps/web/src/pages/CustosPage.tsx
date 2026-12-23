@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { custosApi } from '../api/custos'
 import { motoristasApi } from '../api/motoristas'
 import { veiculosApi } from '../api/veiculos'
@@ -13,14 +13,34 @@ import type {
   VeiculoResponse,
 } from '../api/types'
 import { AppLayout, PageHeader } from '../components/AppLayout'
+import { BarraDeComposicao, Bloco, ColunaDoResumo } from '../components/Blocos'
+import { PainelCustoMensal } from '../components/PainelCustoMensal'
 import { FiltroPeriodo, PainelDialog, Paginacao, TableStates } from '../components/Table'
 import { usePaginacaoServidor } from '../lib/paginacao'
-import { DinheiroIcon, FuelIcon, ReciboIcon, RouteIcon, WrenchIcon } from '../components/icons'
-import { formatDate, formatKm, formatMoeda } from '../lib/format'
-import { formatConsumo, formatCustoPorKm, ROTULO_ORIGEM } from '../lib/custo'
-import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
+import { formatDate, formatKm, formatLitros, formatMoeda, formatMoedaInteira } from '../lib/format'
+import {
+  corDaVariacao,
+  formatConsumo,
+  formatCustoPorKm,
+  formatVariacao,
+  preencherMeses,
+  ROTULO_ORIGEM,
+  SERIES_CUSTO,
+  variacaoPercentual,
+} from '../lib/custo'
+import {
+  filtroDePeriodo,
+  intervaloDoFiltro,
+  mesAteHoje,
+  mesmoPeriodoDoMesPassado,
+  PERIODOS,
+  rotuloDoTrecho,
+  ultimosMeses,
+  type FiltroDePeriodo,
+  type Intervalo,
+} from '../lib/periodo'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 function FiltrosCustos({
   veiculos,
@@ -50,13 +70,12 @@ function FiltrosCustos({
   onLimpar: () => void
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-4">
+    <div className="card card-solto card-filtros">
       <div className="field w-[230px]">
         <label htmlFor="filtroVeiculoCusto">Veículo</label>
         <select
           id="filtroVeiculoCusto"
           className="input"
-          style={{ borderRadius: 0 }}
           value={filtroVeiculo}
           onChange={(e) => onFiltroVeiculoChange(e.target.value)}
         >
@@ -74,7 +93,6 @@ function FiltrosCustos({
         <select
           id="filtroMotoristaCusto"
           className="input"
-          style={{ borderRadius: 0 }}
           value={filtroMotorista}
           onChange={(e) => onFiltroMotoristaChange(e.target.value)}
         >
@@ -92,7 +110,6 @@ function FiltrosCustos({
         <select
           id="filtroOrigemCusto"
           className="input"
-          style={{ borderRadius: 0 }}
           value={filtroOrigem}
           onChange={(e) => onFiltroOrigemChange(e.target.value)}
         >
@@ -111,7 +128,6 @@ function FiltrosCustos({
         <button
           type="button"
           className="btn btn-secondary"
-          style={{ borderRadius: 0, padding: '10px 18px' }}
           onClick={onLimpar}
         >
           Limpar filtros
@@ -121,102 +137,92 @@ function FiltrosCustos({
   )
 }
 
-function FaixaDeKpis({ resumo, carregado }: { resumo?: ResumoCustosResponse; carregado: boolean }) {
-  const kpis: { label: string; value: string; detail: string; icon: ReactNode }[] = [
-    {
-      label: 'Custo total',
-      value: carregado && resumo ? formatMoeda(resumo.total) : '—',
-      detail:
-        carregado && resumo
-          ? `${resumo.quantidadeLancamentos} ${resumo.quantidadeLancamentos === 1 ? 'lançamento' : 'lançamentos'}`
-          : '',
-      icon: <DinheiroIcon size={16} />,
-    },
-    {
-      label: 'Combustível',
-      value: carregado && resumo ? formatMoeda(resumo.totalAbastecimento) : '—',
-      detail: carregado && resumo ? participacao(resumo.totalAbastecimento, resumo.total) : '',
-      icon: <FuelIcon size={16} />,
-    },
-    {
-      label: 'Manutenção',
-      value: carregado && resumo ? formatMoeda(resumo.totalManutencao) : '—',
-      detail: carregado && resumo ? participacao(resumo.totalManutencao, resumo.total) : '',
-      icon: <WrenchIcon size={16} />,
-    },
-    {
-      label: 'Despesas',
-      value: carregado && resumo ? formatMoeda(resumo.totalDespesa) : '—',
-      detail: carregado && resumo ? participacao(resumo.totalDespesa, resumo.total) : '',
-      icon: <ReciboIcon size={16} />,
-    },
-    {
-      label: 'Custo por km',
-      value: carregado && resumo ? formatCustoPorKm(resumo.custoPorKm) : '—',
-      detail: carregado && resumo ? `${formatKm(resumo.kmTotal)} em rotas encerradas` : '',
-      icon: <RouteIcon size={16} />,
-    },
-    {
-      // O detalhe não é enfeite: este km e o do KPI ao lado são medidas diferentes, e sem
-      // dizer de onde cada um vem a tela pareceria estar se contradizendo.
-      label: 'Consumo médio',
-      value: carregado && resumo ? formatConsumo(resumo.consumoMedio) : '—',
-      detail: carregado && resumo ? `${formatKm(resumo.kmOdometroTotal)} pelo odômetro` : '',
-      icon: <FuelIcon size={16} />,
-    },
-  ]
+function ResumoDosCustos({
+  resumo,
+  anterior,
+}: {
+  resumo?: ResumoCustosResponse
+  /** Só nos períodos que têm um anterior equivalente ("Este mês" e "Mês passado"). */
+  anterior?: { intervalo: Intervalo; resumo?: ResumoCustosResponse }
+}) {
+  const variacao = resumo && anterior?.resumo ? variacaoPercentual(resumo.total, anterior.resumo.total) : null
+  const moeda = (valor?: number) => (valor === undefined ? '—' : formatMoeda(valor))
 
   return (
-    <div className="mb-6 grid grid-cols-2 lg:grid-cols-3" style={{ border: '1px solid var(--color-divider)' }}>
-      {kpis.map((kpi) => (
-        <div
-          key={kpi.label}
-          className="flex flex-col gap-2 p-5"
-          style={{ borderRight: '1px solid var(--color-divider)', background: 'var(--color-surface)' }}
-        >
-          <div className="flex items-center justify-between">
-            <span
-              className="text-[11px] uppercase"
-              style={{ letterSpacing: '0.08em', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}
-            >
-              {kpi.label}
-            </span>
-            {kpi.icon}
-          </div>
-          <span className="text-[26px] leading-none font-extrabold" style={{ fontFamily: 'var(--font-heading)' }}>
-            {kpi.value}
-          </span>
-          <span className="text-xs" style={{ color: 'var(--color-accent-700)' }}>
-            {kpi.detail}
-          </span>
+    <div className="bloco">
+      <div className="card resumo">
+        <div className="resumo-grade">
+          <ColunaDoResumo
+            rotulo="Custo total"
+            valor={resumo ? formatMoedaInteira(resumo.total) : '—'}
+            title={resumo ? formatMoeda(resumo.total) : undefined}
+            itens={[
+              { rotulo: 'Combustível', valor: moeda(resumo?.totalAbastecimento) },
+              { rotulo: 'Manutenção', valor: moeda(resumo?.totalManutencao) },
+              { rotulo: 'Despesas', valor: moeda(resumo?.totalDespesa) },
+              ...(anterior
+                ? [
+                    {
+                      rotulo: `vs. ${rotuloDoTrecho(anterior.intervalo)}`,
+                      valor: variacao !== null ? formatVariacao(variacao) : anterior.resumo ? 'nada lançado' : '—',
+                      cor: variacao !== null ? corDaVariacao(variacao) : undefined,
+                    },
+                  ]
+                : []),
+            ]}
+          />
+          {/* Este km e o da coluna ao lado são medidas diferentes: sem dizer de onde cada um
+              vem, a tela pareceria se contradizer. */}
+          <ColunaDoResumo
+            rotulo="Custo por km"
+            valor={resumo ? formatCustoPorKm(resumo.custoPorKm).replace('/km', '') : '—'}
+            itens={[
+              { rotulo: 'Em rotas encerradas', valor: resumo ? formatKm(resumo.kmTotal) : '—' },
+              { rotulo: 'Lançamentos', valor: resumo?.quantidadeLancamentos ?? '—' },
+            ]}
+          />
+          <ColunaDoResumo
+            rotulo="Consumo médio"
+            valor={resumo ? formatConsumo(resumo.consumoMedio).replace(' km/l', '') : '—'}
+            unidade={resumo?.consumoMedio != null ? 'km/l' : undefined}
+            itens={[
+              { rotulo: 'Pelo odômetro', valor: resumo ? formatKm(resumo.kmOdometroTotal) : '—' },
+              { rotulo: 'Litros considerados', valor: resumo ? formatLitros(resumo.litrosTotal) : '—' },
+            ]}
+          />
         </div>
-      ))}
+      </div>
     </div>
   )
 }
 
-function participacao(parte: number, total: number): string {
-  if (total <= 0) return 'sem gasto no período'
-  return `${Math.round((parte / total) * 100)}% do total`
-}
-
 function TabelaPorVeiculo({
   veiculos,
+  descricaoDoPeriodo,
   pending,
   error,
   onVerLancamentos,
 }: {
   veiculos: CustoPorVeiculoResponse[]
+  descricaoDoPeriodo: string
   pending: boolean
   error: unknown
   onVerLancamentos: (veiculo: CustoPorVeiculoResponse) => void
 }) {
+  const maiorTotal = Math.max(0, ...veiculos.map((v) => v.total))
+  const comCustoPorKm = veiculos.filter((v) => v.custoPorKm != null)
+  const maiorPorKm = comCustoPorKm.length > 1 ? Math.max(...comCustoPorKm.map((v) => v.custoPorKm ?? 0)) : null
+
   return (
-    <section className="mb-8">
-      <h3 className="mb-3" style={{ margin: '0 0 12px' }}>
-        Por veículo
-      </h3>
-      <div className="overflow-x-auto">
+    <Bloco
+      titulo="Por veículo"
+      acoes={<span className="pr-2" style={{ color: 'var(--color-text-2)' }}>{descricaoDoPeriodo}</span>}
+      nota={
+        veiculos.length > 0 &&
+        `Clique no nome do veículo para ver os lançamentos.${maiorPorKm !== null ? ' Em vermelho, o maior custo por km.' : ''}`
+      }
+    >
+      <div className="card card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -228,12 +234,11 @@ function TabelaPorVeiculo({
               <th>Km rodado</th>
               <th>Custo por km</th>
               <th>Consumo</th>
-              <th style={{ textAlign: 'right' }}>Lançamentos</th>
             </tr>
           </thead>
           <tbody>
             <TableStates
-              colSpan={9}
+              colSpan={8}
               pending={pending}
               error={error}
               empty={veiculos.length === 0}
@@ -241,40 +246,108 @@ function TabelaPorVeiculo({
               textoErro="Não foi possível carregar o resumo."
               textoVazio="Nenhum custo lançado no período escolhido."
             />
-            {veiculos.map((v) => (
-              <tr key={v.veiculoId}>
-                <td className="font-semibold">
-                  {v.veiculoPlaca}
-                  <div className="text-xs font-normal" style={{ color: mutedText }}>
-                    {v.veiculoNome}
-                  </div>
-                </td>
-                <td>{formatMoeda(v.totalAbastecimento)}</td>
-                <td>{formatMoeda(v.totalManutencao)}</td>
-                <td>{formatMoeda(v.totalDespesa)}</td>
-                <td className="font-semibold">{formatMoeda(v.total)}</td>
-                <td>{v.km > 0 ? formatKm(v.km) : '—'}</td>
-                <td>{formatCustoPorKm(v.custoPorKm)}</td>
-                <td>{formatConsumo(v.consumoMedio)}</td>
-                <td style={{ textAlign: 'right' }}>
-                  {/* Botão de texto, e não um ícone de `RowActions`: isto não é editar nem
-                      excluir — é abrir o detalhe que sustenta os números da linha. */}
-                  <button
-                    type="button"
-                    className="btn btn-secondary"
-                    style={{ padding: '4px 12px', fontSize: 13 }}
-                    onClick={() => onVerLancamentos(v)}
+            {veiculos.map((v) => {
+              const partes = [v.totalAbastecimento, v.totalManutencao, v.totalDespesa].map((valor, i) => ({
+                chave: SERIES_CUSTO[i].chave,
+                cor: SERIES_CUSTO[i].cor,
+                valor,
+              }))
+              return (
+                <tr key={v.veiculoId}>
+                  <td>
+                    <button
+                      type="button"
+                      className="btn-texto"
+                      aria-label={`Ver lançamentos de ${v.veiculoNome}, ${v.veiculoPlaca}`}
+                      onClick={() => onVerLancamentos(v)}
+                    >
+                      {v.veiculoNome}
+                    </button>
+                    <div className="placa" style={{ color: mutedText }}>
+                      {v.veiculoPlaca}
+                    </div>
+                  </td>
+                  <td>{formatMoeda(v.totalAbastecimento)}</td>
+                  <td>{formatMoeda(v.totalManutencao)}</td>
+                  <td>{formatMoeda(v.totalDespesa)}</td>
+                  <td className="min-w-[150px]">
+                    <strong>{formatMoeda(v.total)}</strong>
+                    {v.total > 0 && (
+                      <div className="mt-1.5" style={{ width: `${Math.max(4, (v.total / maiorTotal) * 100)}%` }}>
+                        <BarraDeComposicao altura={8} partes={partes} />
+                      </div>
+                    )}
+                  </td>
+                  <td className="whitespace-nowrap">{v.km > 0 ? formatKm(v.km) : '—'}</td>
+                  <td
+                    className="font-semibold whitespace-nowrap"
+                    style={{
+                      color: maiorPorKm !== null && v.custoPorKm === maiorPorKm ? 'var(--color-danger)' : undefined,
+                    }}
                   >
-                    Ver
-                  </button>
-                </td>
-              </tr>
-            ))}
+                    {formatCustoPorKm(v.custoPorKm)}
+                  </td>
+                  <td className="whitespace-nowrap">{formatConsumo(v.consumoMedio)}</td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>
-    </section>
+    </Bloco>
   )
+}
+
+/**
+ * O período da tela não entra aqui: o gráfico é sempre de 6 meses, e um "Este mês" o
+ * reduziria a uma coluna.
+ */
+function CustoPorMes({ filtro, descricao }: { filtro: Pick<CustoFiltro, 'veiculoId' | 'motoristaId' | 'origem'>; descricao: string }) {
+  const hoje = new Date()
+  const semestre = ultimosMeses(6, hoje)
+  const comparacao = mesmoPeriodoDoMesPassado(hoje)
+  const filtroSemestre = { ...filtro, ...semestre }
+  const filtroComparacao = { ...filtro, ...comparacao }
+
+  const semestreQuery = useQuery({
+    queryKey: ['custos', 'resumo', filtroSemestre],
+    queryFn: () => custosApi.resumo(filtroSemestre),
+  })
+  const comparacaoQuery = useQuery({
+    queryKey: ['custos', 'resumo', filtroComparacao],
+    queryFn: () => custosApi.resumo(filtroComparacao),
+  })
+
+  return (
+    <Bloco titulo="Custo dos últimos 6 meses" acoes={<span className="pr-2" style={{ color: 'var(--color-text-2)' }}>{descricao}</span>}>
+      <div className="card p-[22px]">
+        {semestreQuery.isSuccess ? (
+          <PainelCustoMensal
+            meses={preencherMeses(semestreQuery.data.porMes, semestre)}
+            comparacaoParcial={
+              comparacaoQuery.data
+                ? { total: comparacaoQuery.data.total, atual: mesAteHoje(hoje), anterior: comparacao }
+                : undefined
+            }
+            atualizando={semestreQuery.isFetching}
+            textoVazio="Nenhum custo nos últimos 6 meses para estes filtros."
+          />
+        ) : (
+          <p className="m-0" style={{ color: semestreQuery.isError ? 'var(--color-danger)' : mutedText }}>
+            {semestreQuery.isError ? 'Não foi possível carregar o custo por mês.' : 'Carregando custos…'}
+          </p>
+        )}
+      </div>
+    </Bloco>
+  )
+}
+
+/** O período anterior com o qual faz sentido comparar o total, quando existe um. */
+function periodoAnterior(filtro: FiltroDePeriodo): Intervalo | null {
+  const hoje = new Date()
+  if (filtro.periodo === 'esteMes') return mesmoPeriodoDoMesPassado(hoje)
+  if (filtro.periodo === 'mesPassado') return mesmoPeriodoDoMesPassado(new Date(hoje.getFullYear(), hoje.getMonth(), 0))
+  return null
 }
 
 function TabelaLancamentos({
@@ -289,7 +362,7 @@ function TabelaLancamentos({
   temFiltro: boolean
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="card card-rolavel">
       <table className="table">
         <thead>
           <tr>
@@ -322,7 +395,7 @@ function TabelaLancamentos({
               <td>{ROTULO_ORIGEM[l.origem]}</td>
               <td className="font-semibold">
                 {l.veiculoPlaca}
-                <div className="text-xs font-normal" style={{ color: mutedText }}>
+                <div className="text-sm font-normal" style={{ color: mutedText }}>
                   {l.veiculoNome}
                 </div>
               </td>
@@ -378,8 +451,9 @@ function LancamentosDoVeiculoDialog({
   return (
     <PainelDialog
       titulo={`Lançamentos — ${veiculo.veiculoPlaca}`}
-      descricao={`${veiculo.veiculoNome} · ${formatMoeda(veiculo.total)} no recorte atual da tela.`}
-      largura={900}
+      descricao={`${veiculo.veiculoNome}, com os mesmos filtros da tela.`}
+      largura={920}
+      rodape={`Total: ${formatMoeda(veiculo.total)}`}
       onFechar={onFechar}
     >
       <TabelaLancamentos
@@ -395,6 +469,7 @@ function LancamentosDoVeiculoDialog({
 }
 
 export function CustosPage() {
+  const queryClient = useQueryClient()
   /** O veículo cujo detalhe está aberto. Nulo = tela de resumo, sem modal. */
   const [lancamentosDe, setLancamentosDe] = useState<CustoPorVeiculoResponse | null>(null)
   const [filtroVeiculo, setFiltroVeiculo] = useState('')
@@ -427,7 +502,27 @@ export function CustosPage() {
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
   const motoristasQuery = useQuery({ queryKey: ['motoristas'], queryFn: motoristasApi.getAll })
 
+  const intervaloAnterior = periodoAnterior(periodo)
+  const recorteAnterior = { ...recorte, ...intervaloAnterior }
+  const anteriorQuery = useQuery({
+    queryKey: ['custos', 'resumo', recorteAnterior],
+    queryFn: () => custosApi.resumo(recorteAnterior),
+    enabled: intervaloAnterior !== null,
+  })
+
   const resumo = resumoQuery.data
+  // Com motorista ou origem no filtro, a falta de abastecimento é do recorte, não do lançamento.
+  const semAbastecimento =
+    filtroMotorista === '' && filtroOrigem === ''
+      ? (resumo?.porVeiculo ?? []).filter((v) => v.km > 0 && v.totalAbastecimento === 0)
+      : []
+
+  const { de, ate, ...filtroDoGrafico } = recorte
+  const veiculoFiltrado = (veiculosQuery.data ?? []).find((v) => v.id === recorte.veiculoId)
+  const descricaoDoPeriodo =
+    periodo.periodo === 'personalizado' && de && ate
+      ? `${formatDate(`${de}T00:00:00`)} a ${formatDate(`${ate}T00:00:00`)}`
+      : (PERIODOS.find((p) => p.valor === periodo.periodo)?.rotulo ?? '')
 
   const temFiltro = filtroVeiculo !== '' || filtroMotorista !== '' || filtroOrigem !== '' || periodo.periodo !== 'todos'
   const atualizando = resumoQuery.isFetching
@@ -452,13 +547,12 @@ export function CustosPage() {
     <AppLayout>
       <PageHeader
         titulo="Custos"
-        subtitulo='Abastecimentos, manutenções concluídas e despesas em uma visão só. O lançamento continua sendo feito nas telas de origem; para ver os de um veículo, use "Ver" na linha dele.'
+        subtitulo="Abastecimentos, manutenções concluídas e despesas em uma visão só."
         acoes={
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ borderRadius: 0 }}
-            onClick={() => resumoQuery.refetch()}
+            onClick={() => queryClient.invalidateQueries({ queryKey: ['custos'] })}
             disabled={atualizando}
           >
             {atualizando ? 'Atualizando…' : 'Atualizar'}
@@ -493,38 +587,45 @@ export function CustosPage() {
         onLimpar={limparFiltros}
       />
 
-      <FaixaDeKpis resumo={resumo} carregado={resumoQuery.isSuccess} />
+      <ResumoDosCustos
+        resumo={resumo}
+        anterior={intervaloAnterior ? { intervalo: intervaloAnterior, resumo: anteriorQuery.data } : undefined}
+      />
 
-      {/* Os dois avisos existem porque, sem eles, o número da tela mente. */}
+      {/* Os avisos existem porque, sem eles, o número da tela mente. */}
       {filtroMotorista !== '' && (
-        <p className="mb-4 flex flex-wrap gap-2">
-          <span className="tag tag-warning">
-            Manutenção não é atribuída a motorista — este recorte mostra abastecimentos e despesas.
-          </span>
+        <div className="aviso">
+          <p className="m-0">Manutenção não é atribuída a motorista — este recorte mostra abastecimentos e despesas.</p>
           {/* O consumo é o que mais sofre com o recorte: o odômetro salta os abastecimentos
               dos outros motoristas, então o km cobre trechos que este não pagou. */}
-          <span className="tag tag-warning">
-            O consumo fica superestimado por motorista — o odômetro conta trechos abastecidos por
-            outras pessoas.
-          </span>
-        </p>
+          <p className="m-0">
+            O consumo fica superestimado por motorista — o odômetro conta trechos abastecidos por outras pessoas.
+          </p>
+        </div>
       )}
 
       {resumo !== undefined && resumo.manutencoesSemCustoInformado > 0 && (
-        <p className="mb-4">
-          <span className="tag tag-warning">
-            {resumo.manutencoesSemCustoInformado}{' '}
-            {resumo.manutencoesSemCustoInformado === 1
-              ? 'manutenção concluída sem custo informado não entra'
-              : 'manutenções concluídas sem custo informado não entram'}{' '}
-            neste total.
-          </span>
+        <p className="aviso">
+          {resumo.manutencoesSemCustoInformado}{' '}
+          {resumo.manutencoesSemCustoInformado === 1
+            ? 'manutenção concluída sem custo informado não entra'
+            : 'manutenções concluídas sem custo informado não entram'}{' '}
+          neste total.
         </p>
       )}
 
+      {semAbastecimento.length > 0 && (
+        <p className="aviso">
+          {semAbastecimento.length === 1 ? 'Rodou sem abastecimento lançado: ' : 'Rodaram sem abastecimento lançado: '}
+          {semAbastecimento.map((v) => `${v.veiculoPlaca} (${formatKm(v.km)})`).join(', ')}.
+        </p>
+      )}
+
+      <CustoPorMes filtro={filtroDoGrafico} descricao={veiculoFiltrado?.nomeVeiculo ?? 'Toda a frota'} />
 
       <TabelaPorVeiculo
         veiculos={resumo?.porVeiculo ?? []}
+        descricaoDoPeriodo={descricaoDoPeriodo}
         pending={resumoQuery.isPending}
         error={resumoQuery.error}
         onVerLancamentos={setLancamentosDe}

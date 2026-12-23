@@ -66,8 +66,9 @@ namespace Frota360.Tests.UseCases.Despesas
             Placa = "ABC1D23"
         };
 
-        private static TipoDespesa NovoTipo(int id = 3, string nome = "Pedágio", bool ativo = true) =>
-            new() { Id = id, EmpresaId = 1, Nome = nome, Ativo = ativo };
+        private static TipoDespesa NovoTipo(int id = 3, string nome = "Pedágio", bool ativo = true,
+            bool exigeMotorista = false) =>
+            new() { Id = id, EmpresaId = 1, Nome = nome, Ativo = ativo, ExigeMotorista = exigeMotorista };
 
         private static Usuario NovoMotorista(int id = 7, string nome = "João Lima") =>
             new() { Id = id, EmpresaId = 1, Nome = nome, Role = Roles.Motorista };
@@ -146,6 +147,50 @@ namespace Frota360.Tests.UseCases.Despesas
             Assert.Null(resposta.MotoristaId);
             Assert.Null(resposta.MotoristaNome);
             await _usuarioRepository.DidNotReceive().GetMotoristaByIdAsync(Arg.Any<int>(), Arg.Any<int>());
+        }
+
+        [Fact]
+        public async Task Create_ComTipoQueExigeMotorista_SemMotorista_DeveRecusar()
+        {
+            ComVeiculoETipo();
+            _tipoRepository.GetByIdAsync(3, 1).Returns(NovoTipo(nome: "Multa de trânsito", exigeMotorista: true));
+
+            var erro = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CriarCreateHandler().HandleAsync(new CreateDespesaCommand(NovoRequest())));
+
+            Assert.Equal("O tipo \"Multa de trânsito\" exige um motorista.", erro.Message);
+            await _repository.DidNotReceive().AddAsync(Arg.Any<Despesa>());
+        }
+
+        [Fact]
+        public async Task Create_ComTipoQueExigeMotorista_ComMotorista_DeveGravar()
+        {
+            ComVeiculoETipo();
+            _tipoRepository.GetByIdAsync(3, 1).Returns(NovoTipo(nome: "Multa de trânsito", exigeMotorista: true));
+            _usuarioRepository.GetMotoristaByIdAsync(7, 1).Returns(NovoMotorista());
+
+            var resposta = await CriarCreateHandler().HandleAsync(new CreateDespesaCommand(NovoRequest(motoristaId: 7)));
+
+            Assert.Equal(7, resposta.MotoristaId);
+        }
+
+        [Fact]
+        public async Task Update_DeDespesaAntigaSemMotorista_QuandoOTipoPassouAExigir_DeveRecusar()
+        {
+            ComVeiculoETipo();
+            _repository.GetByIdAsync(1, 1).Returns(NovaDespesa());
+            _tipoRepository.GetByIdAsync(3, 1).Returns(NovoTipo(exigeMotorista: true));
+
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CriarUpdateHandler().HandleAsync(new UpdateDespesaCommand(1, new UpdateDespesaRequest
+                {
+                    VeiculoId = 5,
+                    TipoDespesaId = 3,
+                    Valor = 250m,
+                    DataDespesa = new DateTime(2026, 9, 1)
+                })));
+
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Despesa>());
         }
 
         [Fact]

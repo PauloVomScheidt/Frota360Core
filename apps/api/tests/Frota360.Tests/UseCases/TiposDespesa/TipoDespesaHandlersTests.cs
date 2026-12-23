@@ -101,6 +101,33 @@ namespace Frota360.Tests.UseCases.TiposDespesa
         }
 
         [Fact]
+        public async Task Create_DeveGravarSeOTipoExigeMotorista()
+        {
+            _repository.AddAsync(Arg.Any<TipoDespesa>()).Returns(c => c.Arg<TipoDespesa>());
+
+            var resposta = await CriarCreateHandler().HandleAsync(new CreateTipoDespesaCommand(
+                new CreateTipoDespesaRequest { Nome = "Multa", ExigeMotorista = true }));
+
+            await _repository.Received(1).AddAsync(Arg.Is<TipoDespesa>(t => t.ExigeMotorista));
+            Assert.True(resposta.ExigeMotorista);
+        }
+
+        [Fact]
+        public async Task Update_LigandoAExigenciaDeMotorista_DeveGravarEAuditar()
+        {
+            _repository.GetByIdAsync(1, 1).Returns(NovoTipo());
+            _repository.UpdateAsync(Arg.Any<TipoDespesa>()).Returns(c => c.Arg<TipoDespesa>());
+
+            var resposta = await CriarUpdateHandler().HandleAsync(new UpdateTipoDespesaCommand(1,
+                new UpdateTipoDespesaRequest { Nome = "Pedágio", ExigeMotorista = true }));
+
+            Assert.True(resposta!.ExigeMotorista);
+            await _auditoria.Received(1).RegistrarAsync(
+                EntidadesAuditadas.TipoDespesa, AcoesAuditoria.Atualizou, 1, Arg.Any<string>(),
+                Arg.Is<IEnumerable<AlteracaoCampo>?>(a => a != null && a.Single().Campo == "Exige motorista"));
+        }
+
+        [Fact]
         public async Task Update_TipoInexistente_DeveDevolverNulo()
         {
             _repository.GetByIdAsync(1, 1).Returns((TipoDespesa?)null);

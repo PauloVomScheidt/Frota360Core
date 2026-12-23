@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router-dom'
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { tokenStorage } from '../api/tokenStorage'
 import type { Role } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
@@ -73,9 +73,9 @@ describe('AppLayout — menu por papel', () => {
   )
 
   it.each<[Role, string[]]>([
-    ['Admin', ['Dashboard', 'Parametrização', 'Controle']],
-    ['Supervisor', ['Dashboard', 'Parametrização']],
-    ['Operador', ['Dashboard']],
+    ['Admin', ['Operação', 'Financeiro', 'Parametrização', 'Controle']],
+    ['Supervisor', ['Operação', 'Financeiro', 'Parametrização']],
+    ['Operador', ['Operação', 'Financeiro']],
     ['Motorista', ['Operação', 'Visualização']],
   ])('%s vê as categorias %o', (papel, categorias) => {
     layout(papel)
@@ -107,7 +107,78 @@ describe('AppLayout — menu por papel', () => {
   it('a sidebar abre recolhida para quem a deixou assim', () => {
     localStorage.setItem('frota360.sidebarExpanded', 'false')
     layout('Operador')
-    expect(menu().queryByRole('button', { name: 'Dashboard' })).not.toBeInTheDocument()
+    expect(menu().queryByRole('button', { name: 'Operação' })).not.toBeInTheDocument()
+  })
+})
+
+describe('AppLayout — pendências, lançar e tema', () => {
+  it('o contador de Manutenções soma atrasadas e vencendo', async () => {
+    capturar('get', '/manutencao/resumo', responderJson({ atrasadas: 2, vencendo: 3, urgentes: [] }))
+    layout('Operador')
+    expect(await menu().findByTitle('5 atrasadas ou vencendo')).toHaveTextContent('5')
+  })
+
+  it('o motorista não pede o resumo, que lhe responde 403, nem vê "Lançar"', () => {
+    const resumo = capturar('get', '/manutencao/resumo', responderErro(403, ['Sem permissão.']))
+    layout('Motorista')
+    expect(screen.queryByRole('button', { name: 'Lançar' })).not.toBeInTheDocument()
+    expect(resumo).toHaveLength(0)
+  })
+
+  it.each<[Role, string[]]>([
+    ['Admin', ['Rota', 'Abastecimento', 'Despesa', 'Manutenção']],
+    ['Supervisor', ['Rota', 'Abastecimento', 'Despesa', 'Manutenção']],
+    ['Operador', ['Rota', 'Abastecimento', 'Despesa']],
+  ])('%s lança só o que pode cadastrar', async (papel, esperados) => {
+    const { user } = layout(papel)
+    const antes = screen.getAllByRole('link')
+    await user.click(screen.getByRole('button', { name: 'Lançar' }))
+    const novos = screen.getAllByRole('link').filter((l) => !antes.includes(l))
+    expect(novos.map((l) => l.textContent)).toEqual(esperados)
+  })
+
+  it('Escape fecha o menu "Lançar" e devolve o foco ao botão', async () => {
+    const { user } = layout('Admin')
+    const lancar = screen.getByRole('button', { name: 'Lançar' })
+    await user.click(lancar)
+    await user.keyboard('{Escape}')
+    expect(lancar).toHaveAttribute('aria-expanded', 'false')
+    expect(lancar).toHaveFocus()
+  })
+
+  it('o modo escuro marca o documento e fica lembrado', async () => {
+    const { user } = layout('Admin')
+    await user.click(screen.getByRole('button', { name: 'Modo escuro' }))
+    expect(document.documentElement).toHaveAttribute('data-tema', 'escuro')
+    expect(localStorage.getItem('frota360.tema')).toBe('escuro')
+    expect(screen.getByRole('button', { name: 'Modo escuro' })).toHaveAttribute('aria-pressed', 'true')
+
+    await user.click(screen.getByRole('button', { name: 'Modo claro' }))
+    expect(document.documentElement).not.toHaveAttribute('data-tema')
+  })
+
+  it('categoria recolhida continua recolhida na tela seguinte', async () => {
+    const { user, unmount } = layout('Admin')
+    await user.click(menu().getByRole('button', { name: 'Controle' }))
+    unmount()
+    layout('Admin')
+    expect(menu().getByRole('button', { name: 'Controle' })).toHaveAttribute('aria-expanded', 'false')
+  })
+})
+
+describe('AppLayout — gaveta em tela estreita', () => {
+  beforeEach(() =>
+    vi.stubGlobal('matchMedia', () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} })),
+  )
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('abre com o foco em fechar, e Escape devolve o foco a quem abriu', async () => {
+    const { user } = layout('Admin')
+    const abrir = screen.getByRole('button', { name: 'Abrir menu' })
+    await user.click(abrir)
+    expect(screen.getByRole('button', { name: 'Fechar menu' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(abrir).toHaveFocus()
   })
 })
 

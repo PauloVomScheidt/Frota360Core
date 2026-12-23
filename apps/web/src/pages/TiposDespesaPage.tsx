@@ -5,8 +5,14 @@ import { CatalogoSimples } from '../components/CatalogoSimples'
 
 export function TiposDespesaPage() {
   return (
-    <CatalogoSimples<TipoDespesaResponse>
+    <CatalogoSimples<TipoDespesaResponse, 'exigeMotorista'>
       api={tiposDespesaApi}
+      opcao={{
+        campo: 'exigeMotorista',
+        rotulo: 'Motorista',
+        ligada: 'Obrigatório',
+        desligada: 'Opcional',
+      }}
       chave="tiposDespesa"
       // O nome do tipo é desnormalizado na despesa e é a `categoria` da linha de custo.
       invalidarTambem={['despesas', 'custos']}
@@ -17,7 +23,7 @@ export function TiposDespesaPage() {
       tituloNovo="Novo tipo de despesa"
       tituloEdicao="Editar tipo de despesa"
       placeholder="Ex.: Pedágio"
-      nota="O nome é único por empresa e aparece como categoria na tela de custos. Tipo inativo some do seletor de lançamento, mas continua nomeando as despesas antigas."
+      nota="Com motorista obrigatório, a despesa deste tipo só é lançada com o responsável informado — é o caso de uma multa. O nome é único por empresa e aparece como categoria na tela de custos. Tipo inativo some do seletor de lançamento, mas continua nomeando as despesas antigas."
       textoErro="Não foi possível carregar os tipos de despesa."
       textoVazio="Nenhum tipo cadastrado ainda — cadastre o primeiro para poder lançar despesas."
       tituloExclusao="Excluir tipo de despesa"

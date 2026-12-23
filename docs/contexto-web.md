@@ -3,7 +3,9 @@
 > Documento **único** de referência do front-end (React + Vite): arquitetura, rotas, endpoints consumidos, o que cada tela faz e as armadilhas conhecidas.
 > Complementa [`contexto-api.md`](contexto-api.md): lá está o contrato do servidor, aqui está o que a aplicação faz com ele.
 > **Caminhos**: relativos à raiz do monorepo — o código do front vive em `apps/web/`, e os comandos `npm` rodam de lá.
-> Última atualização: 2026-09-28 — **o dashboard foi redesenhado como triagem** (§5.1): KPIs do mês, bloco "Precisa de atenção", rotas em andamento, ranking de custo e evolução de 6 meses, com o novo `GET /manutencao/resumo`; `/minhas-rotas` ganhou a faixa "Meu mês" (§5.9).
+> Última atualização: 2026-12-22 — **redesign completo** ([ADR-013](../wiki/ADR-013-Novo-design-system.md)): design system novo com modo claro e escuro (§8), menu em Operação / Financeiro / Parametrização / Controle com o botão "Lançar" (§4), manutenção como centro do dashboard (§5.1), fila e histórico em `/manutencoes` (§5.5), gráfico de volta em `/custos` (§5.9.2), telas de acesso e landing refeitas (§3). Nenhum endpoint, papel ou regra de negócio mudou.
+>
+> Anterior: 2026-09-28 — dashboard redesenhado como triagem, com o novo `GET /manutencao/resumo`; `/minhas-rotas` ganhou o "Meu mês" (§5.9).
 >
 > Anterior: 2026-09-04 — **as quatro listas transacionais passaram a paginar no servidor** (`/abastecimento`, `/despesa`, `/manutencao`, `/rota`), de forma obrigatória. Com elas vieram os agregados que os rodapés passaram a exigir (`/abastecimento/resumo`, `/despesa/resumo`, `/rota/resumo`), a placa desnormalizada em `RotaResponse`, o filtro `?ativo=` e o `GET /abastecimento/anterior` — que de quebra corrige o km/l inflado que o motorista via. As dez listas limitadas pela frota seguem paginando no cliente (§8.2).
 
@@ -93,46 +95,30 @@ O servidor continua sendo a autoridade — os guardas só evitam telas que resul
 
 ### 3.1 `/` — Landing page
 
-Página de apresentação do produto (v4). Não consome a API.
+Página de apresentação do produto (v5, 22/12/2026). Não consome a API; todos os números são ilustrativos.
 
-**Volta a ter linguagem visual própria.** A v3 tinha revertido a landing para a mesma língua reta/sem sombra do painel — essa decisão foi desfeita: a landing é de novo cantos arredondados, cartões com sombra e nav flutuante em pílula, o oposto do painel. A **exceção** é o que fica dentro de um `Dispositivo` (moldura arredondada + sombra) — os mocks que fingem ser telas de verdade (painel de veículos, rotas, manutenções): esses continuam **retos e reaproveitam as classes globais** `.table`/`.tag`/`.btn` de [`design-system.css`](apps/web/src/styles/design-system.css), porque representam o produto real, e desenhá-los arredondados mentiria sobre como ele é. Cor, sombra (`--shadow-*`) e tipografia (`--font-*`) continuam saindo do design system em toda a página — só o raio arredondado e as sombras maiores da vitrine (`--lp-radius-*`, `--lp-shadow-*`) são tokens exclusivos da landing.
+**Usa a linguagem do painel** — mesmos tokens, blocos, cards e pílulas, nos dois modos. A folha própria, [`landing.css`](../apps/web/src/styles/landing.css), escopada em `.lp`, guarda só o que é dela: o hero, a demonstração e o ritmo das seções. Cor, raio e fonte vêm de [`design-system.css`](../apps/web/src/styles/design-system.css).
 
-Ela mantém folha própria, [`apps/web/src/styles/landing.css`](apps/web/src/styles/landing.css), escopada em `.lp` e importada só por esta tela — pela **escala** (display grande) e pelo visual divergente do painel.
+Seções, na ordem: hero azul com o caminhão → **demonstração interativa** → comparativo com a planilha → **Recursos** → **Como funciona** (3 passos) → **Permissões** (matriz) → **Dúvidas** (`<details>`) → chamada com o formulário → rodapé.
 
-Convenções da folha, que valem ao editar:
-
-- **Escala tipográfica em tokens** (`--t-h1`, `--t-h2`, `--t-corpo`, `--t-cap`…) no bloco `.lp`. Não use tamanho solto no JSX.
-- **Três níveis de tinta para texto**, com nome de intenção e não de opacidade: `--tinta-forte` (78%), `--tinta-media` (62%) e `--tinta-fraca` (45%) — todos derivados de `var(--color-text)` por `color-mix()`, não um hex novo. Hierarquia aqui se faz com tamanho, peso e caixa; para régua use `--regua`/`--regua-forte`, que **não são cor de texto**.
-- **`min-width: 0` nos filhos de todo grid que contenha tabela** (`.lp-painel > *`, `.lp-split > *`, `.lp-cta-grade > *`). Sem isso o filho cresce até o `min-width` da tabela, o `overflow-x` de `.lp-rolagem` nunca entra e cabeçalho e rodapé do mock são cortados fora da tela no celular.
-- **`Dispositivo` (`comMenu?`) é a moldura de vitrine** — arredondada, com sombra, `overflow: hidden` (necessário aqui: os filhos retos têm fundo próprio e precisam ser recortados pelo raio da moldura). Por dentro fica um `.lp-painel`, que só abre a segunda coluna (206px de sidebar) com o modificador `.lp-painel-com-menu` — rotas e manutenções são um card só, sem sidebar.
-- **Dentro do `Dispositivo` as réguas do painel real (2px) afinam para 1px** — `.lp-painel-aside`, `.lp-painel-cab` e o cabeçalho de `.lp-painel .table` sobrescrevem só a espessura, nunca a cor (`var(--color-divider)` continua vindo do design system). Em escala reduzida a régua de 2px pesa mais do que no painel de verdade; a cor idêntica é o que garante que o mock ainda "é" a UI real, só menor.
-- **As demais rolagens horizontais (`.lp-compara`, `.lp-matriz-cartao`) NÃO levam `overflow: hidden`.** Elas não têm fundo próprio nas linhas, então não há nada pra recortar — e recortar quebraria a rolagem: o `.lp-rolagem` em volta só enxerga overflow que realmente transborda por um ancestral sem `overflow: hidden` no meio do caminho.
-- **Sem fonte mono.** A v3 usava IBM Plex Mono para placa/km/data — removida (o painel de verdade também não usa mono, então a mock não precisava). Números tabulares vêm de `font-variant-numeric: tabular-nums` em Archivo. `index.html` carrega só Archivo agora.
-- **Vermelho (`var(--color-danger)`) e âmbar (`var(--color-warning)`) são estado de manutenção, nunca enfeite** — os mesmos tokens do design system, via `.tag-danger`/`.tag-warning` dentro do `.lp-painel`. Não inventa um sexto tom nem apaga um existente (§8.1).
-- **O reset de `.lp` usa `:where()`** — `:where()` não soma especificidade, então `.lp :where(p) { margin: 0 }` vale (0,1,0) e qualquer classe abaixo o vence. Escrever `.lp p` em vez disso quebra silenciosamente as margens de `.lp-lead`, `.lp-hero-sub` e o sublinhado de `.lp-cta-mail`.
-- **Espaço entre faixas via `--topo`.** `Faixa` recebe `espaco` (px, padrão 120) e escreve `--topo` inline; o CSS lê `margin-top: var(--topo, 120px)` e reduz pela metade abaixo de 700px. Não há mais régua entre faixas (era a identidade "ficha" da v3) — o espaço é a própria divisão.
-
-Seções, na ordem: nav flutuante em pílula (âncoras, "Entrar", CTA de WhatsApp, menu `<details>` no celular) → **hero** (texto centralizado, sem imagem) → mock do painel de veículos → barra "Construído sobre" → estatísticas → "O que a planilha perde" (4 dores numeradas) → comparativo planilha × Frota360 → **Recursos** (Motoristas, Veículos, Rotas, Manutenções) → **Como funciona** (3 passos) → Rotas (texto + mock) → **Manutenção** (mock da lista + catálogo de tipos + destaque) → **Permissões** (matriz) → Segurança (3 cards) → Objeções (3 citações) → **Dúvidas** (7 perguntas em `<details>`) → CTA azul com formulário de demonstração → rodapé. `ANCORAS` segue essa mesma ordem de leitura.
-
-- **Sem peça de assinatura no hero.** A v4 original tinha um odômetro decorativo (fita de dígitos contando até a manutenção "vencer") ao lado do texto — removido: complexidade (dois `useEffect` com `setTimeout`/`setInterval` encadeados, `contain: paint` para não vazar a animação) para um elemento que não era nem o mock do painel nem parte do produto real. O hero agora é só texto centralizado.
-- **Animação**: o "+" do FAQ e um *reveal* por `IntersectionObserver` (`useRevelarFaixas`) — cada `.lp-faixa` a partir da segunda (a primeira é o mock do painel, sempre visível) nasce oculta e aparece ao entrar na viewport. Quem prefere menos movimento **nunca recebe a classe que começa oculta** — não é a transição que se pula, é o esconder que não acontece.
-- **Numeração**: "Como funciona" (passos) e "O que a planilha perde" (dores) são as duas sequências numeradas da página — a primeira por serem passos de verdade, a segunda porque o layout de vitrine do canvas de origem pede o número como elemento visual do card.
-- **Acessibilidade**: toda área rolável passa pelo componente `Rolagem` (`tabIndex=0` + `role="region"` + `aria-label`), sem o que ninguém alcança as tabelas só pelo teclado.
-- **Matriz de permissões**: mostra ✓ (`CheckIcon`) e ✗ (`XIcon`) — mas a palavra "Sim"/"Não" continua no DOM em `.lp-oculto`, porque um ✓ sozinho não se lê em leitor de tela. `.lp-matriz td` é `position: relative` de propósito: sem bloco contentor, o `.lp-oculto` absoluto se posiciona pelo bloco inicial, escapa do `.lp-rolagem` **e** do `overflow-x: clip` do `.lp`, e cria rolagem horizontal na página inteira abaixo de 480px.
-- **Formulário de demonstração**: não existe endpoint público na API, então o envio monta um `mailto:` já preenchido com nome, empresa, e-mail e tamanho da frota. Como não há como saber se o cliente de e-mail abriu, a confirmação **não afirma que abriu** — diz o que era para acontecer e oferece WhatsApp e e-mail como saída. Trocar por um endpoint real é uma alteração local em `FormularioDemonstracao`.
-- Os contatos são as constantes `WHATSAPP` e `EMAIL` no topo de [`LandingPage.tsx`](apps/web/src/pages/LandingPage.tsx) — trocar ali muda todos os links da página.
-- Todos os dados dos mocks (placas, quilometragens, manutenções) são **ilustrativos**; nada vem da API.
-- `index.html` carrega `<meta name="description">` e as tags Open Graph — sem elas o link colado no WhatsApp, que é o CTA principal, aparece sem prévia. Falta ainda uma `og:image`.
+- **A demonstração é um slider de quilometragem**: arrastar muda quanto falta, a cor da barra, o aviso e a **posição do veículo na fila**, com os mesmos cortes do produto (vencendo a até 500 km). É um `input[type=range]`, então funciona pelo teclado.
+- **Matriz de permissões**: espelha a §7 (Admin, Supervisor, Operador, Motorista). Excluir é de Admin **e** Supervisor — a versão anterior dizia só Admin. "Sim"/"Não" existem em texto para o leitor de tela. ⚠️ Mudou papel na API, confira esta tabela.
+- **Só promete o que existe.** Não há rastreamento por GPS, então nenhum texto fala em saber *onde* o veículo está. Não há bloco de depoimento: só entra com um real e autorizado.
+- **Animação**: as seções aparecem por `IntersectionObserver` (`useRevelarSecoes`). Quem prefere menos movimento nunca recebe a classe que começa oculta.
+- **Acessibilidade**: toda área rolável passa pelo componente `Rolagem` (`tabIndex=0` + `role="region"` + `aria-label`), sem o que ninguém a alcança só pelo teclado.
+- **Formulário de demonstração**: não existe endpoint público, então o envio monta um `mailto:` preenchido. Como não há como saber se o cliente de e-mail abriu, a confirmação **não afirma que abriu** e oferece WhatsApp e e-mail como saída.
+- Os contatos são as constantes `WHATSAPP` e `EMAIL` no topo de [`LandingPage.tsx`](../apps/web/src/pages/LandingPage.tsx).
+- `index.html` carrega `<meta name="description">` e as tags Open Graph. Falta ainda uma `og:image`.
 
 ### 3.2 `/login` — Entrar
 
-Divide a tela em painel de marca (escondido abaixo de `md`) e formulário.
+As cinco telas de acesso (§3.2 a §3.5) usam a mesma casca, `AuthScreen`: painel azul de marca com o caminhão (escondido no celular), formulário ao lado e o `SeletorTema` no topo.
 
 - Campos: e-mail e senha, com botão de mostrar/ocultar senha.
 - `POST /auth/login` → token e refreshToken chegam em cookie `HttpOnly` (o front nunca os lê); `tokenStorage.setSession` grava só a identidade, o cache do React Query é limpo (trocar de conta na mesma aba não pode mostrar dado da empresa anterior) e a tela navega para `location.state.from` — a tela de onde o guarda tirou a pessoa — ou `rotaInicial(role)`.
 - Erros da API aparecem acima do botão, com a mensagem literal (credencial inválida, 429 do rate limit, API fora do ar); link para "Esqueci minha senha". `/auth/login` é rota anônima no `http.ts`: um 401 ali não dispara refresh.
 - Campos vazios ou e-mail sem formato não chegam à API — a validação é a nativa do `required`/`type="email"`.
-- A logo do painel esquerdo é um link para a landing page.
+- A logo é um link para a landing page.
 - Não existe link de cadastro: contas nascem por convite.
 
 ### 3.3 `/esqueci-senha`
@@ -164,19 +150,26 @@ Formulário: nome, senha, confirmação e checkbox de termos (obrigatório, vali
 
 ## 4. Layout interno
 
-Todas as telas autenticadas são embrulhadas por `AppLayout` ([`apps/web/src/components/AppLayout.tsx`](apps/web/src/components/AppLayout.tsx)):
+Todas as telas autenticadas são embrulhadas por `AppLayout` ([`apps/web/src/components/AppLayout.tsx`](../apps/web/src/components/AppLayout.tsx)):
 
-- **Sidebar** recolhível (preferência guardada no `localStorage`), com **três** categorias para a gestão:
-  - **"Dashboard"** — Visão geral, Motoristas, Veículos, Rotas, Manutenções, Abastecimentos, Despesas, Custos: o dia a dia.
-  - **"Parametrização"** (Admin/Supervisor) — Tipos de manutenção, Tipos de despesa, Tipos de combustível e Postos. São os catálogos que alimentam os seletores das telas de lançamento; ficam juntos por serem a mesma **natureza de trabalho** (configurar antes de operar), não por compartilharem assunto. `/postos` entra apesar de não se chamar "tipo": é catálogo como os outros, mantido pelas mesmas pessoas e consumido do mesmo jeito pelo formulário de abastecimento.
-  - **"Controle"** (só Admin) — Usuários, Convites, Auditoria.
+- **Menu** recolhível, com categorias que abrem e fecham. As duas preferências ficam no `localStorage` — a das categorias também, porque o `AppLayout` é montado de novo em cada página e o estado se perderia a cada clique.
 
-  ⚠️ A categoria de parametrização é gated por **um** predicado (`pode.editarTiposManutencao`), e não por um por item, porque os quatro coincidem hoje em Admin/Supervisor. Se algum divergir, ele passa a precisar de guarda própria na lista e o gate vira um OR — está anotado no código.
-- Para a role **Motorista** a sidebar tem **duas** categorias: "Operação" (Minhas rotas, Abastecimentos — o que ele **faz**) e "Visualização" (Veículos, Manutenções — o que ele só **consulta**). A separação é por escrita vs. leitura, não por assunto: misturar as quatro sugeria que ele pudesse editar veículo e manutenção. Ele não tem painel de frota: esconder os itens acompanha o `RequirePode` de cada rota, não o substitui. O menu de cada papel é **exatamente** o conjunto de telas do §2 que ele alcança — `AppLayout.test.tsx` confere isso para os quatro papéis contra aquela tabela.
-- **Header** com o **nome da empresa** à esquerda (ícone de prédio, `nomeEmpresa` da sessão, truncado com o nome inteiro no `title`), o avatar de iniciais, nome e papel do usuário — o bloco inteiro é o link para `/perfil` — e o botão de sair (`POST /auth/logout` → limpa tokens, limpa o cache do React Query, vai para `/login`). Abaixo de `sm` o nome e o papel do usuário somem (fica o avatar), para a empresa caber. Sessão gravada antes de 28/09/2026 não tem `nomeEmpresa`: o bloco não aparece até o próximo refresh de token, sem erro.
+  | Categoria | Itens | Quem vê |
+  |---|---|---|
+  | **Operação** | Visão geral, Manutenções, Veículos, Rotas, Motoristas | Gestão |
+  | **Financeiro** | Custos, Abastecimentos, Despesas | Gestão |
+  | **Parametrização** | Tipos de manutenção, de despesa e de combustível, Postos | Admin, Supervisor |
+  | **Controle** | Usuários, Convites, Auditoria | Admin |
+  | **Operação** | Minhas rotas, Abastecimentos — o que ele **faz** | Motorista |
+  | **Visualização** | Veículos, Manutenções — o que ele só **consulta** | Motorista |
+
+  ⚠️ Parametrização é gated por **um** predicado (`pode.editarTiposManutencao`), porque os quatro coincidem hoje. Se algum divergir, precisa de guarda própria. O menu de cada papel é **exatamente** o conjunto de telas do §2 que ele alcança — `AppLayout.test.tsx` confere os quatro. Esconder o item acompanha o `RequirePode`, não o substitui.
+- **Contador em "Manutenções"**: `atrasadas + vencendo` de `['manutencoes','resumo']`. A consulta só roda para a gestão — o endpoint responde 403 ao Motorista.
+- **Nome da empresa** abaixo de "Frota 360", truncado com o nome inteiro no `title`. Sessão gravada antes de 28/09/2026 não tem `nomeEmpresa`: o texto não aparece até o próximo refresh.
+- **Rodapé do menu**: iniciais, nome e papel levam a `/perfil`; ao lado, o botão "Sair" (`POST /auth/logout` → limpa a sessão e o cache, vai para `/login`).
+- **Topo**: `SeletorTema` (claro/escuro, §8) e **"Lançar"**, um menu com os cadastros que o papel pode criar. Ele navega com `state: { acao: { tipo: 'lancar' } }` e a tela de destino abre o formulário (`useAcaoDeNavegacao`, em `lib/acaoDeNavegacao.ts`). O `state` é limpo assim que lido: recarregar não reabre o diálogo. O Motorista não tem o botão.
+- **Abaixo de 900px o menu vira gaveta**, aberta por "Abrir menu". Escape, clicar fora e navegar fecham; o foco entra em "Fechar menu" e volta ao botão que abriu. ⚠️ A gaveta aberta não anima `visibility`: com a transição, o elemento ainda está oculto no momento do `focus()` e o foco se perde.
 - `PageHeader` padroniza título, subtítulo e o botão de ação da página.
-
-O header não tem botão de notificações: o sino decorativo, sem funcionalidade por trás, foi removido em 02/12/2026.
 
 ---
 
@@ -184,29 +177,27 @@ O header não tem botão de notificações: o sino decorativo, sem funcionalidad
 
 ### 5.1 `/dashboard` — Visão geral
 
-Somente leitura, e com um papel diferente das demais telas: responde **"o que está acontecendo agora e o que precisa de mim hoje"**. É triagem — cada bloco leva à tela de detalhe, onde a análise acontece (`/custos`) ou o lançamento é feito. Redesenhado em 28/09/2026: a versão anterior contava cadastros (veículos, motoristas, km acumulado do odômetro) e repetia a tabela de `/veiculos`; nada disso levava a uma ação, e manutenção, custo, abastecimento e despesa não apareciam.
+Somente leitura: responde **"o que está acontecendo agora e o que precisa de mim hoje"**. Sempre no mês corrente, sem seletor de período. Redesenhado em 22/12/2026 com a manutenção como centro.
 
-Quatro blocos, nesta ordem:
+1. **Resumo em três colunas** (`mesAteHoje()`): **custo do mês** com a composição e a variação contra o **mesmo trecho do mês passado** (comparar o dia 10 com um mês fechado daria sempre "queda"); **frota agora** com disponíveis, rotas encerradas, atrasadas e vencendo; **km rodado** com custo por km, consumo e o km do odômetro — os dois km continuam nomeados, porque medem coisas diferentes (§5.9.2).
+2. **Manutenção da frota** — quantas pedem ação, a proporção atrasadas / vencendo / em dia, filtros em pílulas e as **5 mais urgentes**, com a barra "Quanto falta". "Concluir" (urgentes) e "Replanejar" levam a `/manutencoes` com o diálogo daquela linha aberto; só para `pode.editarManutencoes`. O aviso **"Vai vencer no meio da rota"** aparece quando uma rota ativa com traçado é mais longa do que o km que falta para uma manutenção do veículo (`vencemNoMeioDaRota`).
+3. **Custo no tempo e por veículo** — o `PainelCustoMensal` e os 5 veículos que mais custaram no mês.
+4. **Rotas em andamento** — até 5. A rota aberta há `DIAS_ALERTA_ROTA_ABERTA` (2) dias ou mais vem **na frente**, com a tag "Há N dias": o servidor manda a mais recente primeiro, e a esquecida sumiria no corte.
 
-1. **Faixa de 6 KPIs do mês corrente** (`mesAteHoje()` — do dia 1 até hoje): **frota agora** (`emRota` de `/veiculo`: "N / total", "em rota · M disponíveis"), **custo do mês** (valor compacto "R$ 48,2 mil", o cheio no `title`) com a variação contra o **mesmo período do mês passado** (`mesmoPeriodoDoMesPassado()` — comparar o dia 10 com um mês fechado daria sempre "queda"), **km rodado** (`/rota/resumo`, com a contagem de rotas encerradas), **custo por km** e **consumo médio** (os dois do `/custo/resumo`, com o mesmo detalhe de origem do km que `/custos` exige) e **manutenção** (atrasadas, em vermelho quando > 0, e "N vencendo em até 500 km"). A grade é `1 → 2 → 3 → 6` colunas conforme a largura — em 1440 px fica 3×2, a partir de 1536 px numa linha só.
-2. **Precisa de atenção** — lista de alertas, cada um com tag de situação, contexto, detalhe colorido e link para a tela de origem. Quando não há nada, vira uma linha só com `Tudo em dia` (`tag-success`). As fontes:
-   - **Manutenções atrasadas e vencendo** — os `urgentes` de `GET /manutencao/resumo` (no máximo 10; o que passar disso vira uma linha "Mais N manutenções"). Atrasada por data mostra "prazo venceu em dd/mm/aaaa", por km mostra "N km em atraso".
-   - **Rota aberta há `DIAS_ALERTA_ROTA_ABERTA` (2) dias ou mais** — `diasEmAberto` em `lib/rota.ts`, sobre `GET /rota?ativo=true`. Rota esquecida segura o odômetro e infla o R$/km do mês. Corte de leitura do cliente, como `FAIXA_AVISO`.
-   - **Veículo que rodou no mês sem abastecimento lançado** — `porVeiculo` do `/custo/resumo` com `km > 0` e `totalAbastecimento === 0`. É o sinal mais forte de lançamento faltando.
-   - **Manutenção concluída sem custo** — `manutencoesSemCustoInformado` do mesmo resumo.
-3. **Duas colunas** (uma abaixo de `xl`): **rotas em andamento** (até 5, com estimativa de distância/duração quando há traçado e a tag `Há N dias` na esquecida; "Ver todas (N)" quando há mais) e **veículos que mais custaram no mês** (top 5 do `porVeiculo`, com barra relativa ao maior e R$/km).
-4. **Custo dos últimos 6 meses** — o `PainelCustoMensal` (28/09/2026, a partir de um design próprio), sobre `ultimosMeses(6)`. Cartão com cantos arredondados — a **única exceção** ao `border-radius: 0` do painel, decidida de propósito para este bloco — em duas colunas (empilha abaixo de `lg`):
-   - **À esquerda, o resumo do mês selecionado:** nome, total em BRL, chip de variação e a composição (barra de proporção de 100% e a lista Combustível / Manutenção / Despesas com valor e %). O chip usa os tokens de estado: **âmbar** quando o custo sobe, **verde** quando cai, neutro em 0%.
-   - **Comparação.** Mês fechado compara com o mês anterior da lista ("vs. ago/26"). ⚠️ **O mês corrente compara com o mesmo trecho do mês anterior**, não com ele inteiro — o mesmo `/custo/resumo` de 1 até o mesmo dia que o KPI "Custo do mês" já busca —, e uma linha curta diz os dias comparados ("Mês em andamento: compara 1 a 28/09 com 1 a 28/08."), para o número não ser lido como mês contra mês. Sem base: "Sem registros em {mês} para comparar."; primeiro mês da lista: "Primeiro mês do período.".
-   - **À direita, as colunas empilhadas** (56px, cantos superiores arredondados, 2px entre segmentos, degraus **500 / 400 / 300** da rampa do acento, `SERIES_CUSTO` em `lib/custo.ts`), com o total compacto acima e, no mês vazio, "sem registros" e uma linha tracejada. Escala de **três marcas** (`escalaDeTresMarcas`: 0, passo e 2 × passo, passo em 1/2/2,5/5 × 10ⁿ, teto sempre acima do maior valor). **Linha tracejada de média** dos meses com lançamento só com dois ou mais; o valor dela vai para o cabeçalho, como legenda, e os totais das colunas ficam por cima da linha.
-   - **Duas leituras convivem:** passar o mouse, clicar ou focar (teclado) uma coluna — cada uma é um `<button>` com `aria-label` e `aria-pressed` — seleciona o mês e atualiza o resumo; passar o mouse numa **fatia** abre o tooltip dela (`TooltipCustoMensal`: valor em destaque, série e participação no mês, e abaixo as três séries com o total; desliza para dentro nas bordas, então nunca sai do gráfico) e esmaece as demais. Começa no último mês com lançamento.
-   - **Paleta:** as séries são categorias, não situações, então não usam as classes `.tag-*` (§8.1). Validada com o script da skill de dataviz: passa na separação para daltonismo e visão normal (ΔE ≥ 18); a rampa é monocromática e dessaturada, então os checks de croma e de faixa de claridade reprovam por construção, e o 300 fica em 1,9:1 contra a superfície. Por isso a identidade nunca depende só da cor: a lista do resumo e o tooltip nomeiam a série.
-   - **Nunca some**: `porMes` só traz mês com lançamento, então `preencherMeses` (`lib/custo.ts`) completa os seis com zero — um cliente novo vê o painel já no primeiro mês. Sem custo em nenhum dos seis, o cartão mostra só um texto.
-   - Abaixo de `sm` os totais das colunas e o "sem registros" somem (o resumo e o tooltip os mostram) e os meses encurtam para "abr".
+A lista "Precisa de atenção" deixou de existir, mas **nenhum alerta se perdeu**: manutenção está no bloco 2, rota esquecida no 4, e "veículo sem abastecimento" e "manutenção sem custo" ficam em `/custos` (§5.9.2).
 
-**Atualizar** no cabeçalho refaz as sete consultas; o subtítulo mostra o mês e o horário da mais recente.
+**A fila vem de `useFilaDeManutencao`** (`lib/filaDeManutencao.ts`), usada aqui, em `/manutencoes` e em `/veiculos`. ⚠️ `GET /manutencao` ordena por **km previsto**, que não é urgência: um carro pode estar longe dos 20.000 e outro, a 10 km dos 90.000. O hook pede as pendentes em uma página de 100 (o teto da API), ordena no cliente (atrasadas primeiro, depois menor `kmRestantes`) e, acima de 100, mescla os `urgentes` de `/manutencao/resumo` para as piores não ficarem de fora. As contagens são as do servidor quando não há filtro de veículo.
 
-As sete consultas e suas chaves: `['veiculos']`, `['rotas', {ativo: true, tamanhoPagina: 100}]`, `['rotas', 'resumo', mes]`, `['custos', 'resumo', mes]`, `['custos', 'resumo', comparacao]`, `['custos', 'resumo', semestre]` e `['manutencoes', 'resumo']`. Todas caem sob prefixos que as mutações já invalidam (§6.4) — nenhuma tela precisou aprender a invalidar o dashboard.
+**"Quanto falta"** é `progressoDaManutencao`: `1 − kmRestantes / intervaloKm` do tipo (10.000 na falta dele), entre 3% e 100%; atrasada é sempre 100%. Vencida só pela data mostra "prazo venceu em…", nunca "faltam N km".
+
+**`PainelCustoMensal`** (também em `/custos`), sobre `ultimosMeses(6)`:
+
+- À esquerda, o mês selecionado: total, variação e composição. **O mês corrente compara com o mesmo trecho do anterior**, e uma linha diz os dias comparados.
+- À direita, colunas empilhadas feitas com divs, cores `--grafico-1/2/3` (`SERIES_CUSTO`). ⚠️ **A linha de média considera só os meses fechados** (`mediaDosMesesFechados`): o mês em andamento a puxaria para baixo. Só aparece com dois ou mais.
+- Cada coluna é um `<button>` com `aria-pressed`: mouse, clique ou foco selecionam o mês. Passar numa fatia abre o tooltip dela. A identidade da série nunca depende só da cor: a lista e o tooltip a nomeiam.
+- `porMes` só traz mês com lançamento; `preencherMeses` completa os seis com zero.
+
+**Atualizar** refaz todas as consultas. Chaves: `['veiculos']`, `['rotas', {ativo: true, tamanhoPagina: 100}]`, `['rotas','resumo',mes]`, `['custos','resumo',…]` (mês, comparação e semestre), `['manutencoes',{status:'Pendente',…}]`, `['manutencoes','resumo']` e `['tiposManutencao','ativos']` — todas sob prefixos que as mutações já invalidam (§6.4).
 
 ### 5.2 `/motoristas`
 
@@ -224,9 +215,11 @@ As sete consultas e suas chaves: `['veiculos']`, `['rotas', {ativo: true, tamanh
 
 ### 5.3 `/veiculos`
 
-Cadastro completo para a gestão; **leitura para o motorista**, que chega aqui pela sidebar para conferir odômetro, placa e quem levou o veículo por último. Os botões somem sozinhos: são controlados por `pode.editarCadastros`/`pode.excluir`, ambos falsos para ele.
+Cadastro completo para a gestão; **leitura para o motorista**, que chega aqui pelo menu para conferir odômetro, placa e quem levou o veículo por último. Os botões somem sozinhos: são controlados por `pode.editarCadastros`/`pode.excluir`, ambos falsos para ele.
 
 - **Coluna "Situação": `Em rota` (azul) ou `Disponível` (verde)**, a partir de `emRota` — derivado pela API, não cruzado aqui. Cruzar no cliente não era opção: `GET /rota` é restrito à gestão e esta tela é visível ao motorista, que tomaria 403. A coluna acompanha abrir, encerrar **e excluir** rota, pelas invalidações de `['veiculos']` (§6.4).
+- **Filtros em pílulas** (Todos, Em rota, Disponíveis), no cliente.
+- **Coluna "Próxima manutenção"**: a pendência mais urgente do veículo, com a barra "Quanto falta", de `useFilaDeManutencao` (§5.1). Sem pendência, "Nada agendado". Com mais de 100 pendentes a lista é parcial, e a tela não afirma "Nada agendado" para quem ficou de fora. Por isso salvar e excluir veículo também invalidam `['manutencoes']`.
 - Campos do formulário: nome, marca, placa (maiúsculas automáticas) e quilometragem.
 - **Detalhe importante**: `ultimoMotorista` e `dataUltimaViagem` não estão no formulário — são preenchidos pela operação de rotas. Como o `PUT` substitui o registro inteiro, a edição reenvia esses dois campos intactos, vindos do registro carregado. Alterar isso sem cuidado apaga o histórico do veículo.
 - A placa é aceita nos dois formatos (`ABC1234` e `ABC1D23`) e o servidor a grava sempre em maiúsculas — o `text-transform` da tela é conveniência, não a regra.
@@ -269,13 +262,16 @@ A rota tem um ciclo de vida: nasce **ativa** com o hodômetro de abertura e é *
 
 A tela de manutenção preventiva. Um registro nasce **planejado** (veículo + tipo + km previsto) e recebe os dados de execução ao ser concluído — é o mesmo registro nos dois momentos.
 
-- **Os filtros** de veículo, situação e **período** disparam a query no servidor (`GET /manutencao?veiculoId=&status=&de=&ate=`), então entram na chave do cache: `['manutencoes', { veiculoId, status, de, ate }]`. "Cancelada" **não** é oferecida no filtro: o status existe no enum, mas nenhum endpoint o produz ainda.
+- **Duas visões, em pílulas.** A **fila** (Todas, Atrasadas, Vencendo, Em dia) mostra as pendentes da mais urgente para a menos, por `useFilaDeManutencao` (§5.1), paginada no cliente. O **Histórico** mostra as concluídas (`status=Realizada`), paginado no servidor, só consultado quando aberto. O filtro de veículo vale para as duas; o de período só existe no Histórico. "Cancelada" não é oferecida: nenhum endpoint a produz ainda.
+- **Acima de 100 pendentes** a tela avisa que mostra só as mais urgentes: a API não filtra por "atrasada" e o teto de página é 100.
+- **Resumo no topo** (atrasadas, vencendo, em dia, concluídas no mês) e, para `pode.verCustos`, o bloco **Custo de manutenção** (`CustoDeManutencao`): 6 meses de `custosApi.resumo({ origem: 'Manutencao' })` e quem mais gastou no mês.
+- **Ação vinda do dashboard**: "Concluir"/"Replanejar" chegam com a manutenção no `location.state` e o diálogo abre sozinho (§4).
+- **Sem custo**: a concluída sem valor informado leva a tag `Sem custo` no histórico.
 - **O período é o `FiltroPeriodo`**: opções prontas primeiro (`Todo o período`, `Hoje`, `Últimos 7/30 dias`, `Este mês`, `Mês passado`, `Últimos 3/6 meses`, `Este ano`, `Ano passado`) e, por último, **`Personalizado…`**, que abre os campos De e Até ao lado (28/09/2026). As prontas cobrem quase toda consulta real; o intervalo livre existe para o resto, sem obrigar ninguém a digitar duas datas para ver "este mês". A conversão para `de`/`ate` é do **cliente** ([`lib/periodo.ts`](apps/web/src/lib/periodo.ts)) — a API não conhece "últimos 7 dias" e não mudou.
   - O estado da tela é um `FiltroDePeriodo` (`{ periodo, de, ate }`, com `de`/`ate` só valendo no personalizado), e `intervaloDoFiltro` o converte. "Últimos 3/6 meses" e "Este ano" vão até o **fim** do mês/ano corrente, pelo mesmo motivo do "Este mês": em manutenções, cortar em hoje esconderia o que ainda vai vencer.
   - Ao escolher "Personalizado…", os campos vêm **pré-preenchidos com o intervalo que estava na tela** — quem sai de "Últimos 3 meses" só ajusta. Aceita um lado só ("a partir de", "até").
   - **Intervalo invertido não vira consulta:** as datas ficam num rascunho local, e só sobem quando `ate >= de`. Com o "Até" antes do "De", a mensagem "A data final não pode ser anterior à inicial." aparece sob os campos e a lista continua no último intervalo válido — sem ida ao servidor para tomar 422.
-- **O período olha a data relevante do status**, não um campo fixo: pendência é situada pela `dataPrevista`, concluída pela `dataRealizacao`. Filtrar por uma só das duas deixaria metade da tela de fora. A tela **avisa em texto** quando há período ativo que pendência agendada só por quilometragem, sem `dataPrevista`, não aparece — ela não está em data nenhuma.
-- **A lista não é reordenada no cliente** — a API já devolve pendentes primeiro e, dentro de cada grupo, o que vence antes no topo.
+- **O período do Histórico filtra pela `dataRealizacao`.** Na API ele olha a data relevante do status (`dataPrevista` para pendência), mas a fila não usa período: pendência agendada só por km não está em data nenhuma, e sumiria.
 - **`atrasada` e `kmRestantes` vêm prontos do servidor** (recalculados a cada leitura, comparando o km previsto com a quilometragem atual do veículo). A tela só formata: `atrasada` tem precedência sobre `status` na badge, e `kmRestantes` negativo vira "3.200 km em atraso". Nada disso é recalculado aqui.
 - **Cinco situações, cinco cores** (§8.1): `Atrasada` (vermelho), `Vencendo` (âmbar), `Pendente` (azul), `Concluída` (verde), `Cancelada` (cinza). **`Vencendo` é calculado nos dois lados**: pendente, ainda não vencida e com `kmRestantes <= FAIXA_AVISO` (500 km, em [`lib/manutencao.ts`](apps/web/src/lib/manutencao.ts)). Na listagem o corte é do cliente, porque `kmRestantes` já chega calculado; desde 28/09/2026 a API usa o mesmo número (`RegrasDeManutencao.FaixaAvisoKm`) para **contar** as vencendo em `GET /manutencao/resumo` — ⚠️ mexeu numa, mexa na outra. A coluna "Andamento" acompanha a cor da tag da mesma linha.
 - O formulário **sugere a quilometragem prevista** como `km atual do veículo + intervaloKm do tipo`. A sugestão é reaplicada quando o veículo ou o tipo mudam, mas nunca sobrescreve um número digitado à mão (a comparação é com a última sugestão emitida).
@@ -325,8 +321,8 @@ A tela do motorista, e a única que ele enxerga. O recorte é **do servidor** (`
 
 Layout pensado para uso rápido, não para auditoria:
 
-1. **Rota em andamento** em destaque no topo (contorno grosso): partida → chegada, veículo, data de abertura, km de saída, a **estimativa de distância e duração** quando a rota tem traçado, e dois botões — **Lançar abastecimento** (link para `/abastecimentos`, onde o formulário já trava o veículo da rota) e **Encerrar rota**.
-1. **Meu mês** — três cartões logo abaixo: **km rodado no mês** (`GET /rota/resumo`, que para o motorista soma só as rotas dele — o recorte é do servidor), **meus abastecimentos** (`GET /abastecimento/resumo`, quantidade e valor, mesmo recorte) e **manutenção do veículo da rota ativa** (a pendência mais urgente de `GET /manutencao?status=Pendente&veiculoId=`, com `badgeDaManutencao`; `Em dia` quando não há nenhuma; sem rota aberta, o cartão pede para abrir uma).
+1. **Rota em andamento** em destaque no topo: partida → chegada, veículo, data de abertura, km de saída, a **estimativa de distância e duração** quando a rota tem traçado, e dois botões — **Lançar abastecimento** (link para `/abastecimentos`, onde o formulário já trava o veículo da rota) e **Encerrar rota**.
+1. **Meu mês** — três colunas logo abaixo: **km rodado no mês** (`GET /rota/resumo`, que para o motorista soma só as rotas dele — o recorte é do servidor), **meus abastecimentos** (`GET /abastecimento/resumo`, quantidade e valor, mesmo recorte) e **manutenção do veículo da rota ativa** (a pendência mais urgente de `GET /manutencao?status=Pendente&veiculoId=`, com `badgeDaManutencao`; `Em dia` quando não há nenhuma; sem rota aberta, o cartão pede para abrir uma).
 2. **Abrir rota** no cabeçalho, desabilitado enquanto houver rota ativa (com o motivo no `title`) ou se não houver veículo cadastrado. O formulário **não tem seletor de motorista**: o `POST /rota` sai sem `codigoMotorista` (`AbrirMinhaRotaRequest`), porque a API grava o id do usuário logado e ignora o corpo. A sugestão de quilometragem pelo veículo escolhido é a mesma de `/rotas`; `dataInicio` já vem com hoje.
 3. **Histórico** — tabela das rotas encerradas, com km percorrido e o intervalo de odômetro.
 
@@ -365,7 +361,7 @@ São treze campos, o maior formulário do app — e por isso o modal os divide e
 - **Combustível e posto vêm dos catálogos** (`/tipos-combustivel` e `/postos`), carregados com `apenasAtivos: true` e **sem `enabled`**, ao contrário de `['motoristas']`: a API abre a leitura dos dois a todos os papéis justamente para o motorista conseguir lançar. Sem catálogo cadastrado o botão de novo lançamento fica desabilitado, com o motivo no `title` — mesma mecânica de "sem veículos"/"sem motoristas".
 - **Veículo e motorista não são editáveis na correção** — trocar qualquer um reatribuiria o gasto. Para isso, exclua e lance de novo; na correção a seção inteira "Veículo e motorista" some, e a `descricao` do modal diz o motivo. Todo o resto do apontamento é corrigível.
 - A rota é **contexto derivado**: a API vincula sozinha quando há rota aberta do motorista naquele veículo, e a tabela mostra "Partida → Chegada" no lugar do modelo. Ninguém escolhe rota na tela.
-- Litros e R$/litro dividem uma célula na tabela (`48,5 L` com `R$ 6,19/L · 152.340 km` embaixo), no mesmo formato de duas linhas da célula de veículo — a tabela já tem nove colunas.
+- **A tabela cabe em 1440px por pouco**: litros, R$/litro e odômetro dividem uma célula, a observação fica sob o valor (não é coluna) e o trajeto corta em duas linhas, com o texto inteiro no `title`. "Ações" fica fixa à direita (`.coluna-fixa`) quando a tabela rola. Coluna nova aqui empurra a rolagem de volta.
 - Rodapé com o total **do que está filtrado** (quantidade e valor), não da frota inteira.
 
 Cache: `['abastecimentos', filtro]`, com `filtro` incluindo `motoristaId`.
@@ -378,17 +374,19 @@ Onde o gasto da frota fica visível numa tela só. Antes dela, a resposta para "
 
 **Só gestão.** O endpoint devolve totais da frota inteira, que é justamente o que o motorista não pode ver — a API já esconde dele o custo da manutenção. Sendo a tela fechada na porta (`Roles.Gestao` → 403), nenhum valor precisa ser escondido condicionalmente aqui dentro.
 
-A tela tem **dois** blocos, nesta ordem — a tabela de lançamentos e o gráfico de evolução mensal saíram. O gráfico, em 28/09/2026: a evolução no tempo já é o "Custo dos últimos 6 meses" do dashboard (§5.1), e aqui ele só aparecia com mais de um mês no filtro, disputando espaço com o resumo. A lista de lançamentos saiu antes, pelo mesmo motivo: uma lista longa embaixo do resumo competia com ele pela atenção, e quem abre `/custos` quer o total, descendo ao lançamento só quando um número não fecha.
+A tela tem, nesta ordem (22/12/2026):
 
-1. **Faixa de KPIs** no formato do dashboard, em **seis** cartões: custo total (com a contagem de lançamentos), combustível, manutenção e despesas (cada um com sua participação no total), **custo por km** e **consumo médio**. Os números vêm somados do banco, não de `reduce` no cliente.
-2. **Tabela por veículo** — combustível, manutenção, despesas, total, km rodado e R$/km, do maior total para o menor. A última coluna traz um botão **"Ver"** por linha, e é por ele que se chega aos lançamentos.
+1. **Filtros** (veículo, motorista, origem, período) e o **resumo em três colunas**: custo total com a composição e a variação, custo por km e consumo. A variação só aparece quando existe período anterior equivalente ("Este mês" e "Mês passado"); nos demais, a quantidade de lançamentos. Os números vêm somados do banco.
+2. **Custo por mês** — o mesmo `PainelCustoMensal` do dashboard, com consulta própria (`ultimosMeses(6)`): obedece a veículo, motorista e origem, mas **não ao período**, e o texto do bloco diz isso.
+3. **Tabela por veículo** — combustível, manutenção, despesas, total, km e R$/km, do maior total para o menor. O **nome do veículo** é o botão que abre os lançamentos.
 
-**Os lançamentos são detalhe sob demanda.** O botão da linha abre o `PainelDialog` `LancamentosDoVeiculoDialog`, que consulta `GET /custo` com o **recorte da tela** (período, origem, motorista) mais o `veiculoId` daquela linha — então o que se vê ali explica exatamente o número que foi clicado, nunca um recorte diferente. Paginação do servidor, com o mesmo seletor de 10/15/20 do resto do painel (teto de 100 no servidor). Mudar qualquer filtro **fecha o modal**: mantê-lo aberto sobre um recorte que mudou embaixo dele diria uma coisa e mostraria outra.
+**Os lançamentos são detalhe sob demanda.** O nome do veículo abre o `PainelDialog` `LancamentosDoVeiculoDialog`, que consulta `GET /custo` com o **recorte da tela** (período, origem, motorista) mais o `veiculoId` daquela linha — então o que se vê ali explica exatamente o número que foi clicado, nunca um recorte diferente. Paginação do servidor, com o mesmo seletor de 10/15/20 do resto do painel (teto de 100 no servidor). Mudar qualquer filtro **fecha o modal**: mantê-lo aberto sobre um recorte que mudou embaixo dele diria uma coisa e mostraria outra.
 
 ⚠️ **Não há mais uma visão de "todos os lançamentos" sem escolher veículo.** É a troca consciente por uma tela de resumo limpa; o caminho para a lista crua de um período é o filtro da própria tela de origem (`/abastecimentos`, `/despesas`, `/manutencoes`).
 
-**Dois avisos em `tag-warning`, e ambos existem porque sem eles o número mente:**
+**Avisos que existem porque sem eles o número mente:**
 
+- **Veículo que rodou no período sem abastecimento lançado** — o sinal mais forte de lançamento faltando (veio do dashboard). Só sem filtro de motorista e de origem: com eles, a falta é do recorte.
 - **`N manutenções concluídas sem custo informado não entram neste total`** — `custo` é opcional em `ConcluirManutencaoRequest`, e quem concluiu sem preencher some da soma. A contagem vem do servidor (`manutencoesSemCustoInformado`).
 - **`Manutenção não é atribuída a motorista`**, quando há filtro de motorista ativo. O recorte por pessoa devolve **abastecimentos e despesas** (multa tem dono), mas nunca manutenção — é a única das três origens que some inteira nesse filtro. Sem o aviso, "custo do motorista X = R$ 800" seria lido como se incluísse oficina.
 
@@ -396,6 +394,7 @@ Outros detalhes que decidem se o número é confiável:
 
 - **O período começa em "Este mês"**, não em "Todo o período": um total de todos os tempos não responde pergunta nenhuma e ainda faz a primeira carga ser a mais cara possível. É a única tela cujo `FiltroPeriodo` não abre em `todos`.
 - **Custo por km é `—`, nunca zero, quando não houve rota encerrada no período.** Sem denominador não existe métrica, e zero afirmaria que a frota rodou de graça. Rota ainda aberta não tem `kmPercorrido`, então o mês corrente subestima o km e **superestima** o R$/km.
+- **"Litros considerados"**, e não "litros abastecidos": a API desconta o primeiro abastecimento de cada veículo.
 - ⚠️ **Os dois KPIs de km medem coisas diferentes, e o detalhe de cada um diz qual.** O R$/km divide pelo km das **rotas encerradas** (`"2.000 km em rotas encerradas"`); o consumo médio divide pelo **odômetro dos abastecimentos** (`"3.100 km pelo odômetro"`), porque combustível é queimado dentro e fora de rota e o km das rotas subestimaria o consumo. Ver os dois números lado a lado e não entender por que divergem seria pior do que a divergência — daí o detalhe ser obrigatório nos dois cartões.
 - **Consumo médio é `—` quando o veículo teve menos de dois abastecimentos no período.** Sem intervalo entre dois pontos não existe consumo. Os litros do primeiro abastecimento do período são descontados do denominador: eles pagaram o trecho *anterior* a ele (§ 8.2 do contexto-api).
 - ⚠️ **Filtrar por motorista superestima o consumo**, e a tela mostra uma segunda `tag tag-warning` dizendo isso: o recorte deixa só os abastecimentos daquela pessoa, mas o odômetro continua saltando os dos outros, então o km cobre trechos que ela não abasteceu.
@@ -419,7 +418,7 @@ Onde entra o custo que não tinha lugar nenhum: pedágio, multa, IPVA, seguro, l
 Mesmo formato de `/abastecimentos`: cadastro em `FormDialog`, filtros, e rodapé com o total **do que está filtrado**. Duas seções no modal — **Despesa** (veículo, tipo, motorista) e **Lançamento** (valor, data, observação). As diferenças:
 
 - **A data abre com o dia de hoje calculado ao abrir o formulário** — não no carregamento da tela, senão uma aba aberta de um dia para o outro sugeriria a data de ontem.
-- **O motorista é opcional** e o select abre em "Não atribuída". Multa tem dono; IPVA e seguro não. É esse campo que faz o filtro por motorista de `/custos` alcançar a despesa.
+- **Quem decide se o motorista é obrigatório é o tipo** (`exigeMotorista`, RN21): com "Multa de trânsito" o rótulo vira "Motorista", o select fica `required` e abre em "Selecione…"; com IPVA ou seguro segue "Motorista (opcional)" / "Não atribuída". Vale também na correção: uma despesa antiga sem motorista só é salva depois de informá-lo. O tipo inativo não vem no seletor, então nele a cobrança é só da API (422). É esse campo que faz o filtro por motorista de `/custos` alcançar a despesa.
 - **O veículo é obrigatório** — sem ele o resumo por veículo não fecharia com os totais.
 - **A correção alcança todos os campos**, inclusive veículo, tipo e motorista. Em `/abastecimentos` a tela diz "exclua e lance de novo" porque a troca reatribuiria um gasto sujeito a recorte por dono; aqui não há recorte, e a auditoria grava o diff campo a campo.
 - **O select de tipo mostra só os ativos** (`['tiposDespesa', 'ativos']`) — lançar em tipo aposentado devolve 422. Quando não há nenhum tipo ativo, um aviso `tag-warning` aparece e o botão "Nova despesa" fica desabilitado: é melhor do que deixar abrir um formulário que não tem como ser enviado.
@@ -429,7 +428,7 @@ Cache: `['despesas', filtro]`. Toda mutação invalida também `['custos']` (§6
 
 ### 5.9.4 `/tipos-despesa` (Admin / Supervisor)
 
-Gêmeo de `/tipos-manutencao`, sem o campo de intervalo em km. Desde 13/11/2026 a tela é só configuração do componente `CatalogoSimples` (`src/components/CatalogoSimples.tsx`), que ela divide com `/tipos-combustivel`: os dois arquivos eram cópias com textos trocados, e a duplicação reprovava o quality gate do SonarCloud. Muda um, muda o outro — a diferença entre eles fica nas props (API, chaves a invalidar, permissão e textos). Catálogo por empresa, com nome único, semeado no provisionamento (Pedágio, Multa de trânsito, IPVA, Licenciamento, Seguro, Lavagem, Estacionamento) — as empresas que já existiam foram semeadas pela migration, então a tela nunca abre vazia num cliente antigo.
+Gêmeo de `/tipos-manutencao`, com o campo **Motorista** (Opcional/Obrigatório) no lugar do intervalo em km. Desde 13/11/2026 a tela é só configuração do componente `CatalogoSimples` (`src/components/CatalogoSimples.tsx`), que ela divide com `/tipos-combustivel`: os dois arquivos eram cópias com textos trocados, e a duplicação reprovava o quality gate do SonarCloud. Muda um, muda o outro — a diferença entre eles fica nas props (API, chaves a invalidar, permissão, textos e `opcao` — o campo sim/não que só o de despesa usa, para `exigeMotorista`). ⚠️ O atalho "Inativar" manda o PUT inteiro, então reenvia a opção: omiti-la a desligaria. Catálogo por empresa, com nome único, semeado no provisionamento (Pedágio, Multa de trânsito, IPVA, Licenciamento, Seguro, Lavagem, Estacionamento) — as empresas que já existiam foram semeadas pela migration, então a tela nunca abre vazia num cliente antigo.
 
 - **Inativar é o caminho, não excluir**: o atalho na linha tira o tipo do seletor de lançamento sem apagar o histórico. O DELETE de um tipo em uso devolve 422 dizendo exatamente isso, exibido dentro do `ConfirmDialog`.
 - ⚠️ Renomear um tipo muda o que **três** telas exibem: o catálogo, a lista de despesas (que desnormaliza o nome) e a coluna Categoria de `/custos`. Por isso a mutação invalida as três chaves (§6.4).
@@ -507,7 +506,8 @@ Dois formulários, sem tabela: **nome, CPF e data de nascimento** do próprio us
 
 Cruzamentos que não são óbvios, conferidos no código:
 
-- **Excluir veículo** invalida `['rotas']` ([VeiculosPage.tsx:56](apps/web/src/pages/VeiculosPage.tsx#L56)) — a tabela de rotas exibe a placa dele. Motorista não tem exclusão: é um usuário, e usuário só é desativado.
+- **Excluir veículo** invalida `['rotas']` — a tabela de rotas exibe a placa dele. Motorista não tem exclusão: é um usuário, e usuário só é desativado.
+- **Salvar ou excluir veículo** invalida `['manutencoes']` — nome, placa e odômetro aparecem na fila, e o contador do menu sai do resumo.
 - **Concluir uma manutenção** invalida também `['veiculos']` ([ManutencoesPage.tsx:165](apps/web/src/pages/ManutencoesPage.tsx#L165)) — o odômetro pode ter avançado.
 - **Abrir** ([RotasPage.tsx:118-119](apps/web/src/pages/RotasPage.tsx#L118-L119)) e **encerrar** ([RotasPage.tsx:139-140](apps/web/src/pages/RotasPage.tsx#L139-L140)) uma rota invalidam `['rotas']`, `['veiculos']` e `['manutencoes']`. É a cadeia mais longa do app: rota → veículo → manutenção. Os dois momentos mexem no odômetro (a abertura quando `kmInicial` é maior que o atual; o encerramento quando `kmFinal` é), e é do odômetro que `atrasada` e `kmRestantes` dependem. Sem invalidar a ponta da cadeia, o alerta de atraso só apareceria no próximo `staleTime`.
 - **Excluir uma rota** invalida `['rotas']` **e `['veiculos']`** — se a rota estava aberta, o veículo volta a `Disponível` na coluna Situação de `/veiculos` (§5.3). Não invalida `['manutencoes']`: excluir não mexe no odômetro.
@@ -607,20 +607,25 @@ O `Motorista` combina os dois mecanismos: nas telas que ele alcança (veículos,
 
 ## 8. Design system e componentes compartilhados
 
-Tokens e classes em [`apps/web/src/styles/design-system.css`](apps/web/src/styles/design-system.css): fundo `#fdfaf6`, superfície `#f2ede4`, texto `#201e1d`, acento `#1f3a5f` (com rampa 100–900), perigo `#a03123`, tipografia Archivo e **raio 0 em tudo** — o visual é de réguas retas, não de cartões arredondados. **A landing pública (§3.1) tem visual próprio** (cantos arredondados, sombra) desde a v4 — a única exceção são os mocks de UI dentro de um `Dispositivo`, que reaproveitam estas mesmas classes (`.table`/`.tag`/`.btn`) porque precisam parecer com o produto real.
+Tokens e classes em [`design-system.css`](../apps/web/src/styles/design-system.css), adotados em 22/12/2026 ([ADR-013](../wiki/ADR-013-Novo-design-system.md)).
 
-`index.html` carrega só Archivo (400/600/800) — o mono (IBM Plex Mono, usado pela landing até a v3) foi removido; nada no produto usa fonte monoespaçada hoje.
+**Camadas**: fundo cinza (`--color-fundo`) → painel branco (`--color-bg`, raio 26) → **bloco** cinza-claro (`.bloco`, raio 22, 6px de respiro) → **card** branco (`.card`, raio 18, borda de 1px). Sombra só em diálogo e menu.
 
-Classes: `.btn` (`.btn-primary`, `.btn-secondary`, `.btn-icon`, `.btn-danger`), `.field` + `.input` (`.input-underline` no login), `.tag` (ver abaixo), `.nav`, `.table`, `.dialog*`.
+- **Fonte**: Instrument Sans em tudo; IBM Plex Mono só em placa (`.placa`). Corpo de 15px, nada abaixo de 13px.
+- **`.btn-primary` é preto** (`--color-acao`), não o acento. No escuro, claro. O azul é acento, link e "em curso".
+- **Nenhum hex em `.tsx`**, e nenhum raio solto: `--radius-*`.
+- **`--color-text-muted`** é o único cinza de texto secundário (contraste acima de 4,5). O antigo `color-mix(… 55%)` dava 3,96.
 
-Os três tokens `--radius-*` já valem `0px`, então **`style={{ borderRadius: 0 }}` num botão ou campo novo é ruído** — não escreva.
+**Modo claro e escuro.** O escuro é `data-tema='escuro'` no `<html>`, que troca os valores dos tokens; ausência do atributo é o claro, o padrão. `lib/tema.ts` (`useTema`, `mudarTema`) guarda a escolha em `frota360.tema`, e um script curto no `<head>` do `index.html` a aplica antes da primeira pintura, para não piscar. ⚠️ **O sistema operacional não decide nada**: não use `prefers-color-scheme`. ⚠️ Cor que não passa por CSS (Google Maps) é lida com `getComputedStyle` e recalculada com `useTema()`.
+
+Classes: `.btn` (`-primary`, `-secondary`, `-icon`, `-danger`, `-texto`, `-p`), `.field` + `.input`, `.filtro-pilulas`, `.tag`, `.table`, `.dialog*`, `.bloco*`, `.card*`, `.resumo*`, `.aviso`, `.barra`, `.casca*` (layout interno) e `.acesso*` (telas de acesso). Tabela larga rola dentro de `.card-rolavel`, nunca a página; `.celula-endereco` impede que endereço vire uma tira.
 
 O diálogo tem quatro classes além de `.dialog`/`.dialog-title`/`.dialog-body`/`.dialog-actions`, todas nascidas com a migração dos formulários para modal:
 
 | Classe | O que faz |
 |---|---|
 | `.dialog-corpo` | O **único trecho rolável** do diálogo. O `.dialog` para em `85vh`; título e botões ficam fixos e só os campos rolam. O `min-height: 0` é o que permite o overflow acontecer dentro do flex |
-| `.dialog-secao-titulo` | Cabeçalho de cada `SecaoCampos` — 11px, caixa alta, régua de 1px embaixo: a mesma linguagem do `<th>` da `.table` |
+| `.dialog-secao-titulo` | Cabeçalho de cada `SecaoCampos` — 16px, peso 600 |
 | `.dialog-grid` | `repeat(auto-fit, minmax(190px, 1fr))` — três colunas no modal de cadastro (760px), uma no celular, sem media query. **É ele quem decide a largura dos campos**; largura fixa no wrapper do campo quebra o grid |
 | `.campo-largo` | `grid-column: 1 / -1`, para observação, aviso e nota explicativa |
 
@@ -630,9 +635,9 @@ O diálogo tem quatro classes além de `.dialog`/`.dialog-title`/`.dialog-body`/
 
 ### 8.1 Cor de situação — a tabela normativa
 
-**Situação se sinaliza pela classe `.tag`, nunca por `style` inline.** Barra de 3px na cor do estado (`border-left: 3px solid currentColor`), fundo tonal, caixa alta e peso 600 — a mesma classe usada nos mocks de UI da landing (§3.1), não uma imitação. A barra é o que chama o olho numa tabela longa sem que o fundo precise gritar.
+**Situação se sinaliza pela classe `.tag`, nunca por `style` inline.** Pílula de fundo tonal com o texto na cor do estado, sem barra lateral e sem caixa alta.
 
-Cinco tokens de estado, em `:root`: `--color-accent`, `--color-success` (`#2e5c42`), `--color-warning` (`#7a5312`), `--color-danger` (`#a03123`) e a rampa neutra — cada um com seu `-bg`. **Não invente um hex novo nem um sexto tom**: a cor diz a consequência, não a entidade, e um tom por entidade transformaria a tabela em arco-íris.
+Cinco tokens de estado, nos dois modos: `--color-accent`, `--color-success`, `--color-warning`, `--color-danger` e a rampa neutra — cada um com seu fundo. **Não invente um hex novo nem um sexto tom**: a cor diz a consequência, não a entidade, e um tom por entidade transformaria a tabela em arco-íris.
 
 | Classe | Significado | Onde aparece |
 |---|---|---|
@@ -676,13 +681,19 @@ Componentes reutilizados pelas telas:
 |---|---|---|
 | `AppLayout`, `PageHeader`, `ErrorList` | `components/AppLayout.tsx` | Casca das telas internas, cabeçalho e lista de erros |
 | `AuthScreen`, `AuthHeading` | `components/AuthScreen.tsx` | Casca das telas de autenticação |
+| `Bloco`, `FiltroPilulas`, `ColunaDoResumo`, `IdentidadeDoVeiculo`, `QuantoFalta`, `BarraDeComposicao`, `RankingDeCusto` | `components/Blocos.tsx` | As peças do redesign: bloco com título e ação, pílulas de filtro com contagem, coluna do resumo, nome + placa, barra de manutenção, proporção e ranking |
+| `CustoDeManutencao` | `components/CustoDeManutencao.tsx` | Custo de manutenção por mês e por veículo, em `/manutencoes` |
+| `SeletorTema` | `components/SeletorTema.tsx` | Botão claro/escuro, no painel, nas telas de acesso e na landing |
+| `useFilaDeManutencao` | `lib/filaDeManutencao.ts` | Pendentes por urgência + contagens — dashboard, manutenções e veículos (§5.1) |
+| `useAcaoDeNavegacao` | `lib/acaoDeNavegacao.ts` | Abre no destino o diálogo pedido por outra tela (§4) |
 | `TableStates` | `components/Table.tsx` | As linhas de carregando/erro/vazio dentro de um `<tbody>` |
 | `Paginacao` | `components/Table.tsx` | Rodapé de toda listagem: seletor de itens por página (10/15/20), "X–Y de Z" e anterior/próxima. **Some quando o total cabe na menor opção** — não quando há uma página só, senão esconderia o seletor de quem tem 12 registros e quer ver 10 |
 | `PainelDialog` | `components/Table.tsx` | O diálogo que só mostra conteúdo, com "Fechar" como única ação — irmão do `ConfirmDialog` (confirma) e do `FormDialog` (submete). Serve detalhe sob demanda: hoje, os lançamentos de um veículo em `/custos` |
 | `FiltroPeriodo` | `components/Table.tsx` | Filtro de data do sistema: períodos prontos + "Personalizado…" (De/Até, validado antes de consultar). Usado por `/manutencoes`, `/abastecimentos`, `/despesas`, `/custos` e `/auditoria`; a conversão para `de`/`ate` está em `lib/periodo.ts` |
 | `RowActions`, `ConfirmDialog` | `components/Table.tsx` | Ícones de editar/excluir na linha e confirmação de ação consequente (exclusão ou troca de permissão — `variante="padrao"` tira o vermelho quando não é destrutiva) |
+| `CampoMoeda` | `components/CampoMoeda.tsx` | Campo de dinheiro com os dígitos entrando pela direita, como no Pix: `589` → `5,89`. Vírgula e ponto são ignorados e o cursor fica no fim. **Só três campos o usam**: valor do litro, valor da despesa e custo da manutenção. Litros (decimal, até 3 casas) e toda quilometragem (inteira) seguem em `type="number"`: são quantidades, e a máscara transformaria 48,5 L em 0,485. ⚠️ Preço gravado com três casas (`5,899`) é mantido na correção se ninguém mexer nele. Conversão em `lib/moeda.ts` |
 | `FormDialog`, `SecaoCampos` | `components/Table.tsx` | **Todo cadastro/edição do painel** e as transições com campos (concluir manutenção, encerrar rota). `<dialog>` nativo — `showModal()` traz trava de foco, Escape e `::backdrop`; a tabela fica visível ao fundo. `largura` é 760 nos cadastros e 520 (o default) nas transições. `SecaoCampos` agrupa os campos por categoria e o `.dialog-grid` decide a largura de cada um — largura fixa no wrapper, não; `campo-largo` para quem ocupa a linha inteira |
-| `LogoMark`, `Wordmark` | `components/Logo.tsx` | Marca (versões clara e escura) |
+| `LogoMark`, `Wordmark` | `components/Logo.tsx` | Marca, em curvas (não depende da fonte) |
 | `icons.tsx` | — | Ícones SVG traçados, 24×24, `currentColor` |
 | `lib/format.ts` | — | Datas, CPF, quilometragem, moeda, iniciais, `paraInputDate` e `hojeInputDate` para `<input type="date">` |
 | `lib/rota.ts` | `/rotas`, `/minhas-rotas` | `statusDaRota` — o status derivado de `ativo` + `dataFim`, igual nas duas telas |
@@ -742,12 +753,12 @@ campos. Composto por `CampoEndereco` (×2), `MapaRota` e o resumo de distância/
 - ⚠️ **`color-scheme: light` no host, e não só no `:root`.** Com o sistema do usuário em modo
   escuro o widget troca para o tema escuro do Google — a lista de sugestões fica preta, e o
   `--gmp-mat-color-on-surface` que apontamos para `var(--color-text)` (quase preto) vira texto
-  preto sobre fundo preto. O painel é **só claro** (esta folha não tem nenhum bloco
-  `prefers-color-scheme`), então o `:root` declara `color-scheme: light` — o que também impede
-  o navegador de pintar calendário de `<input type="date">` e barras de rolagem com o esquema
-  do sistema. Mas **o `:root` sozinho não resolve o widget**: ele declara o próprio
-  `color-scheme` no `:host` dele, e declaração própria vence valor herdado, então a linha
-  precisa ser repetida em `.campo-endereco`. Foi um defeito relatado por um usuário com o
+  preto sobre fundo preto. O `:root` declara
+  `color-scheme: light` e o bloco do tema escuro, `dark` — o que também acerta o calendário de
+  `<input type="date">` e as barras de rolagem. Mas **o `:root` sozinho não resolve o widget**:
+  ele declara o próprio `color-scheme` no `:host` dele, e declaração própria vence valor
+  herdado, então `.campo-endereco` também precisa declarar o do **tema do app**, nunca o do
+  sistema. Foi um defeito relatado por um usuário com o
   Windows em modo escuro, invisível para quem desenvolve em modo claro.
 - **O shadow root é FECHADO**: não dá para inspecionar nem estilizar por dentro, só pelos
   `::part()` expostos e pelas variáveis `--gmp-mat-*`. ⚠️ Por dentro o campo é um trio
@@ -762,11 +773,11 @@ campos. Composto por `CampoEndereco` (×2), `MapaRota` e o resumo de distância/
 ## 9. O que ainda não existe
 
 - **Ordenação por coluna** — nenhuma tabela deixa clicar no cabeçalho para reordenar; a ordem é a que o servidor devolve. (**Paginação deixou de ser uma pendência**: toda listagem pagina desde 04/09/2026 — no cliente, via `usePaginacao`, exceto `/auditoria` e `/custos`, que já paginavam no servidor. Ver §8.)
-- **Biblioteca de gráfico**: não há nenhuma no `package.json`. O único gráfico do app, o `PainelCustoMensal` do dashboard, é feito com divs e altura em pixels — uma dependência nova não se paga por três barras empilhadas.
+- **Biblioteca de gráfico**: não há nenhuma no `package.json`. Os gráficos (`PainelCustoMensal`, `CustoDeManutencao`) são feitos com divs e altura em pixels — uma dependência nova não se paga por três barras empilhadas.
 - **Toasts globais**: erros e sucessos são exibidos no local da ação, não há notificação central.
 - **Tratamento específico de 429**: a mensagem do rate limit chega como erro comum.
 - ~~Cobertura de testes~~ — **resolvido em 12/11/2026**: 93,19% de linhas, com piso de 50% no CI (§11).
-- Sino de notificações e os links do rodapé/termos de uso são placeholders.
+- Os links do rodapé/termos de uso são placeholders.
 - A landing usa dados fictícios no mock do painel — nada ali reflete a base real.
 - **Cancelar manutenção**: a API ainda não expõe `POST /manutencao/{id}/cancelar`, então descartar um agendamento passa pelo DELETE (Admin, Supervisor) e o filtro "Cancelada" nem é oferecido.
 - **Atualizar só a quilometragem do veículo**: não há `PATCH` dedicado. O odômetro sobe pelo `PUT /veiculo/{id}` completo, pela conclusão de uma manutenção e — desde a RN10 — pela abertura e pelo encerramento de rotas, que é o caminho do dia a dia e o que finalmente alimenta os alertas de atraso.
@@ -774,7 +785,8 @@ campos. Composto por `CampoEndereco` (×2), `MapaRota` e o resumo de distância/
 - **Corrigir o cadastro de outra pessoa**: não existe, nem para o Admin. `/perfil` (§5.11) é autoatendimento — se alguém precisa de correção e não consegue entrar, o caminho é reenviar convite ou solicitação formal ao controlador.
 - **Trocar o próprio e-mail**: fora do escopo de `/perfil`. É a chave de login e exigiria reverificação, além de mexer em convite e refresh token.
 - **Purga da trilha de auditoria**: a política é de **12 meses**, mas a rotina que apaga não existe — hoje nada é expurgado. Limitação declarada, não esquecida.
-- **Tela do motorista em celular**: `/minhas-rotas` usa o mesmo `AppLayout` do painel, com sidebar — funciona, mas não é um layout mobile de verdade, que é o contexto natural de uso. É a próxima coisa a fazer pelo motorista.
+- **Tela do motorista em celular**: `/minhas-rotas` usa o `AppLayout` do painel, com o menu em gaveta. Funciona, mas não é um fluxo desenhado para o celular, que é o contexto natural de uso.
+- **Filtro por "atrasada" e ordem por urgência na API**: a fila é montada no cliente sobre 100 pendentes (§5.1). Se uma frota real passar disso com frequência, vale um parâmetro em `GET /manutencao`.
 
 ---
 
@@ -830,7 +842,7 @@ Não há `vitest.config.ts` separado: o Vitest reaproveita a config do Vite (plu
 
 ### 11.2 Os arquivos de `src/test/`
 
-- **`setup.ts`** — importa `@testing-library/jest-dom/vitest` (matchers como `toBeInTheDocument`, `toHaveValue`); `beforeAll` sobe o servidor MSW com `onUnhandledFrame: 'error'`; `afterEach` faz `cleanup()` do Testing Library, `resetHandlers()` do MSW e `localStorage.clear()`; `afterAll` fecha o servidor. O `cleanup` é explícito porque não há `globals: true` — sem ele o Testing Library não se registra sozinho. ⚠️ Também faz o **polyfill de `HTMLDialogElement.showModal`/`close`**: o jsdom não os implementa, e todo formulário do app é um `<dialog>` aberto por eles (`FormDialog`, `ConfirmDialog`). O polyfill só põe/tira o atributo `open` e dispara `close` — trava de foco e `::backdrop` não existem em jsdom.
+- **`setup.ts`** — importa `@testing-library/jest-dom/vitest` (matchers como `toBeInTheDocument`, `toHaveValue`); `beforeAll` sobe o servidor MSW com `onUnhandledFrame: 'error'`; `afterEach` faz `cleanup()` do Testing Library, `resetHandlers()` do MSW, `localStorage.clear()` e remove o `data-tema` do `<html>`; `afterAll` fecha o servidor. O `cleanup` é explícito porque não há `globals: true` — sem ele o Testing Library não se registra sozinho. ⚠️ Também faz o **polyfill de `HTMLDialogElement.showModal`/`close`**: o jsdom não os implementa, e todo formulário do app é um `<dialog>` aberto por eles (`FormDialog`, `ConfirmDialog`). O polyfill só põe/tira o atributo `open` e dispara `close` — trava de foco e `::backdrop` não existem em jsdom.
 - **`renderizar.tsx`, opções de navegação** — `rota` aceita também `{ pathname, state }`, para simular quem chega por redirecionamento (`state.from` do `RequireAuth`), e `roteador: false` dispensa o `MemoryRouter` — é como se testa o `App`, que traz o próprio `BrowserRouter` (a URL inicial vai por `window.history.pushState` antes do render).
 - **`RotaAtual.tsx`** — sonda de navegação: posta como `<Route path="*" element={<RotaAtual />} />` ao lado da tela, mostra num `role="status"` (nome "Rota atual") para onde ela mandou o usuário e a origem de `state.from`. É como os testes conferem "vai para `rotaInicial(role)`" sem montar as telas de destino.
 - **`capturar.ts`** — `capturar(metodo, caminho, responder?)` registra um handler e devolve o **array das chamadas recebidas**, cada uma com `url`, `params` (a query já como objeto) e `corpo` (o JSON já lido). É como os testes de tela conferem o que foi enviado: `expect(criar[0].corpo).not.toHaveProperty('valor')`, `expect(lista.at(-1)?.params).toMatchObject({ pagina: '2' })`. `responderJson(dados)` e `responderErro(status, erros)` montam as respostas com o envelope.
@@ -839,7 +851,7 @@ Não há `vitest.config.ts` separado: o Vitest reaproveita a config do Vite (plu
 - **`googleMapsFalso.ts`** + **`mapaFalso.tsx`** — substitutos de `lib/googleMaps`, `CampoEndereco` e `MapaRota` para `vi.mock` (receita no topo do primeiro). `mapaDisponivel: false` tira o `APIProvider` e o SDK de cena; o `CampoEndereco` falso é um input com o botão "Escolher sugestão para Partida/Chegada", que entrega os `PONTOS_FALSOS`. O resto do `TrajetoRota` roda de verdade contra o MSW. São dois arquivos porque misturar componente e constante dispara o `only-export-components` do oxlint.
 - **`renderizar.tsx`** — `renderizar(ui, { rota, papel })` envolve o componente num `QueryClientProvider` com um **`QueryClient` novo por chamada** (queries e mutations com `retry: false`, para um erro aparecer na primeira tentativa) e num `MemoryRouter` com `initialEntries={[rota]}`. Com `papel`, grava a sessão pelo **próprio `tokenStorage.setSession`**, com uma `SessaoResponse` da fábrica — o `useSession` a lê como leria depois de um login. Devolve o resultado do `render` mais `user` (`userEvent.setup()`) e o `queryClient`.
 - **`fabricas.ts`** — `fabricarVeiculo`, `fabricarRota`, `fabricarManutencao`, `fabricarAbastecimento`, `fabricarDespesa`, `fabricarUsuario`, `fabricarMotorista`, `fabricarSessao`, `fabricarResumo` (`{ quantidade, valorTotal }` dos rodapés), `fabricarPerfil`, `fabricarLogAuditoria`, as de custo (`fabricarResumoCustos` — com o `total` somado das três origens, como no servidor —, `fabricarCustoPorVeiculo`, `fabricarCustoPorMes`, `fabricarLancamentoCusto`) e as dos catálogos (`fabricarTipoCombustivel`, `fabricarPosto`, `fabricarTipoManutencao`, `fabricarTipoDespesa`). Cada uma devolve o `*Response` completo de `types.ts` e aceita `Partial` para sobrescrever só o que o teste precisa; o id é sequencial por arquivo de teste. Os envelopes: `envelope(dados)` (sucesso), `envelopeDeErro(erros)` (o formato de um 422) e `paginado(itens, pagina, tamanhoPagina, total)` para as seis listas que devolvem `ResultadoPaginado<T>` — o `total` explícito simula uma página de uma lista maior, que é o que faz o rodapé de `Paginacao` aparecer. O `valor` do abastecimento é derivado de `litros × valorLitro`, como no servidor.
-- **`servidor.ts`** — `setupServer` com os handlers padrão dos catálogos que várias telas pedem: `GET /veiculo`, `/motorista`, `/tipocombustivel`, `/posto`, `/tipomanutencao` e `/tipodespesa`. Os quatro catálogos respeitam `?apenasAtivos=true` (o `catalogoPadrao` tem um item inativo em combustível e em posto, para o filtro ser observável). Exporta também `API` (a base URL) e o `catalogoPadrao`, para o teste conferir o que a tela mostra.
+- **`servidor.ts`** — `setupServer` com os handlers padrão dos catálogos que várias telas pedem: `GET /veiculo`, `/motorista`, `/tipocombustivel`, `/posto`, `/tipomanutencao` e `/tipodespesa`, mais `/manutencao` (vazia) e `/manutencao/resumo` (zerado), que o menu e a fila pedem em quase toda tela. Os quatro catálogos respeitam `?apenasAtivos=true` (o `catalogoPadrao` tem um item inativo em combustível e em posto, para o filtro ser observável). Exporta também `API` (a base URL) e o `catalogoPadrao`, para o teste conferir o que a tela mostra.
 
 ### 11.3 Regras ao escrever um teste
 

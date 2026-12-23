@@ -15,7 +15,7 @@ import { ChevronDownIcon, ChevronRightIcon } from '../components/icons'
 import { formatDateTime } from '../lib/format'
 import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 /** Rótulos legíveis para o vocabulário fechado da API (§ Auditoria do contexto). */
 const ROTULO_ENTIDADE: Record<EntidadeAuditada, string> = {
@@ -117,7 +117,7 @@ function LinhaAuditoria({
         <td>
           <div>{log.usuarioNome}</div>
           {/* O papel é o do momento da ação, não o atual — vem gravado na linha. */}
-          <div className="text-[11px] uppercase" style={{ letterSpacing: '0.06em', color: mutedText }}>
+          <div className="text-sm" style={{ color: mutedText }}>
             {log.usuarioRole}
           </div>
         </td>
@@ -128,7 +128,7 @@ function LinhaAuditoria({
           {ROTULO_ENTIDADE[log.entidade]}
           {log.entidadeId != null && <span style={{ color: mutedText }}> #{log.entidadeId}</span>}
         </td>
-        <td>{log.descricao}</td>
+        <td className="celula-endereco">{log.descricao}</td>
       </tr>
 
       {aberta && (
@@ -137,7 +137,7 @@ function LinhaAuditoria({
           <td colSpan={5} style={{ background: 'var(--color-surface)' }}>
             <div className="flex flex-col gap-1 py-1">
               {log.alteracoes.map((alteracao, i) => (
-                <div key={`${log.id}-${i}`} className="text-[13px]">
+                <div key={`${log.id}-${i}`} className="text-sm">
                   <strong>{alteracao.campo}</strong>{' '}
                   <span style={{ color: mutedText }}>{formatarValor(alteracao.de)}</span>
                   <span style={{ color: mutedText }}> → </span>
@@ -145,7 +145,7 @@ function LinhaAuditoria({
                 </div>
               ))}
               {log.ipOrigem && (
-                <div className="mt-1 text-[12px]" style={{ color: mutedText }}>
+                <div className="mt-1 text-sm" style={{ color: mutedText }}>
                   Origem: {log.ipOrigem}
                 </div>
               )}
@@ -225,7 +225,6 @@ export function AuditoriaPage() {
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ borderRadius: 0 }}
             onClick={() => auditoriaQuery.refetch()}
             disabled={auditoriaQuery.isFetching}
           >
@@ -234,13 +233,12 @@ export function AuditoriaPage() {
         }
       />
 
-      <div className="mb-5 flex flex-wrap items-end gap-4">
+      <div className="card card-solto card-filtros">
         <div className="field w-[190px]">
           <label htmlFor="filtroEntidade">O que</label>
           <select
             id="filtroEntidade"
             className="input"
-            style={{ borderRadius: 0 }}
             value={filtroEntidade}
             onChange={(e) => {
               setFiltroEntidade(e.target.value)
@@ -261,7 +259,6 @@ export function AuditoriaPage() {
           <select
             id="filtroAcao"
             className="input"
-            style={{ borderRadius: 0 }}
             value={filtroAcao}
             onChange={(e) => {
               setFiltroAcao(e.target.value)
@@ -282,7 +279,6 @@ export function AuditoriaPage() {
           <select
             id="filtroUsuario"
             className="input"
-            style={{ borderRadius: 0 }}
             value={filtroUsuario}
             onChange={(e) => {
               setFiltroUsuario(e.target.value)
@@ -311,7 +307,6 @@ export function AuditoriaPage() {
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ borderRadius: 0, padding: '10px 18px' }}
             onClick={limparFiltros}
           >
             Limpar filtros
@@ -319,7 +314,7 @@ export function AuditoriaPage() {
         )}
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>

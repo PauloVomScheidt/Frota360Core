@@ -16,6 +16,7 @@ import type {
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
 import { AppLayout, PageHeader } from '../components/AppLayout'
+import { CampoMoeda } from '../components/CampoMoeda'
 import {
   ConfirmDialog,
   FiltroPeriodo,
@@ -25,11 +26,12 @@ import {
   SecaoCampos,
   TableStates,
 } from '../components/Table'
+import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
 import { formatDate, formatMoeda, hojeInputDate, paraInputDate } from '../lib/format'
 import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = {
   veiculoId: '',
@@ -65,6 +67,8 @@ function DespesaFormulario({
   tipos: TipoDespesaResponse[]
   motoristas: MotoristaResponse[]
 }) {
+  const exigeMotorista = tipos.find((t) => String(t.id) === form.tipoDespesaId)?.exigeMotorista ?? false
+
   return (
     <FormDialog
       titulo={editando ? 'Corrigir despesa' : 'Nova despesa'}
@@ -119,14 +123,15 @@ function DespesaFormulario({
         </div>
 
         <div className="field">
-          <label htmlFor="motoristaDespesa">Motorista (opcional)</label>
+          <label htmlFor="motoristaDespesa">{exigeMotorista ? 'Motorista' : 'Motorista (opcional)'}</label>
           <select
             id="motoristaDespesa"
             className="input"
+            required={exigeMotorista}
             value={form.motoristaId}
             onChange={(e) => onFormChange({ ...form, motoristaId: e.target.value })}
           >
-            <option value="">Não atribuída</option>
+            <option value="">{exigeMotorista ? 'Selecione…' : 'Não atribuída'}</option>
             {motoristas.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.nome}
@@ -135,29 +140,23 @@ function DespesaFormulario({
           </select>
         </div>
 
-        <p className="campo-largo m-0 text-[13px]" style={{ color: mutedText }}>
-          O motorista é opcional: multa tem dono, IPVA e seguro não. O seletor de tipo mostra só os
-          ativos — inative um tipo em{' '}
-          <strong style={{ color: 'var(--color-text)' }}>Tipos de despesa</strong> para tirá-lo
-          daqui sem apagar o histórico.
+        <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
+          {exigeMotorista
+            ? 'Este tipo exige o motorista responsável.'
+            : 'O motorista é opcional para este tipo de despesa.'}{' '}
+          Em <strong style={{ color: 'var(--color-text)' }}>Tipos de despesa</strong> se define quais
+          tipos o exigem e quais aparecem no seletor.
         </p>
       </SecaoCampos>
 
       <SecaoCampos titulo="Lançamento">
-        <div className="field">
-          <label htmlFor="valorDespesa">Valor (R$)</label>
-          <input
-            id="valorDespesa"
-            className="input"
-            type="number"
-            min="0.01"
-            step="0.01"
-            required
-            placeholder="0,00"
-            value={form.valor}
-            onChange={(e) => onFormChange({ ...form, valor: e.target.value })}
-          />
-        </div>
+        <CampoMoeda
+          id="valorDespesa"
+          rotulo="Valor (R$)"
+          required
+          valor={form.valor}
+          onChange={(valor) => onFormChange({ ...form, valor })}
+        />
 
         <div className="field">
           <label htmlFor="dataDespesa">Data</label>
@@ -219,13 +218,12 @@ function FiltrosDespesa({
   onLimpar: () => void
 }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-4">
+    <div className="card card-solto card-filtros">
       <div className="field w-[220px]">
         <label htmlFor="filtroVeiculoDespesa">Veículo</label>
         <select
           id="filtroVeiculoDespesa"
           className="input"
-          style={{ borderRadius: 0 }}
           value={filtroVeiculo}
           onChange={(e) => onFiltroVeiculoChange(e.target.value)}
         >
@@ -243,7 +241,6 @@ function FiltrosDespesa({
         <select
           id="filtroTipoDespesa"
           className="input"
-          style={{ borderRadius: 0 }}
           value={filtroTipo}
           onChange={(e) => onFiltroTipoChange(e.target.value)}
         >
@@ -261,7 +258,6 @@ function FiltrosDespesa({
         <select
           id="filtroMotoristaDespesa"
           className="input"
-          style={{ borderRadius: 0 }}
           value={filtroMotorista}
           onChange={(e) => onFiltroMotoristaChange(e.target.value)}
         >
@@ -280,7 +276,6 @@ function FiltrosDespesa({
         <button
           type="button"
           className="btn btn-secondary"
-          style={{ borderRadius: 0, padding: '10px 18px' }}
           onClick={onLimpar}
         >
           Limpar filtros
@@ -448,6 +443,10 @@ export function DespesasPage() {
   // Sem tipo cadastrado não há o que selecionar — o aviso evita o 422 sem explicação.
   const semTipos = tiposQuery.isSuccess && tipos.length === 0
 
+  useAcaoDeNavegacao((acao) => {
+    if (acao.tipo === 'lancar' && podeLancar) abrirCadastro()
+  })
+
   return (
     <AppLayout>
       <PageHeader
@@ -468,14 +467,12 @@ export function DespesasPage() {
       />
 
       {semTipos && (
-        <p className="mb-4">
-          <span className="tag tag-warning">
-            Nenhum tipo de despesa ativo — cadastre um em "Tipos de despesa" antes de lançar.
-          </span>
+        <p className="aviso">
+          Nenhum tipo de despesa ativo — cadastre um em "Tipos de despesa" antes de lançar.
         </p>
       )}
 
-      {aberto && podeLancar && (
+      {aberto && podeLancar && (editando || !semTipos) && (
         <DespesaFormulario
           editando={editando}
           form={form}
@@ -518,7 +515,7 @@ export function DespesasPage() {
         onLimpar={limparFiltros}
       />
 
-      <div className="overflow-x-auto">
+      <div className="card card-solto card-rolavel">
         <table className="table">
           <thead>
             <tr>
@@ -550,7 +547,7 @@ export function DespesasPage() {
                 <td>{formatDate(d.dataDespesa)}</td>
                 <td className="font-semibold">
                   {d.veiculoPlaca}
-                  <div className="text-xs font-normal" style={{ color: mutedText }}>
+                  <div className="text-sm font-normal" style={{ color: mutedText }}>
                     {d.veiculoNome}
                   </div>
                 </td>

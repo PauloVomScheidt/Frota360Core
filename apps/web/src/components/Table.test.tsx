@@ -175,7 +175,7 @@ describe('FormDialog e SecaoCampos', () => {
 })
 
 describe('PainelDialog', () => {
-  it('só mostra conteúdo, e "Fechar" é a única ação', async () => {
+  it('só mostra conteúdo: "Fechar" e o X fazem a mesma coisa', async () => {
     const onFechar = vi.fn()
     render(
       <PainelDialog titulo="Lançamentos — ABC1D01" descricao="No recorte atual." onFechar={onFechar}>
@@ -183,9 +183,11 @@ describe('PainelDialog', () => {
       </PainelDialog>,
     )
     const dialogo = screen.getByRole('dialog', { name: 'Lançamentos — ABC1D01' })
-    expect(within(dialogo).getAllByRole('button')).toHaveLength(1)
+    expect(within(dialogo).getAllByRole('button')).toHaveLength(2)
     await userEvent.click(within(dialogo).getByRole('button', { name: 'Fechar' }))
-    expect(onFechar).toHaveBeenCalledOnce()
+    expect(onFechar).toHaveBeenCalledTimes(1)
+    await userEvent.click(within(dialogo).getByRole('button', { name: 'Fechar janela' }))
+    expect(onFechar).toHaveBeenCalledTimes(2)
   })
 })
 

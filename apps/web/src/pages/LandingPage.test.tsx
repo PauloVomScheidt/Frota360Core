@@ -1,4 +1,4 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderizar } from '../test/renderizar'
 import { LandingPage } from './LandingPage'
@@ -65,7 +65,7 @@ describe('LandingPage', () => {
     await user.type(screen.getByRole('textbox', { name: 'E-mail de trabalho' }), 'maria@lima.com.br')
     const frota = screen.getByRole('combobox', { name: 'Tamanho da frota' })
     await user.selectOptions(frota, within(frota).getAllByRole('option')[1])
-    await user.click(screen.getByRole('button', { name: 'Quero ver o painel' }))
+    await user.click(screen.getByRole('button', { name: 'Ver com a minha frota' }))
 
     expect(location.href).toMatch(/^mailto:/)
     const corpo = decodeURIComponent(location.href.split('&body=')[1])
@@ -76,7 +76,33 @@ describe('LandingPage', () => {
     expect(screen.getByRole('link', { name: 'chame no WhatsApp' })).toBeInTheDocument()
   })
 
-  it('as faixas aparecem conforme entram na tela, e cada uma só é observada até aparecer', () => {
+  it('rodar o veículo na demonstração reordena a fila e muda o aviso', () => {
+    renderizar(<LandingPage />)
+    const km = screen.getByRole('slider', { name: 'Arraste para rodar o veículo' })
+    const veiculos = () =>
+      screen.getAllByText(/^(Caminhão Baú 1|Fiorino 2|Van de entregas|Truck Refrigerado)$/).filter((e) => e.closest('.lp-demo-linha')).map((e) => e.textContent)
+
+    expect(veiculos()[0]).toBe('Caminhão Baú 1')
+    expect(screen.getByText('Hora de agendar')).toBeInTheDocument()
+
+    fireEvent.change(km, { target: { value: '50800' } })
+    expect(veiculos()).toEqual(['Fiorino 2', 'Van de entregas', 'Caminhão Baú 1', 'Truck Refrigerado'])
+    expect(screen.getByText('Em dia')).toBeInTheDocument()
+
+    fireEvent.change(km, { target: { value: '52400' } })
+    expect(screen.getByText('Passou do ponto')).toBeInTheDocument()
+    expect(screen.getByText('400 km em atraso')).toBeInTheDocument()
+  })
+
+  it('a matriz diz que Supervisor exclui e que o Motorista só mexe no que é dele', () => {
+    renderizar(<LandingPage />)
+    const celulas = (acao: string) =>
+      within(screen.getByRole('row', { name: new RegExp(`^${acao}`) })).getAllByRole('cell').map((c) => c.textContent)
+    expect(celulas('Excluir registros')).toEqual(['Sim', 'Sim', 'Não', 'Não'])
+    expect(celulas('Abrir e encerrar rotas')).toEqual(['Sim', 'Sim', 'Sim', 'Só as suas'])
+  })
+
+  it('as seções aparecem conforme entram na tela, e cada uma só é observada até aparecer', () => {
     preferirMenosMovimento(false)
     const io = instalarObservador()
     renderizar(<LandingPage />)

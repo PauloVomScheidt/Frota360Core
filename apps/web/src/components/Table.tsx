@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { mensagensDeErro } from '../api/errors'
 import { ErrorList } from './AppLayout'
-import { PencilIcon, TrashIcon } from './icons'
+import { PencilIcon, TrashIcon, XIcon } from './icons'
 import {
   erroDoIntervalo,
   filtroDePeriodo,
@@ -12,7 +12,7 @@ import {
 } from '../lib/periodo'
 import { TAMANHOS_PAGINA, type TamanhoPagina } from '../lib/paginacao'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
 /**
  * Abre o `<dialog>` nativo assim que ele é montado (todo diálogo da aplicação já nasce
@@ -40,6 +40,24 @@ function useAbrirModalAoMontar(ref: React.RefObject<HTMLDialogElement | null>) {
       .querySelector<HTMLElement>('input:not([tabindex="-1"]), select, textarea')
       ?.focus()
   }, [ref])
+}
+
+/**
+ * O X do canto. Vem por último no DOM de propósito: `showModal()` foca o primeiro elemento
+ * focável, e ele precisa continuar sendo o primeiro campo do formulário.
+ */
+function BotaoFecharDialogo({ onFechar, disabled }: { onFechar: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      className="btn btn-icon dialog-fechar"
+      aria-label="Fechar janela"
+      onClick={onFechar}
+      disabled={disabled}
+    >
+      <XIcon size={20} />
+    </button>
+  )
 }
 
 /** Linha de carregando / erro / vazio dentro de um tbody. */
@@ -113,7 +131,6 @@ export function RowActions({
         <button
           type="button"
           className="btn btn-icon"
-          style={{ borderRadius: 0 }}
           onClick={onEditar}
           title={`Editar ${descricao}`}
           aria-label={`Editar ${descricao}`}
@@ -125,7 +142,6 @@ export function RowActions({
         <button
           type="button"
           className="btn btn-icon btn-icon-danger"
-          style={{ borderRadius: 0 }}
           onClick={onExcluir}
           title={`Excluir ${descricao}`}
           aria-label={`Excluir ${descricao}`}
@@ -184,17 +200,18 @@ export function ConfirmDialog({
       // com dois caminhos totalmente acessíveis por teclado: Escape e o botão abaixo.
       onClose={onCancelar}
     >
-      <h3 id="dialog-titulo" className="dialog-title">
-        {titulo}
-      </h3>
-      <p className="dialog-body">{mensagem}</p>
+      <div>
+        <h2 id="dialog-titulo" className="dialog-title">
+          {titulo}
+        </h2>
+        <p className="dialog-body">{mensagem}</p>
+      </div>
       <ErrorList mensagens={erros} />
       <div className="dialog-actions">
         {/* O foco inicial fica em Cancelar: Enter reflexo não pode excluir. */}
         <button
           type="button"
           className="btn btn-secondary"
-          style={{ borderRadius: 0, padding: '10px 18px' }}
           onClick={onCancelar}
           disabled={pending}
           autoFocus
@@ -204,7 +221,6 @@ export function ConfirmDialog({
         <button
           type="button"
           className={variante === 'perigo' ? 'btn btn-danger' : 'btn btn-primary'}
-          style={{ borderRadius: 0, padding: '10px 18px' }}
           onClick={onConfirmar}
           disabled={pending}
         >
@@ -267,10 +283,12 @@ export function FormDialog({
           layout em coluna com gap é do .dialog no pai, e os filhos precisam continuar
           participando dele como se estivessem soltos ali. */}
       <form onSubmit={onSubmit} style={{ display: 'contents' }}>
-        <h3 id="form-dialog-titulo" className="dialog-title">
-          {titulo}
-        </h3>
-        {descricao && <p className="dialog-body">{descricao}</p>}
+        <div className="dialog-cabecalho">
+          <h2 id="form-dialog-titulo" className="dialog-title">
+            {titulo}
+          </h2>
+          {descricao && <p className="dialog-body">{descricao}</p>}
+        </div>
         {/* Só os campos rolam: título e ações continuam à vista num formulário longo. */}
         <div className="dialog-corpo">{children}</div>
         <ErrorList mensagens={erros} />
@@ -278,7 +296,6 @@ export function FormDialog({
           <button
             type="button"
             className="btn btn-secondary"
-            style={{ padding: '10px 18px' }}
             onClick={onCancelar}
             disabled={pending}
           >
@@ -287,13 +304,13 @@ export function FormDialog({
           <button
             type="submit"
             className="btn btn-primary"
-            style={{ padding: '10px 18px' }}
             disabled={pending}
           >
             {pending ? textoPendente : textoConfirmar}
           </button>
         </div>
       </form>
+      <BotaoFecharDialogo onFechar={onCancelar} disabled={pending} />
     </dialog>
   )
 }
@@ -310,7 +327,7 @@ export function FormDialog({
 export function SecaoCampos({ titulo, children }: { titulo?: string; children: ReactNode }) {
   return (
     <section>
-      {titulo && <h4 className="dialog-secao-titulo">{titulo}</h4>}
+      {titulo && <h3 className="dialog-secao-titulo">{titulo}</h3>}
       <div className="dialog-grid">{children}</div>
     </section>
   )
@@ -329,12 +346,14 @@ export function PainelDialog({
   titulo,
   descricao,
   largura = 760,
+  rodape,
   onFechar,
   children,
 }: {
   titulo: string
   descricao?: ReactNode
   largura?: number
+  rodape?: ReactNode
   onFechar: () => void
   children: ReactNode
 }) {
@@ -351,21 +370,20 @@ export function PainelDialog({
       // ConfirmDialog para o motivo.
       onClose={onFechar}
     >
-      <h3 id="painel-dialog-titulo" className="dialog-title">
-        {titulo}
-      </h3>
-      {descricao && <p className="dialog-body">{descricao}</p>}
+      <div className="dialog-cabecalho">
+        <h2 id="painel-dialog-titulo" className="dialog-title">
+          {titulo}
+        </h2>
+        {descricao && <p className="dialog-body">{descricao}</p>}
+      </div>
       <div className="dialog-corpo">{children}</div>
       <div className="dialog-actions">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          style={{ padding: '10px 18px' }}
-          onClick={onFechar}
-        >
+        {rodape && <div className="dialog-rodape">{rodape}</div>}
+        <button type="button" className="btn btn-primary" onClick={onFechar}>
           Fechar
         </button>
       </div>
+      <BotaoFecharDialogo onFechar={onFechar} />
     </dialog>
   )
 }
@@ -404,16 +422,14 @@ export function Paginacao({
 
   return (
     <div
-      className="mt-4 flex flex-wrap items-center justify-between gap-4 py-3"
-      style={{ borderTop: '1px solid var(--color-divider)' }}
+      className="flex flex-wrap items-center justify-between gap-4"
     >
       <div className="flex items-center gap-3">
         {onMudarTamanho && (
-          <label className="flex items-center gap-2 text-[13px]" style={{ color: mutedText }}>
+          <label className="flex items-center gap-2 text-sm" style={{ color: mutedText }}>
             Itens por página
             <select
-              className="input"
-              style={{ width: 'auto', minHeight: 32, padding: '4px 8px' }}
+              className="input input-compacto"
               value={tamanhoPagina}
               onChange={(e) => onMudarTamanho(Number(e.target.value) as TamanhoPagina)}
             >
@@ -425,27 +441,25 @@ export function Paginacao({
             </select>
           </label>
         )}
-        <span className="text-[13px]" style={{ color: mutedText }}>
+        <span className="text-sm" style={{ color: mutedText }}>
           {primeiro}–{ultimo} de {total}
         </span>
       </div>
       <div className="flex items-center gap-2">
         <button
           type="button"
-          className="btn btn-secondary"
-          style={{ padding: '6px 14px' }}
+          className="btn btn-secondary btn-p"
           onClick={() => onMudar(pagina - 1)}
           disabled={pagina <= 1 || pending}
         >
           Anterior
         </button>
-        <span className="text-[13px]" style={{ color: mutedText }}>
+        <span className="text-sm" style={{ color: mutedText }}>
           {pagina} / {totalPaginas}
         </span>
         <button
           type="button"
-          className="btn btn-secondary"
-          style={{ padding: '6px 14px' }}
+          className="btn btn-secondary btn-p"
           onClick={() => onMudar(pagina + 1)}
           disabled={pagina >= totalPaginas || pending}
         >
@@ -504,7 +518,6 @@ export function FiltroPeriodo({
         <select
           id={id}
           className="input"
-          style={{ borderRadius: 0 }}
           value={valor.periodo}
           onChange={(e) => escolher(e.target.value as Periodo)}
         >
@@ -547,7 +560,7 @@ export function FiltroPeriodo({
             <span
               id={`${id}Erro`}
               role="alert"
-              className="absolute top-full left-0 mt-1 text-xs whitespace-nowrap"
+              className="absolute top-full left-0 mt-1 text-sm whitespace-nowrap"
               style={{ color: 'var(--color-danger)' }}
             >
               {erro}

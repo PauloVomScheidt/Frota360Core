@@ -9,6 +9,7 @@ import {
   preencherMeses,
   ROTULO_ORIGEM,
   rotuloDoMes,
+  mediaDosMesesFechados,
   SERIES_CUSTO,
 } from './custo'
 
@@ -128,12 +129,8 @@ describe('SERIES_CUSTO', () => {
     expect(SERIES_CUSTO.map((s) => s.valor(m))).toEqual([100, 50, 25])
   })
 
-  it('usa os degraus 500/400/300 do acento, não as cores de situação', () => {
-    expect(SERIES_CUSTO.map((s) => s.cor)).toEqual([
-      'var(--color-accent-500)',
-      'var(--color-accent-400)',
-      'var(--color-accent-300)',
-    ])
+  it('usa os tokens próprios de gráfico, não as cores de situação', () => {
+    expect(SERIES_CUSTO.map((s) => s.cor)).toEqual(['var(--grafico-1)', 'var(--grafico-2)', 'var(--grafico-3)'])
   })
 })
 
@@ -151,5 +148,16 @@ describe('percentual', () => {
     [100, 100, '100%'],
   ])('%s de %s → %s', (parte, total, esperado) => {
     expect(percentual(parte, total)).toBe(esperado)
+  })
+})
+
+describe('mediaDosMesesFechados', () => {
+  it('deixa de fora o último mês, que ainda está em andamento, e os meses sem lançamento', () => {
+    const meses = [mes(2026, 8, 1000), mes(2026, 9), mes(2026, 10, 3000), mes(2026, 11, 90)]
+    expect(mediaDosMesesFechados(meses)).toBe(2000)
+  })
+
+  it('com um só mês fechado com lançamento não há média a mostrar', () => {
+    expect(mediaDosMesesFechados([mes(2026, 10, 3000), mes(2026, 11, 90)])).toBeNull()
   })
 })

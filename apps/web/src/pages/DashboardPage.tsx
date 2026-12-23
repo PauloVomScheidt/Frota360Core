@@ -1,279 +1,228 @@
-import type { ReactNode } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { custosApi } from '../api/custos'
-import { manutencoesApi } from '../api/manutencoes'
 import { rotasApi } from '../api/rotas'
 import { veiculosApi } from '../api/veiculos'
-import type {
-  CustoPorVeiculoResponse,
-  ManutencaoResponse,
-  ResumoCustosResponse,
-  ResumoManutencoes,
-  RotaResponse,
-} from '../api/types'
-import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
+import type { ManutencaoResponse, RotaResponse, VeiculoResponse } from '../api/types'
+import { pode } from '../auth/permissions'
+import { useSession } from '../auth/useSession'
+import { AppLayout, PageHeader } from '../components/AppLayout'
+import {
+  BarraDeComposicao,
+  Bloco,
+  ColunaDoResumo,
+  FiltroPilulas,
+  IdentidadeDoVeiculo,
+  QuantoFalta,
+  RankingDeCusto,
+} from '../components/Blocos'
 import { PainelCustoMensal } from '../components/PainelCustoMensal'
 import { TableStates } from '../components/Table'
-import { DinheiroIcon, FuelIcon, RouteIcon, TruckIcon, WrenchIcon } from '../components/icons'
+import type { AcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import {
-  formatDate,
-  formatDistancia,
-  formatDuracao,
-  formatKm,
-  formatMoeda,
-  formatMoedaCompacta,
-} from '../lib/format'
-import { formatConsumo, formatCustoPorKm, preencherMeses } from '../lib/custo'
-import { FAIXA_AVISO, textoKmRestantes } from '../lib/manutencao'
-import { mesAteHoje, mesmoPeriodoDoMesPassado, ultimosMeses, type Intervalo } from '../lib/periodo'
+  corDaVariacao,
+  formatConsumo,
+  formatCustoPorKm,
+  formatVariacao,
+  preencherMeses,
+  variacaoPercentual,
+} from '../lib/custo'
+import { useFilaDeManutencao } from '../lib/filaDeManutencao'
+import { formatDate, formatDistancia, formatDuracao, formatKm, formatMoeda, formatMoedaInteira } from '../lib/format'
+import { FAIXA_AVISO, situacaoDaPendente, vencemNoMeioDaRota, type SituacaoPendente } from '../lib/manutencao'
+import { mesAteHoje, mesmoPeriodoDoMesPassado, rotuloDoTrecho, ultimosMeses } from '../lib/periodo'
 import { DIAS_ALERTA_ROTA_ABERTA, diasEmAberto } from '../lib/rota'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
+const mutedText = 'var(--color-text-muted)'
 
-const MAXIMO_ROTAS_EM_ANDAMENTO = 5
-const MAXIMO_RANKING = 5
+const MAXIMO_LINHAS = 5
 
-interface Kpi {
-  label: string
-  value: ReactNode
-  detail: string
-  icon: ReactNode
-  title?: string
-  cor?: string
+type FiltroDaFila = 'todas' | SituacaoPendente
+
+function nomeDoMesCorrente(data: Date): string {
+  const nome = data.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
+  return nome.charAt(0).toUpperCase() + nome.slice(1)
 }
 
-interface Pendencia {
-  chave: string
-  tom: 'danger' | 'warning'
-  rotulo: string
-  titulo: string
-  contexto: string
-  detalhe: string
-  destino: string
-  acao: string
-}
-
-function nomeDoMes(data: Date, comAno = false): string {
-  return data.toLocaleDateString('pt-BR', comAno ? { month: 'long', year: 'numeric' } : { month: 'long' })
-}
-
-function variacaoDoCusto(atual: ResumoCustosResponse, anterior: ResumoCustosResponse, comparacao: Intervalo): string {
-  const [ano, mes, dia] = comparacao.ate.split('-').map(Number)
-  const periodo = `1 a ${dia} de ${nomeDoMes(new Date(ano, mes - 1, 1))}`
-
-  if (anterior.total <= 0) return atual.total > 0 ? `nada lançado de ${periodo}` : 'nenhum lançamento no mês'
-
-  const percentual = ((atual.total - anterior.total) / anterior.total) * 100
-  const sinal = percentual >= 0 ? '+' : '−'
-  return `${sinal}${Math.abs(percentual).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% vs. ${periodo}`
-}
-
-function plural(quantidade: number, singular: string, pluralizado: string): string {
-  return `${quantidade} ${quantidade === 1 ? singular : pluralizado}`
-}
-
-function detalheDaManutencao(m: ManutencaoResponse): string {
-  if (!m.atrasada) return textoKmRestantes(m.kmRestantes) ?? ''
-  if (m.kmRestantes != null && m.kmRestantes < 0) return textoKmRestantes(m.kmRestantes) ?? ''
-  if (m.kmRestantes === 0) return 'chegou ao km previsto'
-  return m.dataPrevista ? `prazo venceu em ${formatDate(m.dataPrevista)}` : 'prazo vencido'
-}
-
-function montarPendencias(
-  manutencoes: ResumoManutencoes | undefined,
-  rotasAtivas: RotaResponse[],
-  custoDoMes: ResumoCustosResponse | undefined,
-): Pendencia[] {
-  const pendencias: Pendencia[] = []
-
-  for (const m of manutencoes?.urgentes ?? []) {
-    pendencias.push({
-      chave: `manutencao-${m.id}`,
-      tom: m.atrasada ? 'danger' : 'warning',
-      rotulo: m.atrasada ? 'Atrasada' : 'Vencendo',
-      titulo: m.tipoManutencaoNome,
-      contexto: `${m.veiculoPlaca} · ${m.veiculoNome}`,
-      detalhe: detalheDaManutencao(m),
-      destino: '/manutencoes',
-      acao: 'Manutenções',
-    })
-  }
-
-  if (manutencoes) {
-    const foraDaLista = manutencoes.atrasadas + manutencoes.vencendo - manutencoes.urgentes.length
-    if (foraDaLista > 0) {
-      pendencias.push({
-        chave: 'manutencao-restantes',
-        tom: 'warning',
-        rotulo: 'Manutenção',
-        titulo: `Mais ${plural(foraDaLista, 'manutenção', 'manutenções')}`,
-        contexto: 'atrasadas ou vencendo',
-        detalhe: 'fora desta lista',
-        destino: '/manutencoes',
-        acao: 'Manutenções',
-      })
-    }
-  }
-
-  for (const rota of rotasAtivas) {
-    const dias = diasEmAberto(rota)
-    if (dias < DIAS_ALERTA_ROTA_ABERTA) continue
-    pendencias.push({
-      chave: `rota-${rota.id}`,
-      tom: 'warning',
-      rotulo: 'Rota aberta',
-      titulo: rota.nomeMotorista ?? `Motorista #${rota.codigoMotorista}`,
-      contexto: `${rota.veiculoPlaca ?? `#${rota.codigoVeiculo}`} · ${rota.enderecoPartida} → ${rota.enderecoChegada}`,
-      detalhe: `aberta há ${dias} dias`,
-      destino: '/rotas',
-      acao: 'Rotas',
-    })
-  }
-
-  for (const v of custoDoMes?.porVeiculo ?? []) {
-    if (v.km <= 0 || v.totalAbastecimento > 0) continue
-    pendencias.push({
-      chave: `abastecimento-${v.veiculoId}`,
-      tom: 'warning',
-      rotulo: 'Sem abastecimento',
-      titulo: v.veiculoPlaca,
-      contexto: `${v.veiculoNome} · rodou ${formatKm(v.km)} no mês`,
-      detalhe: 'nenhum abastecimento lançado',
-      destino: '/abastecimentos',
-      acao: 'Abastecimentos',
-    })
-  }
-
-  const semCusto = custoDoMes?.manutencoesSemCustoInformado ?? 0
-  if (semCusto > 0) {
-    pendencias.push({
-      chave: 'manutencao-sem-custo',
-      tom: 'warning',
-      rotulo: 'Sem custo',
-      titulo: plural(semCusto, 'manutenção concluída', 'manutenções concluídas'),
-      contexto: 'fora do custo do mês',
-      detalhe: 'custo não informado',
-      destino: '/manutencoes',
-      acao: 'Manutenções',
-    })
-  }
-
-  return pendencias
-}
-
-function FaixaDeKpis({ kpis }: { kpis: Kpi[] }) {
+function AcaoDaPendente({ manutencao }: { manutencao: ManutencaoResponse }) {
+  const urgente = situacaoDaPendente(manutencao) !== 'emDia'
+  const acao: AcaoDeNavegacao = { tipo: urgente ? 'concluir' : 'replanejar', manutencao }
+  const rotulo = urgente ? 'Concluir' : 'Replanejar'
   return (
-    <div
-      className="mb-8 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6"
-      style={{ border: '1px solid var(--color-divider)' }}
+    <Link
+      to="/manutencoes"
+      state={{ acao }}
+      className={urgente ? 'btn btn-primary btn-p' : 'btn btn-secondary btn-p'}
+      aria-label={`${rotulo} ${manutencao.tipoManutencaoNome} do veículo ${manutencao.veiculoPlaca}`}
     >
-      {kpis.map((kpi) => (
-        <div
-          key={kpi.label}
-          className="flex flex-col gap-2 p-5"
-          style={{ borderRight: '1px solid var(--color-divider)', background: 'var(--color-surface)' }}
-          title={kpi.title}
-        >
-          <div className="flex items-center justify-between">
-            <span
-              className="text-[11px] uppercase"
-              style={{ letterSpacing: '0.08em', color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}
-            >
-              {kpi.label}
-            </span>
-            {kpi.icon}
-          </div>
-          <span
-            className="text-[26px] leading-none font-extrabold"
-            style={{ fontFamily: 'var(--font-heading)', color: kpi.cor }}
-          >
-            {kpi.value}
-          </span>
-          <span className="text-xs" style={{ color: 'var(--color-accent-700)' }}>
-            {kpi.detail}
-          </span>
+      {rotulo}
+    </Link>
+  )
+}
+
+function AvisoNoMeioDaRota({ rotas, pendentes }: { rotas: RotaResponse[]; pendentes: ManutencaoResponse[] }) {
+  const casos = vencemNoMeioDaRota(rotas, pendentes)
+  if (casos.length === 0) return null
+
+  return (
+    <div className="aviso">
+      <strong>Vai vencer no meio da rota</strong>
+      {casos.map(({ rota, manutencao }) => (
+        <div key={rota.id}>
+          O {manutencao.veiculoPlaca} saiu para {rota.enderecoChegada}, trajeto de {formatDistancia(rota.distanciaMetros)},
+          e faltam só {formatKm(manutencao.kmRestantes ?? 0)} para {manutencao.tipoManutencaoNome.toLowerCase()}.
         </div>
       ))}
     </div>
   )
 }
 
-function Unidade({ children }: { children: ReactNode }) {
-  return <span className="text-base font-semibold">{children}</span>
+function ManutencaoDaFrota({
+  fila,
+  rotas,
+  veiculos,
+  podeEditar,
+}: {
+  fila: ReturnType<typeof useFilaDeManutencao>
+  rotas: RotaResponse[]
+  veiculos: VeiculoResponse[]
+  podeEditar: boolean
+}) {
+  const [filtro, setFiltro] = useState<FiltroDaFila>('todas')
+  const { pendentesQuery, contagens } = fila
+  const carregou = pendentesQuery.isSuccess
+  const pedemAcao = contagens.atrasada + contagens.vencendo
+  const linhas = fila.itens.filter((m) => filtro === 'todas' || situacaoDaPendente(m) === filtro).slice(0, MAXIMO_LINHAS)
+  const emRota = new Map(veiculos.map((v) => [v.id, v.emRota]))
+
+  const situacoes = [
+    { rotulo: contagens.atrasada === 1 ? 'Atrasada' : 'Atrasadas', valor: contagens.atrasada, cor: 'var(--color-danger-barra)' },
+    { rotulo: `Vencendo em até ${formatKm(FAIXA_AVISO)}`, valor: contagens.vencendo, cor: 'var(--color-warning-barra)' },
+    { rotulo: 'Em dia', valor: contagens.emDia, cor: 'var(--color-emdia)' },
+  ]
+
+  return (
+    <Bloco
+      titulo="Manutenção da frota"
+      acoes={
+        <FiltroPilulas<FiltroDaFila>
+          rotulo="Filtrar manutenções"
+          valor={filtro}
+          onMudar={setFiltro}
+          opcoes={[
+            { valor: 'todas', rotulo: 'Todas', quantidade: carregou ? fila.total : undefined },
+            { valor: 'atrasada', rotulo: 'Atrasadas', quantidade: carregou ? contagens.atrasada : undefined },
+            { valor: 'vencendo', rotulo: 'Vencendo', quantidade: carregou ? contagens.vencendo : undefined },
+            { valor: 'emDia', rotulo: 'Em dia', quantidade: carregou ? contagens.emDia : undefined },
+          ]}
+        />
+      }
+    >
+      <div className="grid grid-cols-1 gap-1.5 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <div className="card flex flex-col gap-4 p-[22px]">
+          <div>
+            <div className="text-[46px] leading-none font-semibold" style={{ letterSpacing: '-0.03em' }}>
+              {carregou ? pedemAcao : '—'}
+            </div>
+            <div className="mt-2 text-lg leading-snug font-semibold">
+              {carregou && pedemAcao === 0
+                ? 'Tudo em dia'
+                : pedemAcao === 1
+                  ? 'manutenção pede ação agora'
+                  : 'manutenções pedem ação agora'}
+            </div>
+          </div>
+          {carregou && (
+            <>
+              <BarraDeComposicao
+                altura={14}
+                partes={situacoes.map((s) => ({ chave: s.rotulo, cor: s.cor, valor: s.valor }))}
+              />
+              <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+                {situacoes.map((s) => (
+                  <li key={s.rotulo} className="flex items-center gap-2.5">
+                    <span className="ponto" style={{ background: s.cor }} />
+                    <span className="flex-1">{s.rotulo}</span>
+                    <strong className="tabular-nums">{s.valor}</strong>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="mt-auto">
+            <AvisoNoMeioDaRota rotas={rotas} pendentes={fila.itens} />
+          </div>
+        </div>
+
+        <div className="card card-rolavel">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Veículo</th>
+                <th>Manutenção</th>
+                <th>Quanto falta</th>
+                {podeEditar && <th style={{ textAlign: 'right' }}>Ação</th>}
+              </tr>
+            </thead>
+            <tbody>
+              <TableStates
+                colSpan={podeEditar ? 4 : 3}
+                pending={pendentesQuery.isPending}
+                error={pendentesQuery.error}
+                empty={carregou && linhas.length === 0}
+                textoCarregando="Carregando manutenções…"
+                textoErro="Não foi possível carregar as manutenções."
+                textoVazio={
+                  filtro === 'todas' ? 'Nenhuma manutenção agendada.' : 'Nenhuma manutenção nesta situação.'
+                }
+              />
+              {linhas.map((m) => (
+                <tr key={m.id}>
+                  <td>
+                    <IdentidadeDoVeiculo
+                      nome={m.veiculoNome}
+                      placa={m.veiculoPlaca}
+                      detalhe={
+                        emRota.has(m.veiculoId) ? (emRota.get(m.veiculoId) ? 'Em rota' : 'Disponível') : undefined
+                      }
+                    />
+                  </td>
+                  <td>
+                    {m.tipoManutencaoNome}
+                    <div style={{ color: mutedText }}>aos {formatKm(m.quilometragemPrevista)}</div>
+                  </td>
+                  <td>
+                    <QuantoFalta manutencao={m} intervaloKm={fila.intervaloKm(m)} />
+                  </td>
+                  {podeEditar && (
+                    <td style={{ textAlign: 'right' }}>
+                      <AcaoDaPendente manutencao={m} />
+                    </td>
+                  )}
+                </tr>
+              ))}
+              <tr>
+                <td colSpan={podeEditar ? 4 : 3}>
+                  <Link to="/manutencoes" className="font-semibold">
+                    Ver todas as manutenções
+                  </Link>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </Bloco>
+  )
 }
 
-function PrecisaDeAtencao({
-  pendencias,
-  carregando,
-  erro,
-}: {
-  pendencias: Pendencia[]
-  carregando: boolean
-  erro: boolean
-}) {
-  return (
-    <section className="mb-8" aria-labelledby="precisaDeAtencao">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h3 id="precisaDeAtencao" style={{ margin: 0 }}>
-          Precisa de atenção
-        </h3>
-        {!carregando && pendencias.length > 0 && (
-          <span className="text-[13px]" style={{ color: mutedText }}>
-            {plural(pendencias.length, 'item', 'itens')}
-          </span>
-        )}
-      </div>
-
-      {erro && <ErrorList mensagens={['Parte das pendências não pôde ser verificada. Tente atualizar.']} />}
-
-      <div style={{ borderTop: '2px solid var(--color-divider)' }}>
-        {carregando && (
-          <p className="m-0 px-2 py-4 text-[13px]" style={{ color: mutedText }}>
-            Verificando pendências…
-          </p>
-        )}
-
-        {!carregando && !erro && pendencias.length === 0 && (
-          <div
-            className="flex flex-wrap items-center gap-4 px-2 py-4"
-            style={{ borderBottom: '1px solid var(--color-divider)' }}
-          >
-            <span className="tag tag-success">Tudo em dia</span>
-            <span className="text-sm" style={{ color: mutedText }}>
-              Nenhuma manutenção vencida, nenhuma rota esquecida e nenhum lançamento faltando.
-            </span>
-          </div>
-        )}
-
-        {!carregando &&
-          pendencias.map((p) => (
-            <div
-              key={p.chave}
-              className="grid grid-cols-1 gap-1 px-2 py-3 md:grid-cols-[150px_minmax(0,1fr)_220px_120px] md:items-center md:gap-4"
-              style={{ borderBottom: '1px solid var(--color-divider)' }}
-            >
-              <span>
-                <span className={`tag tag-${p.tom}`}>{p.rotulo}</span>
-              </span>
-              <span className="text-sm">
-                <strong className="font-semibold">{p.titulo}</strong>{' '}
-                <span style={{ color: mutedText }}>· {p.contexto}</span>
-              </span>
-              <span
-                className="text-[13px] font-semibold"
-                style={{ color: p.tom === 'danger' ? 'var(--color-danger)' : 'var(--color-warning)' }}
-              >
-                {p.detalhe}
-              </span>
-              <Link to={p.destino} className="text-[13px] font-semibold md:justify-self-end">
-                {p.acao} →
-              </Link>
-            </div>
-          ))}
-      </div>
-    </section>
-  )
+/** As esquecidas vêm na frente: o servidor manda a mais recente primeiro, e elas sumiriam do corte. */
+function rotasParaMostrar(rotas: RotaResponse[]): RotaResponse[] {
+  const esquecidas = rotas
+    .filter((r) => diasEmAberto(r) >= DIAS_ALERTA_ROTA_ABERTA)
+    .sort((a, b) => diasEmAberto(b) - diasEmAberto(a))
+  return [...esquecidas, ...rotas.filter((r) => diasEmAberto(r) < DIAS_ALERTA_ROTA_ABERTA)].slice(0, MAXIMO_LINHAS)
 }
 
 function RotasEmAndamento({
@@ -288,27 +237,27 @@ function RotasEmAndamento({
   error: unknown
 }) {
   return (
-    <section aria-labelledby="rotasEmAndamento">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h4 id="rotasEmAndamento" style={{ margin: 0 }}>
-          Rotas em andamento
-        </h4>
-        <Link to="/rotas" className="text-[13px] font-semibold">
-          {total > rotas.length ? `Ver todas (${total}) →` : 'Ver rotas →'}
+    <Bloco
+      titulo="Rotas em andamento"
+      acoes={
+        <Link to="/rotas" className="pr-2 font-semibold">
+          {total > MAXIMO_LINHAS ? `Ver todas (${total})` : 'Ver rotas'}
         </Link>
-      </div>
-      <div className="overflow-x-auto">
+      }
+    >
+      <div className="card card-rolavel">
         <table className="table">
           <thead>
             <tr>
-              <th>Motorista · veículo</th>
+              <th>Motorista</th>
               <th>Trajeto</th>
+              <th>Distância</th>
               <th>Desde</th>
             </tr>
           </thead>
           <tbody>
             <TableStates
-              colSpan={3}
+              colSpan={4}
               pending={pending}
               error={error}
               empty={!pending && !error && rotas.length === 0}
@@ -316,31 +265,27 @@ function RotasEmAndamento({
               textoErro="Não foi possível carregar as rotas."
               textoVazio="Nenhuma rota em andamento."
             />
-            {rotas.map((rota) => {
+            {rotasParaMostrar(rotas).map((rota) => {
               const dias = diasEmAberto(rota)
               return (
                 <tr key={rota.id}>
                   <td>
-                    <div className="font-semibold">{rota.nomeMotorista ?? `#${rota.codigoMotorista}`}</div>
-                    <div className="text-xs" style={{ color: mutedText }}>
-                      {rota.veiculoPlaca ?? `#${rota.codigoVeiculo}`}
-                    </div>
+                    <IdentidadeDoVeiculo
+                      nome={rota.nomeMotorista ?? `Motorista #${rota.codigoMotorista}`}
+                      placa={rota.veiculoPlaca ?? `#${rota.codigoVeiculo}`}
+                    />
                   </td>
                   <td>
                     {rota.enderecoPartida} <span style={{ color: mutedText }}>→</span> {rota.enderecoChegada}
-                    {rota.dataCalculoRota && (
-                      <div className="text-xs" style={{ color: mutedText }}>
-                        {formatDistancia(rota.distanciaMetros)} · {formatDuracao(rota.duracaoEstimadaSegundos)}
-                      </div>
-                    )}
                   </td>
                   <td className="whitespace-nowrap">
-                    {formatDate(rota.dataInicio)}
-                    {dias >= DIAS_ALERTA_ROTA_ABERTA && (
-                      <div className="mt-1">
-                        <span className="tag tag-warning">Há {dias} dias</span>
-                      </div>
-                    )}
+                    {rota.dataCalculoRota
+                      ? `${formatDistancia(rota.distanciaMetros)} · ${formatDuracao(rota.duracaoEstimadaSegundos)}`
+                      : '—'}
+                  </td>
+                  <td className="whitespace-nowrap">
+                    {dias === 0 ? 'Hoje' : formatDate(rota.dataInicio)}
+                    {dias >= DIAS_ALERTA_ROTA_ABERTA && <span className="tag tag-warning ml-2">há {dias} dias</span>}
                   </td>
                 </tr>
               )
@@ -348,85 +293,12 @@ function RotasEmAndamento({
           </tbody>
         </table>
       </div>
-    </section>
-  )
-}
-
-function VeiculosQueMaisCustaram({
-  veiculos,
-  pending,
-  error,
-}: {
-  veiculos: CustoPorVeiculoResponse[]
-  pending: boolean
-  error: unknown
-}) {
-  const maior = veiculos[0]?.total ?? 0
-
-  return (
-    <section aria-labelledby="veiculosQueMaisCustaram">
-      <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h4 id="veiculosQueMaisCustaram" style={{ margin: 0 }}>
-          Veículos que mais custaram no mês
-        </h4>
-        <Link to="/custos" className="text-[13px] font-semibold">
-          Ver em custos →
-        </Link>
-      </div>
-      <div className="overflow-x-auto">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Veículo</th>
-              <th style={{ width: '45%' }}>Total</th>
-              <th style={{ textAlign: 'right' }}>Custo por km</th>
-            </tr>
-          </thead>
-          <tbody>
-            <TableStates
-              colSpan={3}
-              pending={pending}
-              error={error}
-              empty={!pending && !error && veiculos.length === 0}
-              textoCarregando="Carregando custos…"
-              textoErro="Não foi possível carregar os custos."
-              textoVazio="Nenhum custo lançado no mês."
-            />
-            {veiculos.map((v) => (
-              <tr key={v.veiculoId}>
-                <td>
-                  <div className="font-semibold">{v.veiculoPlaca}</div>
-                  <div className="text-xs" style={{ color: mutedText }}>
-                    {v.veiculoNome}
-                  </div>
-                </td>
-                <td>
-                  <div className="flex items-center gap-2.5">
-                    <div className="h-2 flex-1" style={{ background: 'var(--color-neutral-200)' }}>
-                      <div
-                        className="h-2"
-                        style={{
-                          width: `${maior > 0 ? (v.total / maior) * 100 : 0}%`,
-                          background: 'var(--color-accent-400)',
-                        }}
-                      />
-                    </div>
-                    <span className="font-semibold whitespace-nowrap tabular-nums">{formatMoeda(v.total)}</span>
-                  </div>
-                </td>
-                <td className="tabular-nums" style={{ textAlign: 'right' }}>
-                  {formatCustoPorKm(v.custoPorKm)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </section>
+    </Bloco>
   )
 }
 
 export function DashboardPage() {
+  const podeEditar = pode.editarManutencoes(useSession()?.role)
   const hoje = new Date()
   const mes = mesAteHoje(hoje)
   const comparacao = mesmoPeriodoDoMesPassado(hoje)
@@ -459,10 +331,7 @@ export function DashboardPage() {
     queryFn: () => custosApi.resumo(semestre),
   })
 
-  const manutencoesQuery = useQuery({
-    queryKey: ['manutencoes', 'resumo'],
-    queryFn: manutencoesApi.resumo,
-  })
+  const fila = useFilaDeManutencao()
 
   const consultas = [
     veiculosQuery,
@@ -471,7 +340,8 @@ export function DashboardPage() {
     custoDoMesQuery,
     custoComparacaoQuery,
     custoSemestreQuery,
-    manutencoesQuery,
+    fila.resumoQuery,
+    fila.pendentesQuery,
   ]
   const atualizando = consultas.some((q) => q.isFetching)
   const atualizadoEm = Math.max(...consultas.map((q) => q.dataUpdatedAt))
@@ -482,66 +352,13 @@ export function DashboardPage() {
   const custoDoMes = custoDoMesQuery.data
   const custoComparacao = custoComparacaoQuery.data
   const kmDoMes = kmDoMesQuery.data
-  const manutencoes = manutencoesQuery.data
+  const manutencoes = fila.resumoQuery.data
 
-  const kpis: Kpi[] = [
-    {
-      label: 'Frota agora',
-      value: veiculosQuery.isSuccess ? (
-        <>
-          {emRota} <Unidade>/ {veiculos.length}</Unidade>
-        </>
-      ) : (
-        '—'
-      ),
-      detail: veiculosQuery.isSuccess ? `em rota · ${veiculos.length - emRota} disponíveis` : '',
-      icon: <TruckIcon size={16} />,
-    },
-    {
-      label: 'Custo do mês',
-      value: custoDoMes ? formatMoedaCompacta(custoDoMes.total) : '—',
-      title: custoDoMes ? formatMoeda(custoDoMes.total) : undefined,
-      detail: custoDoMes && custoComparacao ? variacaoDoCusto(custoDoMes, custoComparacao, comparacao) : '',
-      icon: <DinheiroIcon size={16} />,
-    },
-    {
-      label: 'Km rodado',
-      value: kmDoMes ? kmDoMes.kmTotal.toLocaleString('pt-BR') : '—',
-      detail: kmDoMes ? `no mês · ${plural(kmDoMes.quantidade, 'rota encerrada', 'rotas encerradas')}` : '',
-      icon: <RouteIcon size={16} />,
-    },
-    {
-      label: 'Custo por km',
-      value: custoDoMes ? formatCustoPorKm(custoDoMes.custoPorKm).replace('/km', '') : '—',
-      detail: custoDoMes ? `${formatKm(custoDoMes.kmTotal)} em rotas encerradas` : '',
-      icon: <RouteIcon size={16} />,
-    },
-    {
-      label: 'Consumo médio',
-      value: custoDoMes ? formatConsumo(custoDoMes.consumoMedio) : '—',
-      detail: custoDoMes ? `${formatKm(custoDoMes.kmOdometroTotal)} pelo odômetro` : '',
-      icon: <FuelIcon size={16} />,
-    },
-    {
-      label: 'Manutenção',
-      value: manutencoes ? (
-        <>
-          {manutencoes.atrasadas} <Unidade>{manutencoes.atrasadas === 1 ? 'atrasada' : 'atrasadas'}</Unidade>
-        </>
-      ) : (
-        '—'
-      ),
-      cor: manutencoes && manutencoes.atrasadas > 0 ? 'var(--color-danger)' : undefined,
-      detail: manutencoes ? `${manutencoes.vencendo} vencendo em até ${formatKm(FAIXA_AVISO)}` : '',
-      icon: <WrenchIcon size={16} />,
-    },
-  ]
-
-  const pendencias = montarPendencias(manutencoes, rotasAtivas, custoDoMes)
-  const ranking = (custoDoMes?.porVeiculo ?? []).filter((v) => v.total > 0).slice(0, MAXIMO_RANKING)
+  const variacao = custoDoMes && custoComparacao ? variacaoPercentual(custoDoMes.total, custoComparacao.total) : null
+  const custaram = (custoDoMes?.porVeiculo ?? []).filter((v) => v.total > 0)
 
   const subtitulo = atualizadoEm
-    ? `${nomeDoMes(hoje, true).replace(/^./, (c) => c.toUpperCase())} · atualizado às ${new Date(atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+    ? `${nomeDoMesCorrente(hoje)} · atualizado às ${new Date(atualizadoEm).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
     : 'Carregando dados…'
 
   return (
@@ -561,39 +378,110 @@ export function DashboardPage() {
         }
       />
 
-      <FaixaDeKpis kpis={kpis} />
-
-      <PrecisaDeAtencao
-        pendencias={pendencias}
-        carregando={manutencoesQuery.isPending || rotasAtivasQuery.isPending || custoDoMesQuery.isPending}
-        erro={manutencoesQuery.isError || rotasAtivasQuery.isError || custoDoMesQuery.isError}
-      />
-
-      <div className="mb-8 grid grid-cols-1 gap-8 xl:grid-cols-2">
-        <RotasEmAndamento
-          rotas={rotasAtivas.slice(0, MAXIMO_ROTAS_EM_ANDAMENTO)}
-          total={rotasAtivasQuery.data?.total ?? 0}
-          pending={rotasAtivasQuery.isPending}
-          error={rotasAtivasQuery.error}
-        />
-        <VeiculosQueMaisCustaram
-          veiculos={ranking}
-          pending={custoDoMesQuery.isPending}
-          error={custoDoMesQuery.error}
-        />
+      <div className="bloco">
+        <div className="card resumo">
+          <div className="resumo-grade">
+            <ColunaDoResumo
+              rotulo="Custo do mês"
+              valor={custoDoMes ? formatMoedaInteira(custoDoMes.total) : '—'}
+              title={custoDoMes ? formatMoeda(custoDoMes.total) : undefined}
+              itens={[
+                { rotulo: 'Combustível', valor: custoDoMes ? formatMoedaInteira(custoDoMes.totalAbastecimento) : '—' },
+                { rotulo: 'Manutenção', valor: custoDoMes ? formatMoedaInteira(custoDoMes.totalManutencao) : '—' },
+                { rotulo: 'Despesas', valor: custoDoMes ? formatMoedaInteira(custoDoMes.totalDespesa) : '—' },
+                {
+                  rotulo: `vs. ${rotuloDoTrecho(comparacao)}`,
+                  valor: variacao !== null ? formatVariacao(variacao) : custoComparacao ? 'nada lançado' : '—',
+                  cor: variacao !== null ? corDaVariacao(variacao) : undefined,
+                },
+              ]}
+            />
+            <ColunaDoResumo
+              rotulo="Frota agora"
+              valor={veiculosQuery.isSuccess ? emRota : '—'}
+              unidade={veiculosQuery.isSuccess ? `de ${veiculos.length} em rota` : undefined}
+              itens={[
+                { rotulo: 'Disponíveis', valor: veiculosQuery.isSuccess ? veiculos.length - emRota : '—' },
+                { rotulo: 'Rotas encerradas no mês', valor: kmDoMes ? kmDoMes.quantidade : '—' },
+                {
+                  rotulo: 'Manutenção atrasada',
+                  valor: manutencoes ? manutencoes.atrasadas : '—',
+                  cor: manutencoes?.atrasadas ? 'var(--color-danger)' : undefined,
+                },
+                {
+                  rotulo: 'Vencendo',
+                  valor: manutencoes ? manutencoes.vencendo : '—',
+                  cor: manutencoes?.vencendo ? 'var(--color-warning)' : undefined,
+                },
+              ]}
+            />
+            <ColunaDoResumo
+              rotulo="Km rodado"
+              valor={kmDoMes ? kmDoMes.kmTotal.toLocaleString('pt-BR') : '—'}
+              unidade={kmDoMes ? 'km' : undefined}
+              itens={[
+                { rotulo: 'Custo por km', valor: custoDoMes ? formatCustoPorKm(custoDoMes.custoPorKm).replace('/km', '') : '—' },
+                { rotulo: 'Consumo médio', valor: custoDoMes ? formatConsumo(custoDoMes.consumoMedio) : '—' },
+                { rotulo: 'Rodado pelo odômetro', valor: custoDoMes ? formatKm(custoDoMes.kmOdometroTotal) : '—' },
+              ]}
+            />
+          </div>
+        </div>
       </div>
 
-      {custoSemestreQuery.isSuccess && (
-        <PainelCustoMensal
-          titulo="Custo dos últimos 6 meses"
-          meses={preencherMeses(custoSemestreQuery.data.porMes, semestre)}
-          comparacaoParcial={
-            custoComparacao ? { total: custoComparacao.total, atual: mes, anterior: comparacao } : undefined
-          }
-          atualizando={custoSemestreQuery.isFetching}
-          textoVazio="Nenhum custo lançado nos últimos 6 meses. Os abastecimentos, manutenções concluídas e despesas aparecem aqui conforme forem lançados."
-        />
-      )}
+      <ManutencaoDaFrota fila={fila} rotas={rotasAtivas} veiculos={veiculos} podeEditar={podeEditar} />
+
+      <Bloco titulo="Custo no tempo e por veículo">
+        <div className="grid grid-cols-1 gap-1.5 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="card p-[18px]">
+            {custoSemestreQuery.isSuccess ? (
+              <PainelCustoMensal
+                titulo="Custo dos últimos 6 meses"
+                acoes={
+                  <Link to="/custos" className="font-semibold">
+                    Ver em Custos
+                  </Link>
+                }
+                meses={preencherMeses(custoSemestreQuery.data.porMes, semestre)}
+                comparacaoParcial={
+                  custoComparacao ? { total: custoComparacao.total, atual: mes, anterior: comparacao } : undefined
+                }
+                atualizando={custoSemestreQuery.isFetching}
+                textoVazio="Nenhum custo lançado nos últimos 6 meses. Os abastecimentos, manutenções concluídas e despesas aparecem aqui conforme forem lançados."
+              />
+            ) : (
+              <p className="m-0" style={{ color: custoSemestreQuery.isError ? 'var(--color-danger)' : mutedText }}>
+                {custoSemestreQuery.isError ? 'Não foi possível carregar o custo por mês.' : 'Carregando custos…'}
+              </p>
+            )}
+          </div>
+          <RankingDeCusto
+            titulo="Mais custaram no mês"
+            descricao={
+              custaram.length > MAXIMO_LINHAS
+                ? `${MAXIMO_LINHAS} de ${custaram.length} veículos com custo`
+                : 'Do maior para o menor'
+            }
+            itens={custaram.slice(0, MAXIMO_LINHAS).map((v) => ({
+              id: v.veiculoId,
+              nome: v.veiculoNome,
+              placa: v.veiculoPlaca,
+              valor: v.total,
+              detalhe: v.custoPorKm != null ? formatCustoPorKm(v.custoPorKm) : undefined,
+            }))}
+            pending={custoDoMesQuery.isPending}
+            erro={custoDoMesQuery.isError}
+            textoVazio="Nenhum custo lançado no mês."
+          />
+        </div>
+      </Bloco>
+
+      <RotasEmAndamento
+        rotas={rotasAtivas}
+        total={rotasAtivasQuery.data?.total ?? 0}
+        pending={rotasAtivasQuery.isPending}
+        error={rotasAtivasQuery.error}
+      />
     </AppLayout>
   )
 }

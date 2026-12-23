@@ -381,7 +381,7 @@ O quarto papel, **Operador**, é o de quem opera o pátio: visualiza a frota, ab
 **RF25** — O sistema deve permitir lançar abastecimento com veículo, motorista, combustível, posto, litros, valor por litro, odômetro, nota fiscal e frentista (opcional), calculando o valor total.
 **RF26** — O sistema deve manter os catálogos de tipos de combustível e de postos credenciados.
 **RF27** — O sistema deve estimar o consumo (km/l) a partir dos abastecimentos do veículo.
-**RF28** — O sistema deve permitir lançar despesas avulsas por veículo (pedágio, multa, IPVA, seguro etc.), com motorista opcional, e manter o catálogo de tipos de despesa.
+**RF28** — O sistema deve permitir lançar despesas avulsas por veículo (pedágio, multa, IPVA, seguro etc.), com motorista opcional ou obrigatório conforme o tipo, e manter o catálogo de tipos de despesa.
 
 ### **Indicadores e auditoria**
 
@@ -470,6 +470,7 @@ As regras RN01 a RN11 mantêm a numeração da v1, porque o código e os testes 
 **RN18** — A trilha de auditoria é somente inclusão: não há alteração nem exclusão de registros, nem pelo Admin.
 **RN19** — Distância e duração de trajeto informadas pelo cliente são recusadas quando a velocidade média implícita fica fora de 5–180 km/h.
 **RN20** — Convite vale por 7 dias e pode ser usado uma única vez; emitir um novo convite para o mesmo e-mail invalida os pendentes.
+**RN21** — Cada tipo de despesa define se exige motorista; quando exige, a despesa não é lançada nem corrigida sem ele.
 
 ---
 
@@ -692,7 +693,7 @@ Capturas do sistema em execução, com os dados de desenvolvimento.
 
 ![Tela de login](img/rfc/login.png)
 
-**Dashboard** — frota em rota, custo e km do mês, manutenções atrasadas e rotas em andamento.
+**Dashboard** — custo, frota e km do mês, a fila de manutenção por urgência e as rotas em andamento.
 
 ![Dashboard](img/rfc/dashboard.png)
 
@@ -700,7 +701,7 @@ Capturas do sistema em execução, com os dados de desenvolvimento.
 
 ![Rotas](img/rfc/rotas.png)
 
-**Manutenções** — pendentes primeiro, com atraso calculado pelo odômetro.
+**Manutenções** — da mais urgente para a menos, com o quanto falta calculado pelo odômetro.
 
 ![Manutenções](img/rfc/manutencoes.png)
 
@@ -986,6 +987,7 @@ erDiagram
         int Id PK
         string Nome "único por empresa"
         bool Ativo
+        bool ExigeMotorista
     }
     LOG_AUDITORIA {
         long Id PK

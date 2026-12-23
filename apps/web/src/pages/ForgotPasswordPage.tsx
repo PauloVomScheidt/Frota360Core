@@ -10,7 +10,7 @@ import { ArrowLeftIcon } from '../components/icons'
 /** Espera entre reenvios — o endpoint aceita 5 pedidos por minuto por IP. */
 export const ESPERA_REENVIO_SEGUNDOS = 60
 
-const textoSuave = 'color-mix(in srgb, var(--color-text) 60%, transparent)'
+const textoSuave = 'var(--color-text-muted)'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')
@@ -66,27 +66,26 @@ export function ForgotPasswordPage() {
           }
         />
 
-        <p className="m-0 text-[13px]" style={{ color: textoSuave }}>
+        <p className="m-0" style={{ color: textoSuave }}>
           Não chegou em alguns minutos? Confira a caixa de spam ou lixo eletrônico, ou peça um novo link.
         </p>
 
         <ErrorList mensagens={erros} />
 
         {reenviado && !enviarMutation.isError && (
-          <p className="m-0 text-[13px]" style={{ color: 'var(--color-accent-700)' }}>
+          <p className="m-0" style={{ color: 'var(--color-accent-700)' }}>
             Enviamos um novo link. Use sempre o mais recente.
           </p>
         )}
 
         <Link
           to="/login"
-          className="btn btn-primary w-full justify-center no-underline"
-          style={{ padding: 12 }}
+          className="btn btn-primary w-full"
         >
           Voltar para login
         </Link>
 
-        <div className="flex items-center justify-between gap-4 text-[13px]">
+        <div className="flex items-center justify-between gap-4">
           <button
             type="button"
             className="btn btn-secondary"
@@ -101,7 +100,7 @@ export function ForgotPasswordPage() {
           </button>
           <button
             type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 text-[13px] underline"
+            className="cursor-pointer border-0 bg-transparent p-0 underline"
             style={{ color: textoSuave }}
             onClick={usarOutroEmail}
           >
@@ -116,10 +115,9 @@ export function ForgotPasswordPage() {
     <AuthScreen onSubmit={handleSubmit}>
       <Link
         to="/login"
-        className="flex w-fit items-center gap-1.5 text-[13px] no-underline hover:!text-[var(--color-accent-700)]"
-        style={{ color: textoSuave }}
+        className="acesso-voltar"
       >
-        <ArrowLeftIcon size={14} /> Voltar para login
+        <ArrowLeftIcon size={18} /> Voltar para login
       </Link>
 
       <AuthHeading
@@ -146,8 +144,7 @@ export function ForgotPasswordPage() {
 
       <button
         type="submit"
-        className="btn btn-primary w-full justify-center"
-        style={{ padding: 12 }}
+        className="btn btn-primary w-full"
         disabled={enviarMutation.isPending}
       >
         {enviarMutation.isPending ? 'Enviando…' : 'Enviar link de redefinição'}

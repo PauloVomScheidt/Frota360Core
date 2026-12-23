@@ -102,9 +102,9 @@ describe('PainelCustoMensal', () => {
     expect(resumo()).toHaveTextContent('Junho de 2026')
   })
 
-  it('com dois ou mais meses com lançamento, mostra a média como legenda', () => {
+  it('a média considera só os meses fechados com lançamento, sem o mês em andamento', () => {
     painel()
-    expect(screen.getByText(porTextoCompleto(/^Média R\$ 1,9 mil$/))).toBeInTheDocument()
+    expect(screen.getByText(porTextoCompleto(/^Média dos meses fechados: R\$ 2 mil$/))).toBeInTheDocument()
   })
 
   it('focar uma coluna pelo teclado também seleciona o mês', async () => {

@@ -84,7 +84,7 @@ export function AcceptInvitePage() {
           titulo="Convite inválido"
           descricao="Este link de convite está incompleto. Peça ao administrador da sua empresa para reenviá-lo."
         />
-        <Link to="/login" className="btn btn-secondary w-full justify-center" style={{ borderRadius: 0, padding: 12 }}>
+        <Link to="/login" className="btn btn-secondary w-full">
           Ir para o login
         </Link>
       </AuthScreen>
@@ -99,7 +99,7 @@ export function AcceptInvitePage() {
           titulo="Convite indisponível"
           descricao="Este convite é inválido, já foi utilizado ou expirou. Peça ao administrador da sua empresa para enviar um novo."
         />
-        <Link to="/login" className="btn btn-secondary w-full justify-center" style={{ borderRadius: 0, padding: 12 }}>
+        <Link to="/login" className="btn btn-secondary w-full">
           Ir para o login
         </Link>
       </AuthScreen>
@@ -114,7 +114,7 @@ export function AcceptInvitePage() {
         : []
 
   return (
-    <AuthScreen largura={400} onSubmit={handleSubmit}>
+    <AuthScreen onSubmit={handleSubmit}>
       <AuthHeading
         kicker="Convite de equipe"
         titulo="Criar sua conta"
@@ -133,13 +133,13 @@ export function AcceptInvitePage() {
       />
 
       {convite && (
-        <p className="m-0 text-[13px]" style={{ color: 'color-mix(in srgb, var(--color-text) 65%, transparent)' }}>
+        <p className="m-0" style={{ color: 'var(--color-text-2)' }}>
           Sua conta será criada com o e-mail{' '}
           <strong style={{ color: 'var(--color-text)' }}>{convite.email}</strong>.
         </p>
       )}
 
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-4">
         <div className="field">
           <label htmlFor="nome">Nome completo</label>
           <input
@@ -149,7 +149,6 @@ export function AcceptInvitePage() {
             placeholder="Seu nome"
             autoComplete="name"
             required
-            style={{ borderRadius: 0 }}
             value={nome}
             onChange={(e) => setNome(e.target.value)}
           />
@@ -163,7 +162,6 @@ export function AcceptInvitePage() {
             inputMode="numeric"
             placeholder="000.000.000-00"
             autoComplete="off"
-            style={{ borderRadius: 0 }}
             value={cpf}
             onChange={(e) => setCpf(mascaraCpf(e.target.value))}
           />
@@ -175,7 +173,6 @@ export function AcceptInvitePage() {
             className="input"
             type="date"
             autoComplete="bday"
-            style={{ borderRadius: 0 }}
             value={dataNascimento}
             onChange={(e) => setDataNascimento(e.target.value)}
           />
@@ -189,7 +186,6 @@ export function AcceptInvitePage() {
             placeholder="Crie uma senha"
             autoComplete="new-password"
             required
-            style={{ borderRadius: 0 }}
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
           />
@@ -203,18 +199,17 @@ export function AcceptInvitePage() {
             placeholder="Repita a senha"
             autoComplete="new-password"
             required
-            style={{ borderRadius: 0 }}
             value={confirmar}
             onChange={(e) => setConfirmar(e.target.value)}
           />
         </div>
         <label
-          className="flex cursor-pointer items-start gap-2 text-xs"
-          style={{ color: 'color-mix(in srgb, var(--color-text) 65%, transparent)' }}
+          className="flex cursor-pointer items-start gap-2.5"
+          style={{ color: 'var(--color-text-2)' }}
         >
           <input
             type="checkbox"
-            className="mt-0.5"
+            className="mt-1 h-4 w-4 flex-none"
             style={{ accentColor: 'var(--color-accent)' }}
             checked={aceite}
             onChange={(e) => setAceite(e.target.checked)}
@@ -227,19 +222,18 @@ export function AcceptInvitePage() {
 
       <button
         type="submit"
-        className="btn btn-primary w-full justify-center"
-        style={{ borderRadius: 0, padding: 12 }}
+        className="btn btn-primary w-full"
         disabled={aceitarMutation.isPending}
       >
         {aceitarMutation.isPending ? 'Criando conta…' : 'Criar conta'}
       </button>
 
       <p
-        className="m-0 text-center text-[13px]"
-        style={{ color: 'color-mix(in srgb, var(--color-text) 60%, transparent)' }}
+        className="m-0 text-center"
+        style={{ color: 'var(--color-text-muted)' }}
       >
         Já tem conta?{' '}
-        <Link to="/login" className="font-semibold no-underline hover:underline" style={{ color: 'var(--color-accent-700)' }}>
+        <Link to="/login" className="font-semibold">
           Entrar
         </Link>
       </p>

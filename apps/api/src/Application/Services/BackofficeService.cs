@@ -76,11 +76,12 @@ namespace Frota360.Application.Services
             var agora = DateTime.Now;
 
             await tipoDespesaRepository.AddRangeAsync(
-                TiposDespesaPadrao.Itens.Select(nome => new TipoDespesa
+                TiposDespesaPadrao.Itens.Select(item => new TipoDespesa
                 {
                     EmpresaId = empresaId,
-                    Nome = nome,
+                    Nome = item.Nome,
                     Ativo = true,
+                    ExigeMotorista = item.ExigeMotorista,
                     DataInclusao = agora
                 }));
 

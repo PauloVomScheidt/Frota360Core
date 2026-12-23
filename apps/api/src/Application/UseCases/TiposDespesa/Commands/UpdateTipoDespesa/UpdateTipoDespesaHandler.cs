@@ -37,10 +37,12 @@ namespace Frota360.Application.UseCases.TiposDespesa.Commands.UpdateTipoDespesa
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar("Nome", tipo.Nome, nome)
                     .Comparar("Ativo", tipo.Ativo, request.Ativo)
+                    .Comparar("Exige motorista", tipo.ExigeMotorista, request.ExigeMotorista)
                     .Construir();
 
                 tipo.Nome = nome;
                 tipo.Ativo = request.Ativo;
+                tipo.ExigeMotorista = request.ExigeMotorista;
 
                 var atualizado = await repository.UpdateAsync(tipo);
 

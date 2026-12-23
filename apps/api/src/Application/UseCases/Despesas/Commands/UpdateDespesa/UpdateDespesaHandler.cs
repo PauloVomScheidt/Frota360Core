@@ -39,6 +39,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.UpdateDespesa
                 // antiga quebraria por causa de um tipo aposentado depois do lançamento.
                 var tipo = await ResolverTipoAsync(request.TipoDespesaId,
                     exigirAtivo: request.TipoDespesaId != despesa.TipoDespesaId);
+                RegrasDeDespesa.ExigirMotoristaQuandoOTipoPede(tipo, request.MotoristaId);
                 var motorista = await ResolverMotoristaAsync(request.MotoristaId);
 
                 // Diff montado antes da mutação — depois o "antes" se perde.

@@ -2,6 +2,8 @@
 
 O front tem duas faces: o **painel de gestão** (Admin, Supervisor, Operador), que abre no dashboard, e a **operação do motorista**, que abre em "Minhas rotas". Uma pessoa nunca vê as duas.
 
+Todas as telas têm modo claro e escuro, escolhido no topo da página. No painel, o menu se divide em Operação, Financeiro, Parametrização e Controle, e vira gaveta no celular; o botão "Lançar" abre direto o cadastro de rota, abastecimento, despesa ou manutenção, conforme o papel.
+
 ## Mapa de telas
 
 | Rota | Tela | Quem acessa |
@@ -66,7 +68,7 @@ A entrada é por convite; não há cadastro aberto.
 ![Login](imagens/login.png)
 
 ### Dashboard
-Frota em rota, custo e km do mês, custo por km, consumo, manutenções atrasadas e rotas em andamento — cada item leva à tela de detalhe.
+Custo, frota e km do mês no topo; logo abaixo, a fila de manutenção, da mais urgente para a menos. Em seguida, o custo dos últimos seis meses e as rotas em andamento.
 
 ![Dashboard](imagens/dashboard.png)
 
@@ -76,7 +78,7 @@ Partida e chegada, motorista, veículo, odômetro inicial e final, situação e 
 ![Rotas](imagens/rotas.png)
 
 ### Manutenções
-Pendentes primeiro, com o atraso calculado a partir do odômetro atual do veículo.
+A fila das pendentes, da mais urgente para a menos, com o quanto falta calculado a partir do odômetro atual do veículo; o histórico das concluídas; e o custo de manutenção por mês e por veículo.
 
 ![Manutenções](imagens/manutencoes.png)
 
@@ -86,7 +88,7 @@ Apontamento fiscal: combustível, posto, litros, R$/l, odômetro e nota fiscal, 
 ![Abastecimentos](imagens/abastecimentos.png)
 
 ### Custos
-Combustível, manutenção e despesas consolidados, com R$/km e km/l por veículo.
+Combustível, manutenção e despesas consolidados, com R$/km e km/l, a evolução por mês e o total por veículo.
 
 ![Custos](imagens/custos.png)
 

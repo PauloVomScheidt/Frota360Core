@@ -17,7 +17,7 @@ testarCatalogo({
   tituloExclusao: 'Excluir tipo de despesa',
   textoVazio: /cadastre o primeiro para poder lançar despesas/,
   itens: [
-    fabricarTipoDespesa({ id: 1, nome: 'Pedágio', ativo: true }),
+    fabricarTipoDespesa({ id: 1, nome: 'Pedágio', ativo: true, exigeMotorista: true }),
     fabricarTipoDespesa({ id: 2, nome: 'Lavagem', ativo: false }),
   ],
   descricao: (t) => `o tipo ${t.nome}`,
@@ -27,10 +27,30 @@ testarCatalogo({
   alternar: { desativar: 'Inativar', ativar: 'Ativar' },
   preencherNovo: async (user, dialogo) => {
     await user.type(within(dialogo).getByLabelText('Nome'), 'Multa de trânsito')
+    await user.selectOptions(within(dialogo).getByLabelText('Motorista'), 'Obrigatório')
   },
-  corpoNovo: { nome: 'Multa de trânsito' },
-  corpoRenomeado: () => ({ nome: 'Renomeado', ativo: true }),
-  corpoInativado: (t) => ({ nome: t.nome, ativo: false }),
+  corpoNovo: { nome: 'Multa de trânsito', exigeMotorista: true },
+  corpoRenomeado: () => ({ nome: 'Renomeado', ativo: true, exigeMotorista: true }),
+  corpoInativado: (t) => ({ nome: t.nome, ativo: false, exigeMotorista: true }),
+})
+
+describe('Tipos de despesa — motorista obrigatório', () => {
+  it('a tabela diz quais tipos exigem motorista, e o cadastro abre em opcional', async () => {
+    capturar(
+      'get',
+      '/tipodespesa',
+      responderJson([
+        fabricarTipoDespesa({ id: 1, nome: 'Multa', exigeMotorista: true }),
+        fabricarTipoDespesa({ id: 2, nome: 'IPVA' }),
+      ]),
+    )
+    const { user } = renderizar(<TiposDespesaPage />, { papel: 'Admin' })
+    expect(await screen.findByRole('row', { name: /Multa/ })).toHaveTextContent('Obrigatório')
+    expect(screen.getByRole('row', { name: /IPVA/ })).toHaveTextContent('Opcional')
+
+    await user.click(screen.getByRole('button', { name: 'Novo tipo' }))
+    expect(within(screen.getByRole('dialog')).getByLabelText('Motorista')).toHaveDisplayValue('Opcional')
+  })
 })
 
 describe('Tipos de despesa — orientação ao usuário', () => {

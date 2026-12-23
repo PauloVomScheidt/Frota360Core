@@ -27,6 +27,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
 
                 var veiculo = await ResolverVeiculoAsync(request.VeiculoId);
                 var tipo = await ResolverTipoAsync(request.TipoDespesaId, exigirAtivo: true);
+                RegrasDeDespesa.ExigirMotoristaQuandoOTipoPede(tipo, request.MotoristaId);
                 var motorista = await ResolverMotoristaAsync(request.MotoristaId);
 
                 var criada = await repository.AddAsync(new Despesa
@@ -81,7 +82,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
         }
 
         /// <summary>
-        /// Opcional: multa tem dono, IPVA não. <c>GetMotoristaByIdAsync</c> filtra empresa
+        /// Nulo quando o tipo não exige motorista. <c>GetMotoristaByIdAsync</c> filtra empresa
         /// <b>e</b> role, então um Supervisor informado aqui simplesmente "não existe".
         /// </summary>
         private async Task<Usuario?> ResolverMotoristaAsync(int? motoristaId)

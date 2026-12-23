@@ -19,6 +19,7 @@ afterEach(() => {
   cleanup()
   servidor.resetHandlers()
   localStorage.clear()
+  delete document.documentElement.dataset.tema
 })
 
 afterAll(() => servidor.close())

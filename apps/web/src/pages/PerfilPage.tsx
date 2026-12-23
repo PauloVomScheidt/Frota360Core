@@ -7,12 +7,11 @@ import { tokenStorage } from '../api/tokenStorage'
 import { validarSenha } from '../auth/senha'
 import { notificarMudancaDeSessao, useSession } from '../auth/useSession'
 import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
+import { Bloco } from '../components/Blocos'
 import { CampoSenha } from '../components/CampoSenha'
 import { formatCnpj, mascaraCpf, paraInputDate, somenteDigitos } from '../lib/format'
 
-const mutedText = 'color-mix(in srgb, var(--color-text) 55%, transparent)'
-const estiloBloco = { border: '1px solid var(--color-divider)', background: 'var(--color-surface)' }
-
+const mutedText = 'var(--color-text-muted)'
 /**
  * Rota `/perfil` — a única tela sem gate de papel: qualquer autenticado edita o próprio
  * cadastro, o Motorista inclusive, que é justamente quem tem CPF.
@@ -97,95 +96,95 @@ export function PerfilPage() {
         subtitulo="Corrija seus dados pessoais. Estas informações são suas e só você as edita."
       />
 
-      <form
-        onSubmit={handleSubmit}
-        className="flex max-w-[520px] flex-col gap-4 p-5"
-        style={estiloBloco}
-      >
-        <div className="field">
-          <label htmlFor="nome">Nome completo</label>
-          <input
-            id="nome"
-            className="input"
-            type="text"
-            autoComplete="name"
-            required
-            disabled={perfilQuery.isPending}
-            value={nome}
-            onChange={(e) => setNome(e.target.value)}
-          />
-        </div>
+      <div className="grid grid-cols-1 items-start gap-[18px] xl:grid-cols-2">
+        <Bloco titulo="Dados pessoais">
+          <form onSubmit={handleSubmit} className="card flex flex-col gap-4 p-5">
+            <div className="field">
+              <label htmlFor="nome">Nome completo</label>
+              <input
+                id="nome"
+                className="input"
+                type="text"
+                autoComplete="name"
+                required
+                disabled={perfilQuery.isPending}
+                value={nome}
+                onChange={(e) => setNome(e.target.value)}
+              />
+            </div>
 
-        <div className="field">
-          <label htmlFor="cpf">CPF (opcional)</label>
-          <input
-            id="cpf"
-            className="input"
-            type="text"
-            inputMode="numeric"
-            placeholder="000.000.000-00"
-            autoComplete="off"
-            disabled={perfilQuery.isPending}
-            value={cpf}
-            onChange={(e) => setCpf(mascaraCpf(e.target.value))}
-          />
-          <span className="text-[12px]" style={{ color: mutedText }}>
-            Deixe em branco para remover o CPF do seu cadastro.
-          </span>
-        </div>
+            <div className="field">
+              <label htmlFor="cpf">CPF (opcional)</label>
+              <input
+                id="cpf"
+                className="input"
+                type="text"
+                inputMode="numeric"
+                placeholder="000.000.000-00"
+                autoComplete="off"
+                disabled={perfilQuery.isPending}
+                value={cpf}
+                onChange={(e) => setCpf(mascaraCpf(e.target.value))}
+              />
+              <span className="text-sm" style={{ color: mutedText }}>
+                Deixe em branco para remover o CPF do seu cadastro.
+              </span>
+            </div>
 
-        <div className="field">
-          <label htmlFor="dataNascimento">Data de nascimento (opcional)</label>
-          <input
-            id="dataNascimento"
-            className="input"
-            type="date"
-            autoComplete="bday"
-            disabled={perfilQuery.isPending}
-            value={dataNascimento}
-            onChange={(e) => setDataNascimento(e.target.value)}
-          />
-        </div>
+            <div className="field">
+              <label htmlFor="dataNascimento">Data de nascimento (opcional)</label>
+              <input
+                id="dataNascimento"
+                className="input"
+                type="date"
+                autoComplete="bday"
+                disabled={perfilQuery.isPending}
+                value={dataNascimento}
+                onChange={(e) => setDataNascimento(e.target.value)}
+              />
+            </div>
 
-        {/* E-mail é a chave de login e o papel é concedido pelo administrador: nenhum dos
-            dois se altera aqui, mas mostrá-los evita a pergunta de onde alterar. */}
-        <div className="flex flex-col gap-1 pt-1 text-[13px]" style={{ color: mutedText }}>
-          <span>
-            E-mail: <strong style={{ color: 'var(--color-text)' }}>{perfil?.email ?? sessao?.email ?? '—'}</strong> — é a
-            chave de acesso e só muda por solicitação ao administrador.
-          </span>
-          <span>
-            Permissão: <strong style={{ color: 'var(--color-text)' }}>{perfil?.role ?? sessao?.role ?? '—'}</strong> —
-            concedida pelo administrador da empresa.
-          </span>
-          <span>
-            Empresa:{' '}
-            <strong style={{ color: 'var(--color-text)' }}>{perfil?.nomeEmpresa || sessao?.nomeEmpresa || '—'}</strong>
-            {perfil?.cnpjEmpresa && <> · CNPJ {formatCnpj(perfil.cnpjEmpresa)}</>} — a conta à qual seu acesso
-            pertence.
-          </span>
-        </div>
+            {/* E-mail é a chave de login e o papel é concedido pelo administrador: nenhum dos
+                dois se altera aqui, mas mostrá-los evita a pergunta de onde alterar. */}
+            <div className="flex flex-col gap-1 pt-1 text-sm" style={{ color: mutedText }}>
+              <span>
+                E-mail: <strong style={{ color: 'var(--color-text)' }}>{perfil?.email ?? sessao?.email ?? '—'}</strong> — é a
+                chave de acesso e só muda por solicitação ao administrador.
+              </span>
+              <span>
+                Permissão: <strong style={{ color: 'var(--color-text)' }}>{perfil?.role ?? sessao?.role ?? '—'}</strong> —
+                concedida pelo administrador da empresa.
+              </span>
+              <span>
+                Empresa:{' '}
+                <strong style={{ color: 'var(--color-text)' }}>{perfil?.nomeEmpresa || sessao?.nomeEmpresa || '—'}</strong>
+                {perfil?.cnpjEmpresa && <> · CNPJ {formatCnpj(perfil.cnpjEmpresa)}</>} — a conta à qual seu acesso
+                pertence.
+              </span>
+            </div>
 
-        <ErrorList mensagens={erros} />
+            <ErrorList mensagens={erros} />
 
-        {salvo && !salvarMutation.isError && (
-          <span className="text-[13px]" style={{ color: 'var(--color-accent-700)' }}>
-            Perfil atualizado com sucesso.
-          </span>
-        )}
+            {salvo && !salvarMutation.isError && (
+              <span className="text-sm" style={{ color: 'var(--color-accent-700)' }}>
+                Perfil atualizado com sucesso.
+              </span>
+            )}
 
-        <div>
-          <button
-            type="submit"
-            className="btn btn-primary"
-            disabled={salvarMutation.isPending || perfilQuery.isPending}
-          >
-            {salvarMutation.isPending ? 'Salvando…' : 'Salvar alterações'}
-          </button>
-        </div>
-      </form>
+            <div>
+              <button
+                type="submit"
+                className="btn btn-primary"
+                disabled={salvarMutation.isPending || perfilQuery.isPending}
+              >
+                {salvarMutation.isPending ? 'Salvando…' : 'Salvar alterações'}
+              </button>
+            </div>
+          </form>
+        </Bloco>
 
-      <AlterarSenhaForm />
+        <AlterarSenhaForm />
+      </div>
     </AppLayout>
   )
 }
@@ -231,51 +230,43 @@ function AlterarSenhaForm() {
         : []
 
   return (
-    <form
-      onSubmit={handleSubmit}
-      aria-labelledby="titulo-alterar-senha"
-      className="mt-6 flex max-w-[520px] flex-col gap-4 p-5"
-      style={estiloBloco}
-    >
-      <div className="flex flex-col gap-1">
-        <h2 id="titulo-alterar-senha" className="text-lg font-semibold" style={{ fontFamily: 'var(--font-heading)' }}>
-          Alterar senha
-        </h2>
-        <span className="text-[13px]" style={{ color: mutedText }}>
-          Mínimo de 6 caracteres, com ao menos 1 letra maiúscula e 1 número. Os outros dispositivos conectados serão
-          desconectados.
-        </span>
-      </div>
+    <Bloco titulo="Alterar senha">
+      <form onSubmit={handleSubmit} aria-label="Alterar senha" className="card flex flex-col gap-4 p-5">
+          <span className="text-sm" style={{ color: mutedText }}>
+            Mínimo de 6 caracteres, com ao menos 1 letra maiúscula e 1 número. Os outros dispositivos conectados serão
+            desconectados.
+          </span>
 
-      <CampoSenha
-        id="senhaAtual"
-        rotulo="Senha atual"
-        autoComplete="current-password"
-        valor={senhaAtual}
-        onChange={setSenhaAtual}
-      />
-      <CampoSenha id="novaSenha" rotulo="Nova senha" autoComplete="new-password" valor={novaSenha} onChange={setNovaSenha} />
-      <CampoSenha
-        id="confirmacaoSenha"
-        rotulo="Confirmar nova senha"
-        autoComplete="new-password"
-        valor={confirmacao}
-        onChange={setConfirmacao}
-      />
+        <CampoSenha
+          id="senhaAtual"
+          rotulo="Senha atual"
+          autoComplete="current-password"
+          valor={senhaAtual}
+          onChange={setSenhaAtual}
+        />
+        <CampoSenha id="novaSenha" rotulo="Nova senha" autoComplete="new-password" valor={novaSenha} onChange={setNovaSenha} />
+        <CampoSenha
+          id="confirmacaoSenha"
+          rotulo="Confirmar nova senha"
+          autoComplete="new-password"
+          valor={confirmacao}
+          onChange={setConfirmacao}
+        />
 
-      <ErrorList mensagens={erros} />
+        <ErrorList mensagens={erros} />
 
-      {alterada && !alterarMutation.isError && (
-        <span className="text-[13px]" style={{ color: 'var(--color-accent-700)' }}>
-          Senha alterada com sucesso.
-        </span>
-      )}
+        {alterada && !alterarMutation.isError && (
+          <span className="text-sm" style={{ color: 'var(--color-accent-700)' }}>
+            Senha alterada com sucesso.
+          </span>
+        )}
 
-      <div>
-        <button type="submit" className="btn btn-primary" disabled={alterarMutation.isPending}>
-          {alterarMutation.isPending ? 'Alterando…' : 'Alterar senha'}
-        </button>
-      </div>
-    </form>
+        <div>
+          <button type="submit" className="btn btn-primary" disabled={alterarMutation.isPending}>
+            {alterarMutation.isPending ? 'Alterando…' : 'Alterar senha'}
+          </button>
+        </div>
+      </form>
+    </Bloco>
   )
 }
