@@ -235,7 +235,94 @@ namespace Frota360.Tests.UseCases.Rotas
             await _veiculoRepository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
         }
 
+        [Fact]
+        public async Task Create_ComVeiculoEmRota_DeveRecusarSemMexerNoOdometro()
+        {
+            var veiculo = NovoVeiculo(3, quilometragem: 50_000);
+            _usuarioRepository.GetMotoristaByIdAsync(2, 1).Returns(NovoMotorista(2));
+            _veiculoRepository.GetByIdAsync(3, 1).Returns(veiculo);
+            _repository.ExisteRotaAtivaComVeiculoAsync(1, 3).Returns(true);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CriarCreateHandler().HandleAsync(new CreateRotaCommand(NovaCreateRequest(kmInicial: 52_400))));
+
+            Assert.Equal("Este veículo já está em rota. Encerre a rota aberta antes de iniciar outra.", ex.Message);
+            Assert.Equal(50_000, veiculo.Quilometragem);
+            await _veiculoRepository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
+            await _repository.DidNotReceive().AddAsync(Arg.Any<Rota>());
+        }
+
+        [Fact]
+        public async Task Create_ComMotoristaEmRota_DeveRecusarSemMexerNoOdometro()
+        {
+            _usuarioRepository.GetMotoristaByIdAsync(2, 1).Returns(NovoMotorista(2));
+            _veiculoRepository.GetByIdAsync(3, 1).Returns(NovoVeiculo(3));
+            _repository.GetRotaAbertaDoMotoristaAsync(1, 2).Returns(NovaRota(5, codigoVeiculo: 9, codigoMotorista: 2));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CriarCreateHandler().HandleAsync(new CreateRotaCommand(NovaCreateRequest(kmInicial: 52_400))));
+
+            Assert.Equal("Este motorista já tem uma rota aberta. Encerre-a antes de iniciar outra.", ex.Message);
+            await _veiculoRepository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
+            await _repository.DidNotReceive().AddAsync(Arg.Any<Rota>());
+        }
+
         // ----------------------------------------------------------------- Update
+
+        [Fact]
+        public async Task Update_RotaAbertaParaVeiculoOcupado_DeveRecusar()
+        {
+            PrepararUpdate(NovaRota(7, codigoVeiculo: 4));
+            _repository.ExisteRotaAtivaComVeiculoAsync(1, 1, 7).Returns(true);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CriarUpdateHandler().HandleAsync(new UpdateRotaCommand(7, NovaUpdateRequest())));
+
+            Assert.Equal("Este veículo já está em rota. Encerre a rota aberta antes de iniciar outra.", ex.Message);
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Rota>());
+        }
+
+        [Fact]
+        public async Task Update_RotaAbertaParaMotoristaOcupado_DeveRecusar()
+        {
+            PrepararUpdate(NovaRota(7, codigoMotorista: 4));
+            _repository.GetRotaAbertaDoMotoristaAsync(1, 1).Returns(NovaRota(5, codigoVeiculo: 9));
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => CriarUpdateHandler().HandleAsync(new UpdateRotaCommand(7, NovaUpdateRequest())));
+
+            Assert.Equal("Este motorista já tem uma rota aberta. Encerre-a antes de iniciar outra.", ex.Message);
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Rota>());
+        }
+
+        [Fact]
+        public async Task Update_DaPropriaRotaAberta_NaoDeveSeBloquear()
+        {
+            var rota = NovaRota(7);
+            PrepararUpdate(rota);
+            _repository.ExisteRotaAtivaComVeiculoAsync(1, 1).Returns(true);
+            _repository.GetRotaAbertaDoMotoristaAsync(1, 1).Returns(rota);
+
+            Assert.NotNull(await CriarUpdateHandler().HandleAsync(new UpdateRotaCommand(7, NovaUpdateRequest())));
+        }
+
+        [Fact]
+        public async Task Update_DeRotaEncerrada_NaoDeveChecarRotasAbertas()
+        {
+            PrepararUpdate(NovaRota(7, dataFim: new DateTime(2024, 1, 2)));
+            _repository.ExisteRotaAtivaComVeiculoAsync(1, 1, 7).Returns(true);
+            _repository.GetRotaAbertaDoMotoristaAsync(1, 1).Returns(NovaRota(5));
+
+            Assert.NotNull(await CriarUpdateHandler().HandleAsync(new UpdateRotaCommand(7, NovaUpdateRequest())));
+        }
+
+        private void PrepararUpdate(Rota rota)
+        {
+            _repository.GetByIdAsync(rota.Id, 1).Returns(rota);
+            _usuarioRepository.GetMotoristaByIdAsync(1, 1).Returns(NovoMotorista(1));
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo(1));
+            _repository.UpdateAsync(Arg.Any<Rota>()).Returns(ci => ci.Arg<Rota>());
+        }
 
         [Fact]
         public async Task Create_SemTracado_NaoDeveCarimbarDataCalculoRota()

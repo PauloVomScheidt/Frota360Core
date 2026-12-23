@@ -65,12 +65,12 @@ Rota, manutenção, abastecimento e despesa resolvem toda FK do corpo com `curre
 ### 2. Convite → conta
 Admin cria convite (token aleatório de 64 bytes, **só o hash SHA vai ao banco**, validade 7 dias, convites pendentes anteriores do mesmo e-mail são apagados) → e-mail com link `{Frontend}/convite?token=` → `POST /convite/aceitar` (anônimo) cria o `Usuario` já com role do convite e devolve sessão autenticada — token e refresh token via cookie (ver §3), sem exigir login.
 
-**`POST /convite/consultar`** (anônimo, 28/09/2026) lê o convite pelo token **sem consumi-lo** e devolve `ConviteConsultadoResponse` — `NomeEmpresa`, `Email`, `Role`, `ExpiraEm` — para a tela de aceite dizer de que empresa é o convite antes de a conta existir. A validade é a mesma do aceite (`BuscarConviteValidoAsync`: existe, não utilizado, não expirado); fora disso, **404** "Este convite é inválido, já foi utilizado ou expirou.". É POST, e não GET com query string, para o token — a credencial de quem ainda não tem senha — ficar fora da URL e, com ela, dos logs. Está na mesma política de rate limit `auth` (5/min) das outras rotas anônimas. A resposta não carrega id de empresa, quem convidou nem hash: só o que o dono do link precisa ver.
+**`POST /convite/consultar`** (anônimo, 28/09/2026) lê o convite pelo token **sem consumi-lo** e devolve `ConviteConsultadoResponse` — `NomeEmpresa`, `Email`, `Role`, `ExpiraEm` — para a tela de aceite dizer de que empresa é o convite antes de a conta existir. A validade é a mesma do aceite (`BuscarConviteValidoAsync`: existe, não utilizado, não expirado); fora disso, **404** "Este convite é inválido, já foi utilizado ou expirou.". É POST, e não GET com query string, para o token — a credencial de quem ainda não tem senha — ficar fora da URL e, com ela, dos logs. Está na mesma política de rate limit `auth` (10/min por IP) das outras rotas anônimas. A resposta não carrega id de empresa, quem convidou nem hash: só o que o dono do link precisa ver.
 
 **Convite de motorista não tem nada de especial:** é e-mail + `Role = Motorista`, como qualquer outra role. O aceite (`POST /convite/aceitar`) aceita ainda `CPF` e `DataNascimento` **opcionais**, que a própria pessoa informa. Em branco viram nulo, e não string vazia: o índice único filtrado `(EmpresaId, CPF)` depende disso para não colidir entre quem não informou. Depois do aceite, esses mesmos campos se corrigem em `PUT /usuario/perfil` (§4.2).
 
 ### 3. Auth
-Login BCrypt → JWT de 1h (claims `sub`, `email`, `name`, `jti`, `empresaId`, `role`) + refresh token de 7 dias rotacionado a cada uso (hash no banco). `esqueci-senha` responde neutro sempre (não revela se o e-mail existe) — **inclusive quando o envio falha**: o `AuthService` captura a exceção do `IEmailService` e só loga, porque um erro ali apareceria apenas para e-mail cadastrado —, token de 30 min; redefinir senha **derruba o refresh token**. Todos esses endpoints têm rate limit de 5/min por IP.
+Login BCrypt → JWT de 1h (claims `sub`, `email`, `name`, `jti`, `empresaId`, `role`) + refresh token de 7 dias rotacionado a cada uso (hash no banco). `esqueci-senha` responde neutro sempre (não revela se o e-mail existe) — **inclusive quando o envio falha**: o `AuthService` captura a exceção do `IEmailService` e só loga, porque um erro ali apareceria apenas para e-mail cadastrado —, token de 30 min; redefinir senha **derruba o refresh token**. Esses endpoints têm rate limit de 10/min por IP; o `refresh` tem o próprio, de 30/min, para a renovação automática das telas não gastar o limite do login.
 
 **Token e refresh token nunca chegam ao corpo da resposta nem a `localStorage`/`sessionStorage` do front** (mitiga exfiltração por XSS — era o achado do React Doctor `auth-token-in-web-storage`). `Login`, `Refresh` e `Convite.Aceitar` devolvem só `SessaoResponse` (nome/e-mail/role e, desde 28/09/2026, `NomeEmpresa` — o front o exibe no cabeçalho) no JSON; os dois segredos saem em cookie `HttpOnly; Secure; SameSite=None` (`Frota360.Api.Services.SessaoCookies`, nomes em `Domain.Common.CookiesDeSessao`), com validade espelhando a do próprio token (1h) e do refresh (7 dias). `SameSite=None` porque front e API vivem em origens diferentes (portas em dev, domínios em produção) — exige `Secure`, e as duas bindings de dev (7271/5062) e a de produção já falam HTTPS. `JwtBearerEvents.OnMessageReceived` lê o JWT do cookie quando não há header `Authorization` (que continua funcionando para Scalar/curl/clientes externos). `POST /auth/refresh` não recebe mais corpo: o refresh token vem só do cookie, que o navegador anexa sozinho — JavaScript nunca o vê. `Logout` limpa os dois cookies além de revogar o refresh token no banco.
 
@@ -109,9 +109,9 @@ A sessão **não** é revogada (diferente da troca de papel): mudar o próprio n
 ### 4.3 Veículo — placa, exclusão e "em rota"
 
 - **`EmRota` é derivado na leitura**, como `Atrasada` na manutenção: existe rota com aquele veículo em que `Ativo && DataFim is null`. **Não é coluna** — o estado vive na tabela `Rota`, e persistir uma cópia daria um "em rota" envelhecido na primeira rota encerrada fora do fluxo. `VeiculoMappings.ToResponse(this Veiculo v, bool emRota)` recebe o valor por **parâmetro obrigatório**, sem default: o dado vem do lado oposto da FK (`Veiculo` não tem coleção de rotas), e um `false` implícito num handler novo passaria despercebido, mostrando "Disponível" para um carro na estrada.
-- Dois métodos alimentam isso, ambos filtrando `Ativo && DataFim == null`: `IRotaRepository.GetVeiculosEmRotaAsync(empresaId)` — uma consulta para a listagem inteira, evitando N+1 — e `ExisteRotaAtivaComVeiculoAsync(empresaId, veiculoId)` para leitura e correção de um registro. ⚠️ **Não confunda com `ExisteComVeiculoAsync`**, que ignora o estado da rota de propósito: é a guarda da RN08, onde uma rota encerrada continua sendo histórico que aponta para o veículo.
+- Dois métodos alimentam isso, ambos filtrando `Ativo && DataFim == null`: `IRotaRepository.GetVeiculosEmRotaAsync(empresaId)` — uma consulta para a listagem inteira, evitando N+1 — e `ExisteRotaAtivaComVeiculoAsync(empresaId, veiculoId, ignorarId)` para um veículo só. ⚠️ **Não confunda com `ExisteComVeiculoAsync`**, que ignora o estado da rota de propósito: é a guarda da RN08, onde uma rota encerrada continua sendo histórico que aponta para o veículo.
 - O índice `(EmpresaId, Ativo, CodigoVeiculo)` na tabela `Rota` existe por causa dessa consulta, que roda em toda listagem de veículos. Ele substitui o índice de FK `(EmpresaId)` que o EF criava sozinho — o composto o cobre como prefixo.
-- **Nada impede duas rotas ativas no mesmo veículo**: `CreateRotaHandler` valida motorista, veículo e `KmInicial`, mas não checa se o carro já está rodando. Por isso `EmRota` é um booleano de "existe alguma", nunca um vínculo 1-1.
+- **No máximo uma rota aberta por veículo e por motorista (RN22, 23/12/2026).** `RegrasDeRota.ExigirVeiculoEMotoristaLivresAsync` recusa com 422 na abertura, **antes** de avançar o odômetro, e na edição de rota aberta, ignorando a própria. Editar rota **encerrada** não checa: é correção de histórico. Dois índices únicos parciais em `Rota` — `(EmpresaId, CodigoVeiculo)` e `(EmpresaId, CodigoMotorista)`, ambos com filtro `"Ativo" AND "DataFim" IS NULL` — fecham a corrida entre duas aberturas simultâneas; quem perde a corrida recebe 500, como nos demais índices únicos. Consequência aceita: não dá para registrar uma viagem antiga enquanto o veículo ou o motorista está em rota, porque toda rota nasce aberta.
 
 
 - **Placa (RN09).** Formato Mercosul (`ABC1D23`) ou antigo (`ABC1234`), nos dois validators. A comparação é **case-insensitive** e o handler grava sempre em maiúsculas (`Trim().ToUpperInvariant()`): a RN09 é regra de formato, não de caixa — recusar `abc1d23` com 422 puniria um cliente da API por algo que só o front normalizava. No update, a normalização acontece **antes** do `AlteracoesBuilder`, senão reenviar a mesma placa em caixa diferente entraria no diff como alteração fantasma.
@@ -123,15 +123,16 @@ A sessão **não** é revogada (diferente da troca de papel): mudar o próprio n
 - Nasce **Pendente** com `QuilometragemPrevista` e opcionalmente `DataPrevista`; vence no que vier primeiro.
 - **"Atrasada" não existe no banco.** É derivada na leitura em `ManutencaoMappings.cs:47`, comparando o previsto com o km atual do veículo — dispensa job de envelhecimento. O enum só tem `Pendente/Realizada/Cancelada`, persistido como texto.
 - Bloqueia duplicata (mesmo veículo + tipo + km pendente) e tipo inativo.
-- **Concluir** (`ConcluirManutencaoHandler.cs:69`) grava km/data/custo e aproveita para atualizar o odômetro do veículo — só para frente, nunca retrocede.
+- **Concluir** (`ConcluirManutencaoHandler`) grava km/data/custo e aproveita para atualizar o odômetro do veículo — só para frente, nunca retrocede (`OdometroPelaManutencao`).
+- **Corrigir a conclusão** (`PUT /manutencao/{id}/conclusao`, `CorrigirConclusaoHandler`, 23/12/2026) altera km, data, custo e observação de uma manutenção **já realizada**; qualquer outro status → 422. Reusa `ConcluirManutencaoRequest` e o validator dele. Veículo e tipo não mudam: errados, exclua e lance de novo. Corrigir o km para baixo não reduz o odômetro. ⚠️ A observação vazia **apaga** a atual, ao contrário da conclusão, onde preserva a do agendamento. Data no mesmo dia da gravada preserva a hora, porque a tela só edita o dia. Não há prazo para corrigir: mudar o custo de um mês antigo altera o total daquele mês, e a auditoria guarda o antes e o depois.
 - Excluir um tipo em uso é proibido (422, "inative-o"): apagar levaria o histórico junto.
 
 ### 6. Rota — ciclo de hodômetro (RN10)
 
 A rota tem `KmInicial` (obrigatório na abertura), `KmFinal` e `KmPercorrido` (nulos até o encerramento).
 
-- **Abrir** (`POST /rota`): `KmInicial` **não pode ser menor** que o odômetro atual do veículo → 422 com o valor atual na mensagem. Se for **maior**, o veículo já é atualizado na abertura — rodou fora do sistema, o número mais recente vence.
-- **Encerrar** (`POST /rota/{id}/encerrar`, corpo `{ kmFinal, dataFim? }` — `dataFim` omitida vira agora): grava `KmFinal`, `DataFim`, `KmPercorrido = KmFinal - KmInicial`, `Ativo = false`, e avança o odômetro do veículo **só para frente** (mesma política de `ConcluirManutencaoHandler.cs:69`). Quatro recusas em 422: rota já encerrada, `KmFinal` < `KmInicial`, `DataFim` < `DataInicio` (RN06) e — via 404 — rota de outra empresa.
+- **Abrir** (`POST /rota`): `KmInicial` **não pode ser menor** que o odômetro atual do veículo → 422 com o valor atual na mensagem. Se for **maior**, o veículo já é atualizado na abertura — rodou fora do sistema, o número mais recente vence. Veículo ou motorista já em rota → 422 (RN22).
+- **Encerrar** (`POST /rota/{id}/encerrar`, corpo `{ kmFinal, dataFim? }` — `dataFim` omitida vira agora): grava `KmFinal`, `DataFim`, `KmPercorrido = KmFinal - KmInicial`, `Ativo = false`, e avança o odômetro do veículo **só para frente** (mesma política da conclusão de manutenção). Quatro recusas em 422: rota já encerrada, `KmFinal` < `KmInicial`, `DataFim` < `DataInicio` (RN06) e — via 404 — rota de outra empresa.
 - **`KmPercorrido` é persistido, não derivado.** Contraste deliberado com `atrasada`: é fato histórico da rota, não muda depois de gravado e não depende do estado atual do veículo. `atrasada` é derivado justamente porque depende do odômetro corrente.
 - **Encerrar é a única transição de estado.** `Ativo` e `DataFim` saíram de `CreateRotaRequest` e `UpdateRotaRequest`: sem isso dava para "encerrar" uma rota pelo PUT sem calcular km nem tocar no odômetro. A `RotaResponse` continua expondo os dois.
 - **Por que isso importa:** era o elo que faltava. Rodar rota é diário, concluir manutenção é eventual — sem o encerramento alimentando o odômetro, `atrasada` e `kmRestantes` das manutenções nunca acendiam.
@@ -265,7 +266,7 @@ Além do odômetro, o encerramento grava `Veiculo.UltimoMotorista` e `Veiculo.Da
 
 **O valor total não entra no request — ele é derivado.** `Valor` é `Math.Round(litros × valorLitro, 2, MidpointRounding.AwayFromZero)`, calculado por `AbastecimentoMappings.CalcularValor` e **recalculado em toda escrita**. O `CreateAbastecimentoRequest` nem carrega o campo. A tela mostra o total num input `readOnly`, mas ele é só espelho: o servidor é a autoridade, e é isso que impede o resumo de custos de divergir do apontamento por payload manipulado ou bug de front.
 
-**O abastecimento passou a mexer no odômetro.** São agora **três** os fluxos que o avançam — abertura/encerramento de rota, conclusão de manutenção e lançamento/correção de abastecimento — e os três seguem a mesma política: comparam antes de gravar e **nunca retrocedem**. Um lançamento retroativo com km menor é aceito e não reescreve a ficha. Excluir o abastecimento também não devolve o odômetro: o carro rodou de verdade. O avanço entra no diff da auditoria como `Odômetro do veículo {placa}`, no mesmo formato de `ConcluirManutencaoHandler`.
+**O abastecimento passou a mexer no odômetro.** São agora **três** os fluxos que o avançam — abertura/encerramento de rota, conclusão de manutenção (e a correção dela) e lançamento/correção de abastecimento — e os três seguem a mesma política: comparam antes de gravar e **nunca retrocedem**. Um lançamento retroativo com km menor é aceito e não reescreve a ficha. Excluir o abastecimento também não devolve o odômetro: o carro rodou de verdade. O avanço entra no diff da auditoria como `Odômetro do veículo {placa}`, no mesmo formato de `ConcluirManutencaoHandler`.
 
 **Dois catálogos novos sustentam o apontamento**, ambos no desenho de `TipoDespesa` (nome único por empresa, `Ativo` em vez de exclusão, 422 pedindo para inativar quando em uso):
 
@@ -309,7 +310,7 @@ Escrita é aberta a **todos os papéis** (quem abastece na estrada é o motorist
 
 O custo da frota nasceu espalhado em duas telas que não conversavam: `/abastecimentos` somava no cliente, `/manutencoes` nem isso. `GET /custo` e `GET /custo/resumo` unem as duas origens numa visão só, filtrável por veículo, motorista, origem e período.
 
-**Não há tabela de custos, e isso é a decisão central.** O custo são duas colunas — `Abastecimento.Valor` (`numeric(10,2)`, NOT NULL) e `Manutencao.Custo` (`numeric(10,2)`, nulável, só na conclusão). Uma tabela de custos seria um **espelho**: o valor continua editável em `PUT /abastecimento/{id}` e em `POST /manutencao/{id}/concluir`, e o espelho precisaria de sincronia em create/update/delete/concluir — cada bug de sincronia virando número errado no relatório, em silêncio. A justificativa de performance também não existe neste volume. O desenho é um **read model**: as origens são unidas na leitura, e corrigir o valor na tela de origem já corrige o relatório.
+**Não há tabela de custos, e isso é a decisão central.** O custo são duas colunas — `Abastecimento.Valor` (`numeric(10,2)`, NOT NULL) e `Manutencao.Custo` (`numeric(10,2)`, nulável, só na conclusão e na correção dela). Uma tabela de custos seria um **espelho**: o valor continua editável em `PUT /abastecimento/{id}` e em `PUT /manutencao/{id}/conclusao`, e o espelho precisaria de sincronia em create/update/delete/concluir — cada bug de sincronia virando número errado no relatório, em silêncio. A justificativa de performance também não existe neste volume. O desenho é um **read model**: as origens são unidas na leitura, e corrigir o valor na tela de origem já corrige o relatório.
 
 O DTO carrega um discriminador `origem` desde o primeiro dia justamente para que uma origem nova entre sem mexer no contrato — ver **Evolução prevista** no fim desta seção.
 
@@ -326,7 +327,7 @@ O DTO carrega um discriminador `origem` desde o primeiro dia justamente para que
 
 - **Manutenção não é atribuída a motorista.** Filtrar por `motoristaId` descarta a perna de manutenção inteira — deduzi-la pela rota do veículo seria um chute. O recorte impossível (`motoristaId` + `origem=Manutencao`) devolve lista vazia, não erro.
 - **O recorte por motorista distorce o consumo.** Filtrar por `motoristaId` deixa só os abastecimentos daquela pessoa, mas o odômetro continua saltando os dos outros — o km passa a cobrir trechos que ela não abasteceu, e o km/l sai **superestimado**. A tela avisa; o número não é corrigível sem atribuir cada trecho a um motorista, o que o modelo não faz.
-- **`Custo` é opcional ao concluir manutenção.** Concluída sem valor informado, ela fica fora de toda soma. Daí `ManutencoesSemCustoInformado` no resumo: a tela mostra a contagem para o total não mentir por omissão.
+- **`Custo` é opcional ao concluir manutenção.** Concluída sem valor informado, ela fica fora de toda soma. Daí `ManutencoesSemCustoInformado` no resumo: a tela mostra a contagem para o total não mentir por omissão. O custo que faltou entra depois pela correção da conclusão (§5).
 - **Rota aberta não tem `KmPercorrido`.** O período corrente subestima o km e, portanto, **superestima** o R$/km.
 
 **Custo por km** sai de `Rota.KmPercorrido` das rotas **encerradas** no período, recortadas por `DataFim` (o momento em que a quilometragem foi apurada — mesmo critério do KPI do dashboard). É nulo quando o km é zero: sem denominador não existe métrica, e devolver zero afirmaria que a frota rodou de graça. A origem do custo é ignorada nessa soma — o km rodado é o mesmo, seja qual for o gasto dividido por ele.
@@ -484,7 +485,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 1. **Auditoria não derruba negócio.** `AuditoriaService` roda depois de o repositório já ter feito `SaveChangesAsync`, portanto fora daquela transação, e engole a exceção em log de erro. Perder uma linha de trilha é ruim; devolver 500 numa edição que já foi persistida é pior.
 2. **Nada de segredo no diff.** Ele é montado à mão, campo a campo, por `AlteracoesBuilder` — chamado **antes** de a entidade ser mutada, já que os handlers a alteram in-place. Hash de senha, refresh token, token de reset e de convite nunca entram.
 
-**Os 36 pontos de registro:**
+**Os 37 pontos de registro:**
 
 | Origem | Entidade · Ação | Diff |
 |---|---|---|
@@ -495,6 +496,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `DeleteRotaHandler` | Rota · Excluiu | — |
 | `Create/Update/DeleteManutencaoHandler` | Manutencao · Criou/Atualizou/Excluiu | ✅ no update |
 | `ConcluirManutencaoHandler` | Manutencao · Concluiu | ✅ status, km, custo, odômetro |
+| `CorrigirConclusaoHandler` | Manutencao · Atualizou | ✅ km, data, custo, observação, odômetro — só o que mudou |
 | `Create/Update/DeleteAbastecimentoHandler` | Abastecimento · Criou/Atualizou/Excluiu | ✅ no create (avanço do odômetro) e no update (combustível, posto, litros, R$/l, valor, odômetro, NF, frentista, data, observação) |
 | `Create/Update/DeleteTipoManutencaoHandler` | TipoManutencao · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeleteDespesaHandler` | Despesa · Criou/Atualizou/Excluiu | ✅ no update (veículo, tipo e motorista pelo nome, não pelo id) |
@@ -549,9 +551,10 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 
 | Método | Rota | Acesso |
 |---|---|---|
-| POST | `/auth/login`, `/refresh`, `/esqueci-senha`, `/redefinir-senha` | anônimo, 5 req/min |
+| POST | `/auth/login`, `/esqueci-senha`, `/redefinir-senha` | anônimo, 10 req/min por IP |
+| POST | `/auth/refresh` | anônimo, 30 req/min por IP |
 | POST | `/auth/logout` | autenticado |
-| POST | `/auth/alterar-senha` — confere a senha atual (errada → 422), grava a nova, rotaciona o refresh token (as outras sessões caem) e devolve cookies novos + `SessaoResponse` | **qualquer autenticado**, 5 req/min |
+| POST | `/auth/alterar-senha` — confere a senha atual (errada → 422), grava a nova, rotaciona o refresh token (as outras sessões caem) e devolve cookies novos + `SessaoResponse` | **qualquer autenticado**, 10 req/min por IP |
 | POST | `/backoffice/empresa` | `X-Backoffice-Key` |
 | GET/POST/DELETE | `/convite`, `/convite/{id}` | Admin |
 | POST | `/convite/consultar` — empresa, e-mail e papel do convite, sem consumi-lo | anônimo |
@@ -577,7 +580,7 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET | `/motorista` (+ `/{id}`) — **somente leitura**: os usuários com a role Motorista | Admin, Supervisor, Operador |
 | GET | `/rota`, `/tipomanutencao?apenasAtivos=` (+ `/{id}`) | Admin, Supervisor, Operador |
 | GET | `/rota/minhas` | **Motorista** (rotas do próprio, pelo `sub` do token) |
-| POST/PUT | `/veiculo`, `/tipomanutencao`, `/manutencao`, `/manutencao/{id}/concluir` | Admin, Supervisor |
+| POST/PUT | `/veiculo`, `/tipomanutencao`, `/manutencao`, `/manutencao/{id}/concluir`, `/manutencao/{id}/conclusao` | Admin, Supervisor |
 | PUT | `/rota/{id}` | Admin, Supervisor, Operador |
 | POST | `/rota`, `/rota/{id}/encerrar` | qualquer autenticado — o Motorista só alcança as próprias rotas |
 | POST | `/rota/calcular` — distância/duração/polyline pela Google Routes API; **não persiste**, e a chamada é cobrada | qualquer autenticado |
@@ -586,7 +589,7 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 
 ## Infra e config
 
-Serilog (console + arquivo diário, 7 dias), rate limit global 200/min por IP + política `auth` 5/min, CORS por `Cors:AllowedOrigins`, health check do DbContext, Scalar em `/scalar/v1` com Bearer declarado. `AddInfrastructure` **derruba a inicialização** se `Jwt:Key` faltar ou tiver menos de 32 caracteres. Sem `Resend:ApiKey`, o e-mail cai no `LogEmailService` (imprime no console) — prático em dev.
+Serilog (console + arquivo diário, 7 dias), rate limit em `LimiteDeRequisicoes.cs`, sempre particionado por IP (global 200/min, política `auth` 10/min, `refresh` 30/min) — `AddFixedWindowLimiter` cria um contador único para o sistema inteiro, não use —, CORS por `Cors:AllowedOrigins`, health check do DbContext, Scalar em `/scalar/v1` com Bearer declarado. `AddInfrastructure` **derruba a inicialização** se `Jwt:Key` faltar ou tiver menos de 32 caracteres. Sem `Resend:ApiKey`, o e-mail cai no `LogEmailService` (imprime no console) — prático em dev.
 
 ### Observabilidade (OpenTelemetry)
 
@@ -711,7 +714,7 @@ tenha virado caminho obrigatório de alguma tela.**
 
 **1. A sub-rede é fixa porque o `ForwardedHeaders` depende dela.** Atrás do proxy, toda
 requisição chega com o IP do Caddy. Sem tratar os `X-Forwarded-*`, `LogAuditoria.IpOrigem`
-gravaria sempre o mesmo IP, o rate limiter transformaria o teto de 5/min da política `auth` num
+gravaria sempre o mesmo IP, o rate limiter transformaria o teto da política `auth` num
 limite **compartilhado por todos os usuários**, e o `Location` das respostas 201 devolveria a
 URL interna do Docker. O `Program.cs` limpa `KnownNetworks`/`KnownProxies` — cujos padrões são
 só loopback, e por isso ignorariam o Caddy em silêncio — e declara a sub-rede vinda de

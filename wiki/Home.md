@@ -15,7 +15,7 @@ O Frota360 junta esses dados num lugar só. O odômetro informado ao abrir e enc
 
 ## Parceiro
 
-A demanda veio da **Opa Bier Joinville**, que relatou perda de controle sobre revisões, falta de histórico confiável e dificuldade de saber quem usou cada veículo. O gestor da fábrica acompanhou o desenvolvimento, e parte do escopo mudou a partir do retorno dele (ver [Requisitos](Requisitos#evolução-do-escopo)).
+A demanda veio do **nosso primeiro cliente**, que relatou perda de controle sobre revisões, falta de histórico confiável e dificuldade de saber quem usou cada veículo. O gestor da empresa acompanhou o desenvolvimento, e parte do escopo mudou a partir do retorno dele (ver [Requisitos](Requisitos#evolução-do-escopo)).
 
 ## Links
 

@@ -10,11 +10,9 @@ using Frota360.Infrastructure.Data;
 using Frota360.Infrastructure.DependencyInjection;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.HttpOverrides;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.OpenApi;
 using Scalar.AspNetCore;
 using Serilog;
-using System.Threading.RateLimiting;
 
 Log.Logger = new LoggerConfiguration()
     .WriteTo.Console()
@@ -135,43 +133,7 @@ builder.Services.AddCors(options =>
         .AllowCredentials());
 });
 
-//Rate Limiting
-builder.Services.AddRateLimiter(options =>
-{
-    // Política global — aplicada em todos os endpoints
-    options.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 200,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
-            }));
-
-    options.AddFixedWindowLimiter("auth", config =>
-    {
-        config.PermitLimit = 5;
-        config.Window = TimeSpan.FromMinutes(1);
-        config.QueueLimit = 0;
-    });
-
-    options.OnRejected = async (context, cancellationToken) =>
-    {
-        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        context.HttpContext.Response.ContentType = "application/json";
-
-        var response = new
-        {
-            sucesso = false,
-            mensagem = "Muitas requisições. Tente novamente em instantes.",
-            dados = (object?)null,
-            erros = (IEnumerable<string>?)null
-        };
-
-        await context.HttpContext.Response.WriteAsJsonAsync(response, cancellationToken);
-    };
-});
+builder.Services.AddLimiteDeRequisicoes();
 
 // Versionamento
 builder.Services.AddApiVersioning(options =>
@@ -197,8 +159,8 @@ builder.Services.AddApiVersioning(options =>
 // container do proxy. Sem tratar os X-Forwarded-*, tres coisas quebram em silencio:
 //
 //   1. LogAuditoria.IpOrigem grava o IP do Caddy em todo registro, inutilizando a trilha;
-//   2. o rate limiter particiona por esse mesmo IP unico, entao o limite de 5/min da
-//      politica "auth" vira um teto COMPARTILHADO por todos os usuarios do sistema;
+//   2. o rate limiter particiona por esse mesmo IP unico, entao o limite de
+//      login (politica "auth") vira um teto COMPARTILHADO por todos os usuarios do sistema;
 //   3. CreatedAtAction monta o header Location a partir de Request.Scheme/Host e devolve
 //      ao cliente a URL interna do Docker (http://api:8080/...).
 //

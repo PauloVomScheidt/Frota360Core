@@ -70,7 +70,7 @@ O problema ocorre principalmente em cenários onde há:
 
 ### **Demanda Externa**
 
-* **Organização:** Opa Bier Joinville
+* **Organização:** nosso primeiro cliente
 * **Contexto:** Empresa enfrentando dificuldades no controle de manutenção e uso da frota
 * **Problema relatado:**
   * Perda de controle sobre revisões
@@ -81,7 +81,7 @@ O problema ocorre principalmente em cenários onde há:
 
 ### **Pesquisa com Usuários**
 
-* **Número de entrevistados:** 1 (gestor da fábrica Opa Bier Joinville), com retornos ao longo do desenvolvimento
+* **Número de entrevistados:** 1 (gestor do nosso primeiro cliente), com retornos ao longo do desenvolvimento
 
 #### **Principais dores identificadas**
 

@@ -83,7 +83,7 @@ namespace Frota360.Api.Controllers
         /// <response code="404">Convite inválido, já utilizado ou expirado</response>
         [AllowAnonymous]
         [HttpPost("consultar")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Autenticacao)]
         [ProducesResponseType<ApiResponse<ConviteConsultadoResponse>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
@@ -110,7 +110,7 @@ namespace Frota360.Api.Controllers
         /// <response code="400">Convite inválido, expirado ou dados inválidos</response>
         [AllowAnonymous]
         [HttpPost("aceitar")]
-        [EnableRateLimiting("auth")]
+        [EnableRateLimiting(LimiteDeRequisicoes.Autenticacao)]
         [ProducesResponseType<ApiResponse<SessaoResponse>>(StatusCodes.Status200OK)]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
         public async Task<IActionResult> Aceitar([FromBody] AceitarConviteRequest request)

@@ -137,8 +137,8 @@ function MinhaRotaFormulario({
           >
             <option value="">Selecione…</option>
             {veiculos.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.placa} — {v.nomeVeiculo} ({formatKm(v.quilometragem)})
+              <option key={v.id} value={v.id} disabled={v.emRota}>
+                {v.placa} — {v.nomeVeiculo} ({formatKm(v.quilometragem)}){v.emRota && ' — em rota'}
               </option>
             ))}
           </select>

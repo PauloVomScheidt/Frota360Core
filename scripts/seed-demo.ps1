@@ -152,7 +152,7 @@ function Ler-Corpo($resposta) {
 }
 
 # O limite global da API é 200 req/min por IP; 320 ms entre chamadas fica abaixo dele.
-# Login e aceite de convite caem no limite "auth" (5/min): o 429 espera a janela virar.
+# Login e aceite de convite caem no limite "auth" (10/min): o 429 espera a janela virar.
 function Enviar([string] $metodo, [string] $caminho, $corpo, [bool] $autenticado) {
     for ($tentativa = 1; ; $tentativa++) {
         $espera = 320 - ((Get-Date) - $script:ultimaChamada).TotalMilliseconds
@@ -455,7 +455,7 @@ function Convidar([string] $email, [string] $role, [string] $nome) {
 }
 
 if (-not $Continuar) {
-    Passo 'Usuários (o limite de 5 aceites por minuto pode pausar esta etapa)'
+    Passo 'Usuários (o limite de 10 aceites por minuto pode pausar esta etapa)'
     for ($i = 0; $i -lt $nomesMotoristas.Count; $i++) {
         Convidar (Email-Derivado "motorista$($i + 1)") 'Motorista' $nomesMotoristas[$i]
     }

@@ -7,7 +7,7 @@
 * **Sem cadastro aberto.** A conta nasce de um convite do Admin, válido por 7 dias e de uso único.
 * **Revogação** do refresh token no logout, na redefinição de senha, na troca de papel e na desativação.
 * **Recuperação de senha neutra**: a resposta é a mesma exista ou não o e-mail.
-* **Rate limit por IP**: 5 requisições por minuto nas rotas de autenticação e convite; 200 por minuto no geral.
+* **Rate limit por IP**: 10 requisições por minuto nas rotas de autenticação e convite, 30 na renovação de sessão e 200 no geral. O limite de um IP não afeta os outros.
 
 ## Autorização
 

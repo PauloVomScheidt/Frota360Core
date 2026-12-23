@@ -179,6 +179,18 @@ describe('sessão expirada (401)', () => {
     expect(assign).toHaveBeenCalledWith('/login')
   })
 
+  it('refresh barrado pelo limite de requisições (429) mantém a sessão e mostra a mensagem da API', async () => {
+    const mensagem = 'Muitas requisições. Tente novamente em instantes.'
+    servidor.use(
+      msw.get(`${API}/veiculo`, naoAutorizado),
+      msw.post(`${API}/auth/refresh`, () => HttpResponse.json(envelopeDeErro([], mensagem), { status: 429 })),
+    )
+
+    await expect(http.get('/veiculo')).rejects.toMatchObject({ response: { status: 429, data: { mensagem } } })
+    expect(tokenStorage.getUser()).not.toBeNull()
+    expect(assign).not.toHaveBeenCalled()
+  })
+
   it('refresh que responde sucesso sem sessão também encerra a sessão', async () => {
     servidor.use(
       msw.get(`${API}/veiculo`, naoAutorizado),

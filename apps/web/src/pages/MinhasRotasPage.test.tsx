@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ManutencaoResponse, RotaResponse } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
 import { porTextoCompleto } from '../test/consultas'
-import { fabricarManutencao, fabricarResumo, fabricarRota, paginado } from '../test/fabricas'
+import { fabricarManutencao, fabricarResumo, fabricarRota, fabricarVeiculo, paginado } from '../test/fabricas'
 import { PONTOS_FALSOS } from '../test/googleMapsFalso'
 import { renderizar } from '../test/renderizar'
 import { MinhasRotasPage } from './MinhasRotasPage'
@@ -272,6 +272,24 @@ describe('MinhasRotasPage — abrir rota', () => {
     })
     expect(abrir[0].corpo).not.toHaveProperty('codigoMotorista')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('veículo que já está em rota aparece desabilitado', async () => {
+    const { user } = montar({ rotaAtiva: null })
+    capturar(
+      'get',
+      '/veiculo',
+      responderJson([
+        fabricarVeiculo({ id: 1, placa: 'ABC1D01', emRota: true }),
+        fabricarVeiculo({ id: 2, placa: 'ABC1D02' }),
+      ]),
+    )
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Abrir rota' })).toBeEnabled())
+    await user.click(screen.getByRole('button', { name: 'Abrir rota' }))
+    const dialogo = screen.getByRole('dialog')
+
+    expect(await within(dialogo).findByRole('option', { name: /ABC1D01.*em rota/ })).toBeDisabled()
+    expect(within(dialogo).getByRole('option', { name: /ABC1D02/ })).toBeEnabled()
   })
 
   it('a sugestão de km não sobrescreve um número digitado', async () => {

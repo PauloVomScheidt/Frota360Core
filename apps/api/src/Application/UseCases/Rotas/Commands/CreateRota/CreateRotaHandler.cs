@@ -41,6 +41,9 @@ namespace Frota360.Application.UseCases.Rotas.Commands.CreateRota
                 var veiculo = await veiculoRepository.GetByIdAsync(request.CodigoVeiculo, currentUser.EmpresaId)
                     ?? throw new InvalidOperationException($"Veículo {request.CodigoVeiculo} não encontrado.");
 
+                await RegrasDeRota.ExigirVeiculoEMotoristaLivresAsync(
+                    repository, currentUser.EmpresaId, veiculo.Id, motorista.Id);
+
                 if (request.KmInicial < veiculo.Quilometragem)
                     throw new InvalidOperationException(
                         $"A quilometragem inicial não pode ser menor que o odômetro atual do veículo ({veiculo.Quilometragem} km).");

@@ -32,7 +32,7 @@ Toda resposta, de sucesso ou de erro, usa o mesmo formato:
 | 403 | Papel sem permissão para a ação | Mensagem fixa |
 | 404 | Registro inexistente — **ou de outra empresa, ou de outro motorista** | `"Veículo 99 não encontrado."` |
 | 422 | Regra de negócio violada | Texto para o usuário final, exibido literalmente: `"Já existe um veículo com a placa ABC1D23 nesta empresa."` |
-| 429 | Rate limit excedido | — |
+| 429 | Limite de requisições por IP excedido | `"Muitas requisições. Tente novamente em instantes."` |
 | 500 | Erro inesperado | Mensagem genérica; o detalhe fica só no log |
 
 ## Paginação
@@ -55,9 +55,10 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 
 | Método | Rota | Acesso |
 | :---- | :---- | :---- |
-| POST | `/auth/login`, `/auth/refresh`, `/auth/esqueci-senha`, `/auth/redefinir-senha` | Anônimo, 5 req/min |
+| POST | `/auth/login`, `/auth/esqueci-senha`, `/auth/redefinir-senha` | Anônimo, 10 req/min por IP |
+| POST | `/auth/refresh` | Anônimo, 30 req/min por IP |
 | POST | `/auth/logout` | Todos |
-| POST | `/auth/alterar-senha` | Todos (a própria senha; 5 req/min) |
+| POST | `/auth/alterar-senha` | Todos (a própria senha; 10 req/min por IP) |
 | POST | `/backoffice/empresa` | Cabeçalho `X-Backoffice-Key` |
 | POST | `/convite/consultar`, `/convite/aceitar` | Anônimo |
 | GET · POST · DELETE | `/convite`, `/convite/{id}` | Admin |
@@ -85,7 +86,7 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | :---- | :---- | :---- |
 | GET | `/manutencao?veiculoId=&status=&de=&ate=`, `/manutencao/{id}` | Todos (o motorista não vê o custo) |
 | GET | `/manutencao/resumo` | Gestão — atrasadas, vencendo e as mais urgentes |
-| POST · PUT | `/manutencao`, `/manutencao/{id}/concluir` | Admin, Supervisor |
+| POST · PUT | `/manutencao`, `/manutencao/{id}/concluir`, `/manutencao/{id}/conclusao` | Admin, Supervisor |
 | GET | `/tipomanutencao?apenasAtivos=` | Gestão |
 | POST · PUT | `/tipomanutencao` | Admin, Supervisor |
 
@@ -119,5 +120,6 @@ Mudar o estado de um registro é uma ação própria, não um `PUT`, porque ela 
 | :---- | :---- |
 | `POST /rota/{id}/encerrar` `{ kmFinal, dataFim? }` | Calcula o km percorrido, avança o odômetro e atualiza último motorista e última viagem do veículo |
 | `POST /manutencao/{id}/concluir` `{ quilometragemRealizada, dataRealizacao, custo?, observacao? }` | Marca como realizada e avança o odômetro se for o caso |
+| `PUT /manutencao/{id}/conclusao` com o mesmo corpo | Corrige uma manutenção já concluída; veículo e tipo não mudam, e o odômetro só avança |
 
 O `PUT` dessas entidades não aceita os campos de estado (`ativo`, `dataFim`, `status`).

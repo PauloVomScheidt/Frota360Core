@@ -53,6 +53,11 @@ export const manutencoesApi = {
     const { data } = await http.post<ApiResponse<ManutencaoResponse>>(`/manutencao/${id}/concluir`, body)
     return unwrap(data)
   },
+  /** Só registro concluído; o odômetro avança como em `concluir`. A observação enviada substitui a atual, mesmo vazia. */
+  async corrigirConclusao(id: number, body: ConcluirManutencaoRequest): Promise<ManutencaoResponse> {
+    const { data } = await http.put<ApiResponse<ManutencaoResponse>>(`/manutencao/${id}/conclusao`, body)
+    return unwrap(data)
+  },
   async remove(id: number): Promise<void> {
     await http.delete(`/manutencao/${id}`)
   },

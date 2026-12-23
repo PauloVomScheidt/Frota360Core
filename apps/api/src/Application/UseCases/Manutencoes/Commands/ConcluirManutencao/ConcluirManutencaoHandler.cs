@@ -52,7 +52,11 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                 var concluida = await repository.UpdateAsync(manutencao);
 
                 var (placa, odometroAnterior) =
-                    await AtualizarQuilometragemDoVeiculoAsync(concluida.VeiculoId, request.QuilometragemRealizada);
+                    await OdometroPelaManutencao.AvancarAsync(
+                        veiculoRepository, currentUser.EmpresaId, concluida.VeiculoId, request.QuilometragemRealizada);
+
+                if (odometroAnterior is int anterior)
+                    LogQuilometragemDoVeiculoAtualizadaDeParaPela(logger, concluida.VeiculoId, anterior, request.QuilometragemRealizada);
 
                 LogManutencaoConcluidaComSucesso(logger, concluida.Id, concluida.QuilometragemRealizada);
 
@@ -74,34 +78,6 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                 LogErroAoConcluirManutencaoId(logger, ex, command.Id);
                 throw;
             }
-        }
-
-        /// <summary>
-        /// Só avança o odômetro, nunca retrocede: uma conclusão lançada com atraso não pode
-        /// apagar uma quilometragem mais recente registrada por outro fluxo.
-        /// </summary>
-        /// <returns>
-        /// A placa (para a descrição da auditoria) e o odômetro anterior quando ele avançou —
-        /// nulo quando a conclusão não superou o que já estava lá.
-        /// </returns>
-        private async Task<(string Placa, int? OdometroAnterior)> AtualizarQuilometragemDoVeiculoAsync(
-            int veiculoId, int quilometragemRealizada)
-        {
-            var veiculo = await veiculoRepository.GetByIdAsync(veiculoId, currentUser.EmpresaId);
-
-            if (veiculo is null)
-                return ($"#{veiculoId}", null);
-
-            if (quilometragemRealizada <= veiculo.Quilometragem)
-                return (veiculo.Placa, null);
-
-            var anterior = veiculo.Quilometragem;
-            veiculo.Quilometragem = quilometragemRealizada;
-            await veiculoRepository.UpdateAsync(veiculo);
-
-            LogQuilometragemDoVeiculoAtualizadaDeParaPela(logger, veiculoId, anterior, quilometragemRealizada);
-
-            return (veiculo.Placa, anterior);
         }
 
         private static readonly Action<ILogger, int, Exception?> _logIniciandoConclusaoDaManutencaoId =

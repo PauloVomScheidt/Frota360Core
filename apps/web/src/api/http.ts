@@ -69,7 +69,9 @@ http.interceptors.response.use(
       await refreshInFlight
       // O novo token já está no cookie — só repetir a requisição original.
       return await http(original)
-    } catch {
+    } catch (falha) {
+      // 429 no refresh é limite de requisições, não sessão inválida: o cookie continua valendo.
+      if (axios.isAxiosError(falha) && falha.response?.status === 429) throw falha
       tokenStorage.clear()
       window.location.assign('/login')
       throw error

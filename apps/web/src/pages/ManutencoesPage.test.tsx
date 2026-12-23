@@ -104,7 +104,7 @@ describe('ManutencoesPage — situação', () => {
     expect(await linha('Lubrificação')).toHaveTextContent('prazo venceu em 05/11/2026')
   })
 
-  it('linha concluída é histórico: sem concluir e sem editar', async () => {
+  it('linha concluída não se conclui nem se replaneja, só se corrige', async () => {
     const { user } = montar()
     await abrirHistorico(user)
     const concluida = await linha('Troca de pneus')
@@ -112,6 +112,7 @@ describe('ManutencoesPage — situação', () => {
     expect(concluida).toHaveTextContent('118.000 km')
     expect(within(concluida).queryByRole('button', { name: 'Concluir' })).not.toBeInTheDocument()
     expect(within(concluida).queryByRole('button', { name: /^Editar/ })).not.toBeInTheDocument()
+    expect(within(concluida).getByRole('button', { name: 'Corrigir' })).toBeInTheDocument()
     expect(within(concluida).getByRole('button', { name: /^Excluir/ })).toBeInTheDocument()
   })
 
@@ -235,6 +236,71 @@ describe('ManutencoesPage — concluir', () => {
     const dialogo = await abrirConclusao(user)
     await user.click(within(dialogo).getByRole('button', { name: 'Cancelar' }))
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+})
+
+describe('ManutencoesPage — corrigir a conclusão', () => {
+  async function abrirCorrecao(user: UserEvent) {
+    await abrirHistorico(user)
+    await user.click(within(await linha('Troca de pneus')).getByRole('button', { name: 'Corrigir' }))
+    return screen.getByRole('dialog', { name: 'Corrigir conclusão' })
+  }
+
+  it.each<[Role, boolean]>([
+    ['Admin', true],
+    ['Supervisor', true],
+    ['Operador', false],
+    ['Motorista', false],
+  ])('%s: botão corrigir visível = %s, e nunca em linha pendente', async (papel, visivel) => {
+    const { user } = montar(papel)
+    await linha('Troca de óleo')
+    expect(screen.queryByRole('button', { name: 'Corrigir' })).not.toBeInTheDocument()
+    await abrirHistorico(user)
+    await linha('Troca de pneus')
+    expect(screen.queryAllByRole('button', { name: 'Corrigir' })).toHaveLength(visivel ? 1 : 0)
+  })
+
+  it('abre com os dados da conclusão, não com os do veículo hoje', async () => {
+    const { user } = montar()
+    const dialogo = await abrirCorrecao(user)
+
+    expect(within(dialogo).getByLabelText('Quilometragem realizada')).toHaveValue(118_000)
+    expect(within(dialogo).getByLabelText('Data da realização')).toHaveValue('2026-10-20')
+    expect(within(dialogo).getByLabelText('Custo (opcional)')).toHaveValue('3.200,00')
+  })
+
+  it('salva pelo PUT da conclusão e recarrega manutenções, veículos e custos', async () => {
+    const corrigir = capturar('put', '/manutencao/:id/conclusao', responderJson(CONCLUIDA))
+    const { user, lista } = montar()
+    const veiculos = capturar('get', '/veiculo', responderJson([]))
+    const custos = capturar('get', '/custo/resumo', responderJson(fabricarResumoCustos()))
+    const dialogo = await abrirCorrecao(user)
+    const antes = { lista: doHistorico(lista).length, veiculos: veiculos.length, custos: custos.length }
+
+    const custo = within(dialogo).getByLabelText('Custo (opcional)')
+    await user.clear(custo)
+    await user.type(custo, '45050')
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+
+    await waitFor(() => expect(corrigir).toHaveLength(1))
+    expect(corrigir[0].url.pathname).toMatch(/\/manutencao\/4\/conclusao$/)
+    expect(corrigir[0].corpo).toMatchObject({ quilometragemRealizada: 118_000, dataRealizacao: '2026-10-20', custo: 450.5 })
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    await waitFor(() => {
+      expect(doHistorico(lista).length).toBeGreaterThan(antes.lista)
+      expect(veiculos.length).toBeGreaterThan(antes.veiculos)
+      expect(custos.length).toBeGreaterThan(antes.custos)
+    })
+  })
+
+  it('um 422 na correção aparece literal', async () => {
+    const mensagem = 'Só é possível corrigir uma manutenção concluída.'
+    capturar('put', '/manutencao/:id/conclusao', responderErro(422, [mensagem]))
+    const { user } = montar()
+    const dialogo = await abrirCorrecao(user)
+    await user.click(within(dialogo).getByRole('button', { name: 'Salvar alterações' }))
+
+    expect(await within(dialogo).findByText(mensagem)).toBeInTheDocument()
   })
 })
 
