@@ -10,6 +10,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
                                              IRotaRepository rotaRepository,
                                              IAbastecimentoRepository abastecimentoRepository,
                                              IDespesaRepository despesaRepository,
+                                             IManutencaoRepository manutencaoRepository,
                                              ICurrentUserService currentUser,
                                              IAuditoriaService auditoria,
                                              ILogger<DeleteVeiculoHandler> logger)
@@ -33,18 +34,22 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo
                 // quilometragem da frota e ficaria apontando para um registro inexistente.
                 if (await rotaRepository.ExisteComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
                     throw new InvalidOperationException(
-                        "Não é possível excluir um veículo com rotas associadas. Encerre ou remova as rotas antes.");
+                        "Não é possível excluir um veículo com rotas associadas. Inative-o para tirá-lo das listas sem perder o histórico.");
 
                 // Mesma regra para abastecimento: a FK é Restrict, então sem esta guarda o
                 // banco recusaria a exclusão e o usuário veria um 500 em vez da explicação.
                 if (await abastecimentoRepository.ExisteComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
                     throw new InvalidOperationException(
-                        "Não é possível excluir um veículo com abastecimentos lançados. Remova os lançamentos antes.");
+                        "Não é possível excluir um veículo com abastecimentos lançados. Inative-o para tirá-lo das listas sem perder o histórico.");
 
                 // Terceira guarda, mesma razão: a FK da despesa também é Restrict.
                 if (await despesaRepository.ExisteComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
                     throw new InvalidOperationException(
-                        "Não é possível excluir um veículo com despesas lançadas. Remova os lançamentos antes.");
+                        "Não é possível excluir um veículo com despesas lançadas. Inative-o para tirá-lo das listas sem perder o histórico.");
+
+                if (await manutencaoRepository.ExisteComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
+                    throw new InvalidOperationException(
+                        "Não é possível excluir um veículo com manutenções registradas. Inative-o para tirá-lo das listas sem perder o histórico.");
 
                 await repository.DeleteAsync(veiculo);
 

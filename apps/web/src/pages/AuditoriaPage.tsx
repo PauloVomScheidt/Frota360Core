@@ -221,16 +221,6 @@ export function AuditoriaPage() {
       <PageHeader
         titulo="Auditoria"
         subtitulo="Tudo que foi alterado na empresa, do mais recente para o mais antigo. Somente leitura — nem o administrador apaga uma linha."
-        acoes={
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => auditoriaQuery.refetch()}
-            disabled={auditoriaQuery.isFetching}
-          >
-            {auditoriaQuery.isFetching ? 'Atualizando…' : 'Atualizar'}
-          </button>
-        }
       />
 
       <div className="card card-solto card-filtros">

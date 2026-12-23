@@ -9,6 +9,7 @@ import { notificarMudancaDeSessao, useSession } from '../auth/useSession'
 import type { AcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { iniciais } from '../lib/format'
 import { gravarPreferencia, lerPreferenciaBooleana } from '../lib/preferencias'
+import { BotaoAtualizar } from './BotaoAtualizar'
 import { LogoMark } from './Logo'
 import { SeletorTema } from './SeletorTema'
 import {
@@ -435,7 +436,10 @@ export function PageHeader({
           </p>
         )}
       </div>
-      {acoes}
+      <div className="flex flex-wrap items-center gap-2">
+        <BotaoAtualizar />
+        {acoes}
+      </div>
     </div>
   )
 }

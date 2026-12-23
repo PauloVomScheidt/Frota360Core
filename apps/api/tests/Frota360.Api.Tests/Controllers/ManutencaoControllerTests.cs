@@ -10,6 +10,7 @@ using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes;
+using Frota360.Application.UseCases.Manutencoes.Queries.GetUltimaManutencao;
 using Frota360.Domain.Common;
 using NSubstitute;
 
@@ -34,6 +35,15 @@ namespace Frota360.Api.Tests.Controllers
 
             Assert.Same(pagina, Resposta.Ok<ResultadoPaginado<ManutencaoResponse>>(await Controller().GetAll(filtro)));
             Resposta.Invalido(await Controller(valido: false).GetAll(filtro));
+        }
+
+        [Fact]
+        public async Task GetUltima_DeveRepassarVeiculoETipo()
+        {
+            var ultima = new UltimaManutencaoResponse();
+            _dispatcher.SendAsync(new GetUltimaManutencaoQuery(3, 4)).Returns(ultima);
+
+            Assert.Same(ultima, Resposta.Ok<UltimaManutencaoResponse>(await Controller().GetUltima(3, 4)));
         }
 
         [Fact]

@@ -49,7 +49,7 @@ A URL da API vem de `VITE_API_URL` (`.env.development` / `.env.production`).
 | `/convite?token=` | anônimo | Destino do convite: cria a conta e já autentica |
 | `/dashboard` | gestão | Visão geral da frota |
 | `/motoristas` | gestão | Lista de motoristas (somente leitura) |
-| `/veiculos` | autenticado (cadastro: Admin/Supervisor) | Lista e cadastro de veículos |
+| `/veiculos` | autenticado (cadastro: Admin/Supervisor) | Lista, cadastro e inativação de veículos |
 | `/rotas` | gestão | Lista e cadastro de rotas |
 | `/manutencoes` | autenticado (edição: Admin/Supervisor) | Plano de manutenção; o Motorista não vê custo |
 | `/abastecimentos` | autenticado | Apontamento fiscal (combustível, posto, litros, R$/l, odômetro, NF); o Motorista vê só o que é dele |

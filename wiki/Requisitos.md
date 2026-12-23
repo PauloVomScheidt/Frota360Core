@@ -44,7 +44,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | ID | Requisito | Situação |
 | :---- | :---- | :---- |
 | RF11 | Cadastro de veículo com nome, marca, placa e quilometragem | ✅ |
-| RF12 | Listagem, edição e exclusão de veículos | ✅ |
+| RF12 | Listagem, edição, inativação e exclusão de veículos | ✅ |
 | RF13 | Indicação de veículo em rota ou disponível | ✅ |
 | RF14 | Listagem dos motoristas (usuários com papel Motorista) | ✅ |
 
@@ -62,9 +62,9 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 
 | ID | Requisito | Situação |
 | :---- | :---- | :---- |
-| RF20 | Catálogo de tipos de manutenção por empresa, com intervalo de km opcional | ✅ |
-| RF21 | Agendamento por quilometragem prevista e data prevista opcional | ✅ |
-| RF22 | Conclusão com quilometragem, data e custo, que podem ser corrigidos depois | ✅ |
+| RF20 | Catálogo de tipos de manutenção por empresa, com intervalo opcional em km e em meses | ✅ |
+| RF21 | Agendamento por quilometragem prevista e data prevista opcional, sugeridas a partir da última execução ou, sem histórico, do próximo múltiplo do intervalo no odômetro | ✅ |
+| RF22 | Conclusão com quilometragem, data e custo, que podem ser corrigidos depois, e com a próxima manutenção já agendada, se o usuário quiser | ✅ |
 | RF23 | Sinalização de manutenções atrasadas e das que vencem em até 500 km | ✅ |
 | RF24 | Motorista consulta as manutenções sem ver o custo | ✅ |
 
@@ -92,6 +92,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | :---- | :---- | :---- |
 | RF33 | Listas que crescem com o tempo paginadas no servidor, com totais do filtro inteiro | ✅ |
 | RF34 | Página pública de apresentação do produto | ✅ |
+| RF35 | Exportação para Excel de custos, abastecimentos, despesas e manutenções, com os filtros da tela | ✅ |
 
 ## Requisitos não funcionais
 
@@ -131,7 +132,7 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN05 | Quilometragem do veículo não pode ser negativa | `CreateVeiculoValidator`/`UpdateVeiculoValidator` |
 | RN06 | Data de fim da rota não pode ser anterior à de início | `EncerrarRotaHandler` |
 | RN07 | Rota referencia motorista e veículo existentes **na mesma empresa** | `Create`/`UpdateRotaHandler` resolvem os ids pela empresa do token |
-| RN08 | Veículo com rota, abastecimento ou despesa não é excluído; usuário só é desativado; catálogo em uso é inativado | `DeleteVeiculoHandler` + chaves estrangeiras `Restrict` |
+| RN08 | Veículo com rota, abastecimento, despesa ou manutenção não é excluído; usuário só é desativado; catálogo em uso é inativado | `DeleteVeiculoHandler` + chaves estrangeiras `Restrict` |
 | RN09 | Placa no formato Mercosul (ABC1D23) ou antigo (ABC1234), gravada em maiúsculas | Validators de veículo + normalização nos handlers |
 | RN10 | Encerrar a rota calcula o km percorrido e atualiza odômetro, último motorista e data da última viagem | `EncerrarRotaHandler` |
 | RN11 | Motorista com rota aberta só abastece o veículo dessa rota, e o lançamento é vinculado a ela | `CreateAbastecimentoHandler.ResolverRotaAsync` |
@@ -146,6 +147,7 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN20 | Convite vale 7 dias e uma única vez; um novo invalida os pendentes do mesmo e-mail | `ConviteService` |
 | RN21 | O tipo de despesa define se o motorista é obrigatório; quando é, a despesa não é lançada nem corrigida sem ele | `RegrasDeDespesa` |
 | RN22 | Um veículo e um motorista têm, cada um, no máximo uma rota aberta | `RegrasDeRota` + índices únicos parciais em `Rota` |
+| RN23 | Veículo inativo não recebe rota, abastecimento nem manutenção nova, mas aceita despesa; veículo em rota não é inativado | `RegrasDeVeiculo` + `UpdateVeiculoHandler` |
 
 ## Fora do escopo
 

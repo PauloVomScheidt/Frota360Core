@@ -343,10 +343,9 @@ export function DashboardPage() {
     fila.resumoQuery,
     fila.pendentesQuery,
   ]
-  const atualizando = consultas.some((q) => q.isFetching)
   const atualizadoEm = Math.max(...consultas.map((q) => q.dataUpdatedAt))
 
-  const veiculos = veiculosQuery.data ?? []
+  const veiculos = (veiculosQuery.data ?? []).filter((v) => v.ativo)
   const emRota = veiculos.filter((v) => v.emRota).length
   const rotasAtivas = rotasAtivasQuery.data?.itens ?? []
   const custoDoMes = custoDoMesQuery.data
@@ -366,16 +365,6 @@ export function DashboardPage() {
       <PageHeader
         titulo="Visão geral da frota"
         subtitulo={subtitulo}
-        acoes={
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => consultas.forEach((q) => q.refetch())}
-            disabled={atualizando}
-          >
-            {atualizando ? 'Atualizando…' : 'Atualizar'}
-          </button>
-        }
       />
 
       <div className="bloco">

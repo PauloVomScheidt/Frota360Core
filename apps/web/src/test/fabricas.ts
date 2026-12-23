@@ -111,6 +111,7 @@ export function fabricarVeiculo(sobrescrita: Partial<VeiculoResponse> = {}): Vei
     ultimoMotorista: null,
     dataUltimaViagem: null,
     emRota: false,
+    ativo: true,
     dataInclusao: DATA_INCLUSAO,
     ...sobrescrita,
   }

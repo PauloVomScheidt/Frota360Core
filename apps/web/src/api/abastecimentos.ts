@@ -1,4 +1,5 @@
 import { http, unwrap } from './http'
+import { baixarPlanilha } from './planilha'
 import type {
   AbastecimentoAnteriorResponse,
   AbastecimentoFiltro,
@@ -88,5 +89,10 @@ export const abastecimentosApi = {
   /** Só Admin. */
   async remove(id: number): Promise<void> {
     await http.delete(`/abastecimento/${id}`)
+  },
+
+  /** Só gestão. Recorte acima de 10.000 linhas volta 422. */
+  exportar(filtro: AbastecimentoFiltro): Promise<void> {
+    return baixarPlanilha('/abastecimento', paramsDoFiltro(filtro), 'abastecimentos')
   },
 }

@@ -2,6 +2,7 @@ using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Manutencao.Response;
 using Frota360.Application.Interfaces;
 using Frota360.Domain.Common;
+using Frota360.Domain.Enums;
 using Frota360.Domain.Interfaces.Repositories;
 using Microsoft.Extensions.Logging;
 
@@ -28,10 +29,8 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes
                     .Select(m => m.ToResponse())
                     .ToList();
 
-                var atrasadas = pendentes.Where(m => m.Atrasada).ToList();
-                var vencendo = pendentes
-                    .Where(m => !m.Atrasada && m.KmRestantes <= RegrasDeManutencao.FaixaAvisoKm)
-                    .ToList();
+                var atrasadas = pendentes.Where(m => m.Situacao() == SituacaoPendente.Atrasada).ToList();
+                var vencendo = pendentes.Where(m => m.Situacao() == SituacaoPendente.Vencendo).ToList();
 
                 LogResumo(logger, atrasadas.Count, vencendo.Count, pendentes.Count);
 

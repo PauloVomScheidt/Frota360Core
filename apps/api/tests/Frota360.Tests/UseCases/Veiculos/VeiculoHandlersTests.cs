@@ -24,9 +24,10 @@ namespace Frota360.Tests.UseCases.Veiculos
         private readonly IAuditoriaService _auditoria = Substitute.For<IAuditoriaService>();
         private readonly IAbastecimentoRepository _abastecimentoRepository = Substitute.For<IAbastecimentoRepository>();
         private readonly IDespesaRepository _despesaRepository = Substitute.For<IDespesaRepository>();
+        private readonly IManutencaoRepository _manutencaoRepository = Substitute.For<IManutencaoRepository>();
 
         private DeleteVeiculoHandler CriarDeleteHandler() =>
-            new(_repository, _rotaRepository, _abastecimentoRepository, _despesaRepository,
+            new(_repository, _rotaRepository, _abastecimentoRepository, _despesaRepository, _manutencaoRepository,
                 _currentUser, _auditoria, NullLogger<DeleteVeiculoHandler>.Instance);
 
         public VeiculoHandlersTests()
@@ -220,9 +221,71 @@ namespace Frota360.Tests.UseCases.Veiculos
                 handler.HandleAsync(new DeleteVeiculoCommand(4)));
 
             Assert.Equal(
-                "Não é possível excluir um veículo com rotas associadas. Encerre ou remova as rotas antes.",
+                "Não é possível excluir um veículo com rotas associadas. Inative-o para tirá-lo das listas sem perder o histórico.",
                 erro.Message);
             await _repository.DidNotReceive().DeleteAsync(Arg.Any<Veiculo>());
+        }
+
+        /// <summary>A FK da manutenção é Restrict: sem a guarda, o banco recusaria e o usuário veria um 500.</summary>
+        [Fact]
+        public async Task Delete_ComManutencoes_DeveSugerirInativarENaoRemover()
+        {
+            _repository.GetByIdAsync(4, 1).Returns(NovoVeiculo(4));
+            _manutencaoRepository.ExisteComVeiculoAsync(1, 4).Returns(true);
+
+            var erro = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CriarDeleteHandler().HandleAsync(new DeleteVeiculoCommand(4)));
+
+            Assert.Contains("Inative-o", erro.Message);
+            await _repository.DidNotReceive().DeleteAsync(Arg.Any<Veiculo>());
+        }
+
+        private static UpdateVeiculoRequest MudarSituacao(bool ativo) => new()
+        {
+            NomeVeiculo = "Strada",
+            MarcaVeiculo = "Fiat",
+            Placa = "ABC1D23",
+            Quilometragem = 50_000,
+            Ativo = ativo
+        };
+
+        [Fact]
+        public async Task Update_Inativando_DeveGravarEAuditarSoASituacao()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
+            _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
+            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+
+            var resposta = await handler.HandleAsync(new UpdateVeiculoCommand(7, MudarSituacao(ativo: false)));
+
+            Assert.False(resposta!.Ativo);
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Veiculo, AcoesAuditoria.Atualizou, 7, Arg.Any<string>(),
+                Arg.Is<IEnumerable<AlteracaoCampo>?>(a => a!.Single().Campo == "Ativo"));
+        }
+
+        [Fact]
+        public async Task Update_InativandoVeiculoEmRota_DeveRecusar()
+        {
+            _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
+            _rotaRepository.ExisteRotaAtivaComVeiculoAsync(1, 7).Returns(true);
+            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                handler.HandleAsync(new UpdateVeiculoCommand(7, MudarSituacao(ativo: false))));
+
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
+        }
+
+        [Fact]
+        public async Task Update_Reativando_DeveGravar()
+        {
+            var inativo = NovoVeiculo(7);
+            inativo.Ativo = false;
+            _repository.GetByIdAsync(7, 1).Returns(inativo);
+            _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
+            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+
+            Assert.True((await handler.HandleAsync(new UpdateVeiculoCommand(7, MudarSituacao(ativo: true))))!.Ativo);
         }
 
         [Fact]

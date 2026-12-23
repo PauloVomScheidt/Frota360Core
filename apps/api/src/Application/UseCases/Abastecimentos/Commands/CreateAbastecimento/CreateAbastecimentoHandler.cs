@@ -2,6 +2,7 @@ using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.Common;
 using Frota360.Application.DTOs.Abastecimento.Response;
 using Frota360.Application.Interfaces;
+using Frota360.Application.UseCases.Veiculos;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Interfaces.Repositories;
@@ -31,6 +32,8 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecime
                 // Escopado pela empresa: id de outra empresa simplesmente "não existe".
                 var veiculo = await veiculoRepository.GetByIdAsync(request.VeiculoId, currentUser.EmpresaId)
                     ?? throw new InvalidOperationException($"Veículo {request.VeiculoId} não encontrado.");
+
+                RegrasDeVeiculo.ExigirAtivo(veiculo);
 
                 var motorista = await ResolverMotoristaAsync(request.MotoristaId);
                 var rota = await ResolverRotaAsync(motorista.Id, veiculo.Id);

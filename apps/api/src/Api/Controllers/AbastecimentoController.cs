@@ -10,6 +10,8 @@ using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoAnter
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoById;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimentos;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbastecimentos;
+using Frota360.Application.DTOs.Exportacao;
+using Frota360.Application.UseCases.Abastecimentos.Queries.ExportarAbastecimentos;
 using Frota360.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -72,6 +74,30 @@ namespace Frota360.Api.Controllers
 
             var resumo = await dispatcher.SendAsync(new GetResumoAbastecimentosQuery(request));
             return Ok(ApiResponse<ResumoAbastecimentosResponse>.Ok(resumo));
+        }
+
+        /// <summary>
+        /// Os mesmos filtros da lista, sem paginação, num arquivo .xlsx de até 10.000 linhas. (Gestão)
+        /// </summary>
+        /// <response code="200">Arquivo gerado</response>
+        /// <response code="400">Filtro inválido</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="422">Recorte acima do limite de linhas</response>
+        [HttpGet("exportar")]
+        [Authorize(Roles = Roles.Gestao)]
+        [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ArquivoExportado.TipoDeConteudo)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> Exportar([FromQuery] ConsultarAbastecimentosRequest request)
+        {
+            var validation = await consultarValidator.ValidateAsync(request);
+            if (!validation.IsValid)
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.",
+                    validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+
+            var arquivo = await dispatcher.SendAsync(new ExportarAbastecimentosQuery(request));
+            return File(arquivo.Conteudo, ArquivoExportado.TipoDeConteudo, arquivo.Nome);
         }
 
         /// <summary>

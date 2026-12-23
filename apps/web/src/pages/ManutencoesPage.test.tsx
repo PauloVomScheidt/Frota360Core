@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
-import { fabricarManutencao, fabricarResumoCustos, paginado } from '../test/fabricas'
+import { fabricarManutencao, fabricarResumoCustos, fabricarTipoManutencao, fabricarVeiculo, paginado } from '../test/fabricas'
 import { renderizar } from '../test/renderizar'
 import { ManutencoesPage } from './ManutencoesPage'
 
@@ -310,17 +310,36 @@ describe('ManutencoesPage — agendar e editar', () => {
     return screen.getByRole('dialog', { name: 'Nova manutenção' })
   }
 
-  it('sugere o km previsto como km atual do veículo + intervalo do tipo', async () => {
+  it('sem registro anterior, sugere o próximo múltiplo do intervalo e diz de onde veio', async () => {
+    capturar('get', '/veiculo', responderJson([fabricarVeiculo({ id: 9, nomeVeiculo: 'Caminhão 9', placa: 'ABC1D09', quilometragem: 9_999 })]))
     const { user } = montar()
+    await screen.findByRole('option', { name: /ABC1D09/ })
     const dialogo = await abrirNova(user)
     const km = within(dialogo).getByLabelText('Quilometragem prevista')
 
-    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D09 — Caminhão 9 (9.999 km)')
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Troca de óleo (a cada 10.000 km)')
-    expect(km).toHaveValue(60_000)
+    await waitFor(() => expect(km).toHaveValue(10_000))
+    expect(dialogo).toHaveTextContent('Sem registro desta manutenção neste veículo: próximo múltiplo de 10.000 km no odômetro.')
 
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Revisão de freios (a cada 30.000 km)')
-    expect(km).toHaveValue(80_000)
+    await waitFor(() => expect(km).toHaveValue(30_000))
+  })
+
+  it('com registro anterior, conta da última execução', async () => {
+    const ultima = capturar(
+      'get',
+      '/manutencao/ultima',
+      responderJson({ quilometragemRealizada: 45_300, dataRealizacao: '2026-10-20T00:00:00' }),
+    )
+    const { user } = montar()
+    const dialogo = await abrirNova(user)
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
+    await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Troca de óleo (a cada 10.000 km)')
+
+    await waitFor(() => expect(within(dialogo).getByLabelText('Quilometragem prevista')).toHaveValue(55_300))
+    expect(ultima[0].params).toEqual({ veiculoId: '1', tipoManutencaoId: '1' })
+    expect(dialogo).toHaveTextContent('Sugestão a partir da última, feita aos 45.300 km em 20/10/2026.')
   })
 
   it('a sugestão nunca sobrescreve um km digitado à mão', async () => {
@@ -344,6 +363,7 @@ describe('ManutencoesPage — agendar e editar', () => {
 
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2 (120.000 km)')
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Revisão de freios (a cada 30.000 km)')
+    await waitFor(() => expect(within(dialogo).getByLabelText('Quilometragem prevista')).toHaveValue(120_000))
     await user.type(within(dialogo).getByLabelText('Observação (opcional)'), 'Levar pastilhas')
     await user.click(within(dialogo).getByRole('button', { name: 'Agendar' }))
 
@@ -351,7 +371,7 @@ describe('ManutencoesPage — agendar e editar', () => {
     expect(criar[0].corpo).toEqual({
       veiculoId: 2,
       tipoManutencaoId: 2,
-      quilometragemPrevista: 150_000,
+      quilometragemPrevista: 120_000,
       dataPrevista: null,
       observacao: 'Levar pastilhas',
     })
@@ -365,6 +385,7 @@ describe('ManutencoesPage — agendar e editar', () => {
     const dialogo = await abrirNova(user)
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Troca de óleo (a cada 10.000 km)')
+    await waitFor(() => expect(within(dialogo).getByLabelText('Quilometragem prevista')).toHaveValue(50_000))
     await user.click(within(dialogo).getByRole('button', { name: 'Agendar' }))
 
     expect(await within(dialogo).findByText(mensagem)).toBeInTheDocument()
@@ -429,5 +450,106 @@ describe('ManutencoesPage — filtros', () => {
     await linha('Troca de óleo')
     await user.selectOptions(screen.getByLabelText('Filtrar por veículo'), 'ABC1D02 — Caminhão 2')
     await waitFor(() => expect(lista.some((c) => c.params.veiculoId === '2')).toBe(true))
+  })
+})
+
+describe('ManutencoesPage — próxima manutenção ao concluir', () => {
+  const OLEO = fabricarTipoManutencao({ id: 7, nome: 'Troca de óleo', intervaloKm: 10_000, intervaloMeses: 6 })
+  const DO_OLEO = fabricarManutencao({
+    id: 9,
+    veiculoId: 1,
+    tipoManutencaoId: 7,
+    tipoManutencaoNome: 'Troca de óleo',
+    quilometragemAtualVeiculo: 50_000,
+    status: 'Pendente',
+  })
+
+  async function abrir({ tipo = OLEO, pendentes = [DO_OLEO], veiculoAtivo = true } = {}) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 7, 31, 10, 0))
+    const tela = montar()
+    capturar('get', '/tipomanutencao', responderJson(tipo.ativo ? [tipo] : []))
+    capturar('get', '/veiculo', responderJson([fabricarVeiculo({ id: 1, ativo: veiculoAtivo })]))
+    capturar('get', '/manutencao', responderJson(paginado(pendentes)))
+    const concluir = capturar('post', '/manutencao/:id/concluir', responderJson(CONCLUIDA))
+    const [primeira] = await screen.findAllByRole('row', { name: /Troca de óleo/ })
+    await tela.user.click(within(primeira).getByRole('button', { name: 'Concluir' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Concluir manutenção' })
+    const confirmar = async () => {
+      await tela.user.click(within(dialogo).getByRole('button', { name: 'Concluir' }))
+      await waitFor(() => expect(concluir).toHaveLength(1))
+      return concluir[0].corpo
+    }
+    return { ...tela, dialogo, confirmar }
+  }
+
+  const agendar = (dialogo: HTMLElement) => within(dialogo).findByRole('checkbox', { name: 'Agendar a próxima ao concluir' })
+
+  it('já vem marcada, com km e prazo a partir do que foi executado', async () => {
+    const { user, dialogo, confirmar } = await abrir()
+    expect(await agendar(dialogo)).toBeChecked()
+    expect(within(dialogo).getByLabelText('Quilometragem da próxima')).toHaveValue(60_000)
+    expect(within(dialogo).getByLabelText('Prazo da próxima (opcional)')).toHaveValue('2027-02-28')
+
+    const realizada = within(dialogo).getByLabelText('Quilometragem realizada')
+    await user.clear(realizada)
+    await user.type(realizada, '50300')
+
+    expect((await confirmar())?.proxima).toEqual({ quilometragemPrevista: 60_300, dataPrevista: '2027-02-28' })
+  })
+
+  it('o que o usuário digitou não é mais recalculado', async () => {
+    const { user, dialogo, confirmar } = await abrir()
+    await agendar(dialogo)
+    const km = within(dialogo).getByLabelText('Quilometragem da próxima')
+    await user.clear(km)
+    await user.type(km, '58000')
+    await user.clear(within(dialogo).getByLabelText('Prazo da próxima (opcional)'))
+    await user.type(within(dialogo).getByLabelText('Quilometragem realizada'), '{backspace}1')
+
+    expect((await confirmar())?.proxima).toEqual({ quilometragemPrevista: 58_000, dataPrevista: null })
+  })
+
+  it('recusar conclui sem mandar a próxima', async () => {
+    const { user, dialogo, confirmar } = await abrir()
+    await user.click(await agendar(dialogo))
+    expect(within(dialogo).queryByLabelText('Quilometragem da próxima')).not.toBeInTheDocument()
+    expect(await confirmar()).not.toHaveProperty('proxima')
+  })
+
+  it('tipo sem intervalo vem desmarcado', async () => {
+    const { dialogo } = await abrir({ tipo: { ...OLEO, intervaloKm: null, intervaloMeses: null } })
+    expect(await agendar(dialogo)).not.toBeChecked()
+  })
+
+  it('com a mesma manutenção já agendada, avisa e vem desmarcado', async () => {
+    const outra = { ...DO_OLEO, id: 10, quilometragemPrevista: 70_000, dataPrevista: null }
+    const { dialogo } = await abrir({ pendentes: [DO_OLEO, outra] })
+    expect(await within(dialogo).findByText(/já tem a mesma manutenção agendada para 70\.000 km/)).toBeInTheDocument()
+    expect(await agendar(dialogo)).not.toBeChecked()
+  })
+
+  it.each([
+    ['tipo aposentado', { tipo: { ...OLEO, ativo: false } }],
+    ['veículo inativo', { veiculoAtivo: false }],
+  ])('%s: não oferece a próxima, e conclui normalmente', async (_, cenario) => {
+    const { dialogo, confirmar } = await abrir(cenario)
+    expect(await confirmar()).not.toHaveProperty('proxima')
+    expect(within(dialogo).queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('no agendamento o prazo sugerido acompanha o tipo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 10, 12, 10, 0))
+    capturar('get', '/tipomanutencao', responderJson([OLEO, fabricarTipoManutencao({ id: 8, nome: 'Pneus', intervaloKm: 40_000 })]))
+    const { user } = montar()
+    await user.click(await screen.findByRole('button', { name: 'Nova manutenção' }))
+    const dialogo = screen.getByRole('dialog', { name: 'Nova manutenção' })
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), '1')
+    await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Troca de óleo (a cada 10.000 km ou 6 meses)')
+    await waitFor(() => expect(within(dialogo).getByLabelText('Prazo (opcional)')).toHaveValue('2027-05-12'))
+    await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Pneus (a cada 40.000 km)')
+    await waitFor(() => expect(within(dialogo).getByLabelText('Quilometragem prevista')).toHaveValue(80_000))
+    expect(within(dialogo).getByLabelText('Prazo (opcional)')).toHaveValue('')
   })
 })

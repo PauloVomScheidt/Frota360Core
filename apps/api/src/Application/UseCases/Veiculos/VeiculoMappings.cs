@@ -21,6 +21,7 @@ namespace Frota360.Application.UseCases.Veiculos
             Quilometragem = v.Quilometragem,
             UltimoMotorista = v.UltimoMotorista,
             DataUltimaViagem = v.DataUltimaViagem,
+            Ativo = v.Ativo,
             DataInclusao = v.DataInclusao
         };
 

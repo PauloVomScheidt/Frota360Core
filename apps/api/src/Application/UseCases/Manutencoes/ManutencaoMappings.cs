@@ -1,4 +1,5 @@
 using Frota360.Application.DTOs.Manutencao.Response;
+using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Enums;
 
@@ -37,6 +38,15 @@ namespace Frota360.Application.UseCases.Manutencoes
                 DataInclusao = m.DataInclusao
             };
         }
+
+        /// <summary>Nula quando a manutenção não está pendente.</summary>
+        public static SituacaoPendente? Situacao(this ManutencaoResponse m) => m switch
+        {
+            { KmRestantes: null } => null,
+            { Atrasada: true } => SituacaoPendente.Atrasada,
+            { KmRestantes: <= RegrasDeManutencao.FaixaAvisoKm } => SituacaoPendente.Vencendo,
+            _ => SituacaoPendente.EmDia
+        };
 
         /// <summary>Vence no que vier primeiro: quilometragem atingida ou data prevista alcançada.</summary>
         private static bool VenceuPor(Manutencao m, int kmAtual)

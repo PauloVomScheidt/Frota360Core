@@ -1,4 +1,5 @@
 import { http, unwrap } from './http'
+import { baixarPlanilha } from './planilha'
 import type {
   ApiResponse,
   CustoFiltro,
@@ -42,5 +43,10 @@ export const custosApi = {
       },
     })
     return unwrap(data)
+  },
+
+  /** Só gestão. Recorte acima de 10.000 linhas volta 422. */
+  exportar(filtro: CustoFiltro): Promise<void> {
+    return baixarPlanilha('/custo', filtro, 'custos')
   },
 }

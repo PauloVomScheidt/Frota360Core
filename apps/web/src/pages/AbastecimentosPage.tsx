@@ -19,8 +19,10 @@ import type {
 } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
-import { AppLayout, PageHeader } from '../components/AppLayout'
+import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
+import { BotaoExportar } from '../components/BotaoExportar'
 import { CampoMoeda } from '../components/CampoMoeda'
+import { OpcoesDeVeiculo } from '../components/OpcoesDeVeiculo'
 import {
   ConfirmDialog,
   FiltroPeriodo,
@@ -31,6 +33,7 @@ import {
   TableStates,
 } from '../components/Table'
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
+import { useExportacao } from '../lib/exportacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
 import {
   formatConsumo,
@@ -43,6 +46,7 @@ import {
 } from '../lib/format'
 import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
 import { valorTotalAbastecimento } from '../lib/abastecimento'
+import { veiculosParaLancar } from '../lib/veiculo'
 
 const mutedText = 'var(--color-text-muted)'
 
@@ -418,11 +422,7 @@ function FiltrosAbastecimento({
           onChange={(e) => onFiltroVeiculoChange(e.target.value)}
         >
           <option value="">Todos os veículos</option>
-          {veiculos.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.placa} — {v.nomeVeiculo}
-            </option>
-          ))}
+          <OpcoesDeVeiculo veiculos={veiculos} />
         </select>
       </div>
       {/* A lista do motorista já vem recortada: filtrar por pessoa não faria sentido lá. */}
@@ -645,6 +645,7 @@ export function AbastecimentosPage() {
     queryKey: ['abastecimentos', 'resumo', recorte],
     queryFn: () => abastecimentosApi.resumo(recorte),
   })
+  const exportacao = useExportacao(() => abastecimentosApi.exportar(recorte))
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
 
   // `GET /motorista` é restrito à gestão: pedir a lista como motorista devolveria 403.
@@ -705,7 +706,7 @@ export function AbastecimentosPage() {
   // Memoizado sobre `*.data`, não sobre o array com fallback `?? []`, que muda de
   // identidade a cada render (mesmo cuidado do total, abaixo).
   const veiculosDisponiveis = useMemo(() => {
-    const lista = veiculosQuery.data ?? []
+    const lista = veiculosParaLancar(veiculosQuery.data ?? [])
     if (!rotaAtiva) return lista
     return lista.filter((v) => v.id === rotaAtiva.codigoVeiculo)
   }, [veiculosQuery.data, rotaAtiva])
@@ -847,7 +848,7 @@ export function AbastecimentosPage() {
     if (acao.tipo === 'lancar' && podeLancar) abrirCadastro()
   })
 
-  const semVeiculos = veiculosQuery.isSuccess && veiculos.length === 0
+  const semVeiculos = veiculosQuery.isSuccess && !veiculos.some((v) => v.ativo)
   const semMotoristas = !motorista && motoristasQuery.isSuccess && motoristas.length === 0
   // Combustível e posto são obrigatórios: sem catálogo, o formulário não fecha.
   const semCombustiveis = combustiveisQuery.isSuccess && combustiveis.length === 0
@@ -869,29 +870,34 @@ export function AbastecimentosPage() {
             : 'Combustível da frota. Cada lançamento fica atribuído a um motorista e a um posto credenciado, para o gasto por pessoa, veículo, posto e período.'
         }
         acoes={
-          podeLancar && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={abrirCadastro}
-              disabled={naoPodeAbrir}
-              title={
-                semVeiculos
-                  ? 'É preciso ter ao menos um veículo cadastrado.'
-                  : semMotoristas
-                    ? 'É preciso ter ao menos um motorista cadastrado.'
-                    : semCombustiveis
-                      ? 'É preciso ter ao menos um tipo de combustível ativo no catálogo.'
-                      : semPostos
-                        ? 'É preciso ter ao menos um posto credenciado.'
-                        : undefined
-              }
-            >
-              Novo abastecimento
-            </button>
-          )
+          <>
+            {!motorista && <BotaoExportar exportacao={exportacao} />}
+            {podeLancar && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={abrirCadastro}
+                disabled={naoPodeAbrir}
+                title={
+                  semVeiculos
+                    ? 'É preciso ter ao menos um veículo ativo.'
+                    : semMotoristas
+                      ? 'É preciso ter ao menos um motorista cadastrado.'
+                      : semCombustiveis
+                        ? 'É preciso ter ao menos um tipo de combustível ativo no catálogo.'
+                        : semPostos
+                          ? 'É preciso ter ao menos um posto credenciado.'
+                          : undefined
+                }
+              >
+                Novo abastecimento
+              </button>
+            )}
+          </>
         }
       />
+
+      <ErrorList mensagens={exportacao.erros} />
 
       {aberto && podeLancar && (editando || !naoPodeAbrir) && (
         <AbastecimentoFormulario

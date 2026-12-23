@@ -15,8 +15,10 @@ import type {
 } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
-import { AppLayout, PageHeader } from '../components/AppLayout'
+import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
+import { BotaoExportar } from '../components/BotaoExportar'
 import { CampoMoeda } from '../components/CampoMoeda'
+import { OpcoesDeVeiculo } from '../components/OpcoesDeVeiculo'
 import {
   ConfirmDialog,
   FiltroPeriodo,
@@ -27,6 +29,7 @@ import {
   TableStates,
 } from '../components/Table'
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
+import { useExportacao } from '../lib/exportacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
 import { formatDate, formatMoeda, hojeInputDate, paraInputDate } from '../lib/format'
 import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
@@ -96,11 +99,7 @@ function DespesaFormulario({
             onChange={(e) => onFormChange({ ...form, veiculoId: e.target.value })}
           >
             <option value="">Selecione…</option>
-            {veiculos.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.placa} — {v.nomeVeiculo}
-              </option>
-            ))}
+            <OpcoesDeVeiculo veiculos={veiculos} />
           </select>
         </div>
 
@@ -228,11 +227,7 @@ function FiltrosDespesa({
           onChange={(e) => onFiltroVeiculoChange(e.target.value)}
         >
           <option value="">Toda a frota</option>
-          {veiculos.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.placa} — {v.nomeVeiculo}
-            </option>
-          ))}
+          <OpcoesDeVeiculo veiculos={veiculos} />
         </select>
       </div>
 
@@ -335,6 +330,7 @@ export function DespesasPage() {
     queryFn: () => despesasApi.resumo(recorte),
   })
 
+  const exportacao = useExportacao(() => despesasApi.exportar(recorte))
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
   const motoristasQuery = useQuery({ queryKey: ['motoristas'], queryFn: motoristasApi.getAll })
 
@@ -453,18 +449,23 @@ export function DespesasPage() {
         titulo="Despesas"
         subtitulo="Custos avulsos da frota: pedágio, multa, IPVA, seguro, licenciamento. Entram na tela de custos junto com abastecimentos e manutenções."
         acoes={
-          podeLancar && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={abrirCadastro}
-              disabled={semTipos}
-            >
-              Nova despesa
-            </button>
-          )
+          <>
+            <BotaoExportar exportacao={exportacao} />
+            {podeLancar && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={abrirCadastro}
+                disabled={semTipos}
+              >
+                Nova despesa
+              </button>
+            )}
+          </>
         }
       />
+
+      <ErrorList mensagens={exportacao.erros} />
 
       {semTipos && (
         <p className="aviso">

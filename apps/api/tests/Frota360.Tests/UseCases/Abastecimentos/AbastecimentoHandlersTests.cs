@@ -127,6 +127,20 @@ namespace Frota360.Tests.UseCases.Abastecimentos
             DataAbastecimento = new DateTime(2026, 8, 28)
         };
 
+        [Fact]
+        public async Task Create_ComVeiculoInativo_DeveRecusar()
+        {
+            var inativo = NovoVeiculo();
+            inativo.Ativo = false;
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(inativo);
+
+            var erro = await Assert.ThrowsAsync<InvalidOperationException>(() => CriarCreateHandler().HandleAsync(
+                new CreateAbastecimentoCommand(new CreateAbastecimentoRequest { VeiculoId = 1 })));
+
+            Assert.Contains("inativo", erro.Message);
+            await _repository.DidNotReceive().AddAsync(Arg.Any<Abastecimento>());
+        }
+
         private GetAllAbastecimentosHandler CriarGetAllHandler() =>
             new(_repository, _currentUser, NullLogger<GetAllAbastecimentosHandler>.Instance);
 

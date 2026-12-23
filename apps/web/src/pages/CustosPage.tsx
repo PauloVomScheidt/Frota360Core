@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { custosApi } from '../api/custos'
 import { motoristasApi } from '../api/motoristas'
 import { veiculosApi } from '../api/veiculos'
@@ -12,10 +12,13 @@ import type {
   ResumoCustosResponse,
   VeiculoResponse,
 } from '../api/types'
-import { AppLayout, PageHeader } from '../components/AppLayout'
+import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
+import { BotaoExportar } from '../components/BotaoExportar'
 import { BarraDeComposicao, Bloco, ColunaDoResumo } from '../components/Blocos'
+import { OpcoesDeVeiculo } from '../components/OpcoesDeVeiculo'
 import { PainelCustoMensal } from '../components/PainelCustoMensal'
 import { FiltroPeriodo, PainelDialog, Paginacao, TableStates } from '../components/Table'
+import { useExportacao } from '../lib/exportacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
 import { formatDate, formatKm, formatLitros, formatMoeda, formatMoedaInteira } from '../lib/format'
 import {
@@ -80,11 +83,7 @@ function FiltrosCustos({
           onChange={(e) => onFiltroVeiculoChange(e.target.value)}
         >
           <option value="">Toda a frota</option>
-          {veiculos.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.placa} — {v.nomeVeiculo}
-            </option>
-          ))}
+          <OpcoesDeVeiculo veiculos={veiculos} />
         </select>
       </div>
 
@@ -469,7 +468,6 @@ function LancamentosDoVeiculoDialog({
 }
 
 export function CustosPage() {
-  const queryClient = useQueryClient()
   /** O veículo cujo detalhe está aberto. Nulo = tela de resumo, sem modal. */
   const [lancamentosDe, setLancamentosDe] = useState<CustoPorVeiculoResponse | null>(null)
   const [filtroVeiculo, setFiltroVeiculo] = useState('')
@@ -499,6 +497,7 @@ export function CustosPage() {
   })
 
   // A tela é de gestão, então os dois endpoints estão sempre disponíveis aqui.
+  const exportacao = useExportacao(() => custosApi.exportar(recorte))
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
   const motoristasQuery = useQuery({ queryKey: ['motoristas'], queryFn: motoristasApi.getAll })
 
@@ -525,7 +524,6 @@ export function CustosPage() {
       : (PERIODOS.find((p) => p.valor === periodo.periodo)?.rotulo ?? '')
 
   const temFiltro = filtroVeiculo !== '' || filtroMotorista !== '' || filtroOrigem !== '' || periodo.periodo !== 'todos'
-  const atualizando = resumoQuery.isFetching
 
   /**
    * Mudar filtro fecha o detalhe aberto: o modal mostra o recorte da tela, e mantê-lo
@@ -549,16 +547,11 @@ export function CustosPage() {
         titulo="Custos"
         subtitulo="Abastecimentos, manutenções concluídas e despesas em uma visão só."
         acoes={
-          <button
-            type="button"
-            className="btn btn-secondary"
-            onClick={() => queryClient.invalidateQueries({ queryKey: ['custos'] })}
-            disabled={atualizando}
-          >
-            {atualizando ? 'Atualizando…' : 'Atualizar'}
-          </button>
+          <BotaoExportar exportacao={exportacao} />
         }
       />
+
+      <ErrorList mensagens={exportacao.erros} />
 
       <FiltrosCustos
         veiculos={veiculosQuery.data ?? []}

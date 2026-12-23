@@ -38,17 +38,20 @@ namespace Frota360.Tests.UseCases.TiposManutencao
             new() { Id = id, EmpresaId = 1, Nome = nome, IntervaloKm = intervaloKm, Ativo = ativo };
 
         [Theory]
-        [InlineData(10_000, "a cada 10000 km")]
-        [InlineData(null, "sem intervalo definido")]
-        public async Task Create_DevePersistirSemEspacosEDescreverOIntervaloNaAuditoria(int? intervaloKm, string trecho)
+        [InlineData(10_000, null, "a cada 10000 km")]
+        [InlineData(null, 1, "a cada 1 mês")]
+        [InlineData(10_000, 6, "a cada 10000 km ou 6 meses")]
+        [InlineData(null, null, "sem intervalo definido")]
+        public async Task Create_DevePersistirSemEspacosEDescreverOIntervaloNaAuditoria(int? intervaloKm, int? intervaloMeses, string trecho)
         {
             _repository.AddAsync(Arg.Any<TipoManutencao>()).Returns(c => c.Arg<TipoManutencao>());
 
             var resposta = await CriarCreateHandler().HandleAsync(new CreateTipoManutencaoCommand(
-                new CreateTipoManutencaoRequest { Nome = "  Troca de óleo  ", IntervaloKm = intervaloKm }));
+                new CreateTipoManutencaoRequest { Nome = "  Troca de óleo  ", IntervaloKm = intervaloKm, IntervaloMeses = intervaloMeses }));
 
             await _repository.Received(1).AddAsync(Arg.Is<TipoManutencao>(t => t.EmpresaId == 1 && t.Ativo));
             Assert.Equal("Troca de óleo", resposta.Nome);
+            Assert.Equal(intervaloMeses, resposta.IntervaloMeses);
             await _auditoria.Received(1).RegistrarAsync(
                 EntidadesAuditadas.TipoManutencao, AcoesAuditoria.Criou, Arg.Any<int?>(),
                 Arg.Is<string>(d => d.Contains(trecho)), Arg.Any<IEnumerable<AlteracaoCampo>?>());

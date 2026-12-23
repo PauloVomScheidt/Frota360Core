@@ -11,13 +11,17 @@ import type {
   ManutencaoFiltro,
   ManutencaoRequest,
   ManutencaoResponse,
+  SituacaoPendenteApi,
   TipoManutencaoResponse,
   VeiculoResponse,
 } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
-import { AppLayout, PageHeader } from '../components/AppLayout'
+import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
+import { BotaoExportar } from '../components/BotaoExportar'
+import { CamposDaProximaManutencao } from '../components/CamposDaProximaManutencao'
 import { CampoMoeda } from '../components/CampoMoeda'
+import { OpcoesDeVeiculo } from '../components/OpcoesDeVeiculo'
 import { Bloco, ColunaDoResumo, FiltroPilulas, IdentidadeDoVeiculo, QuantoFalta } from '../components/Blocos'
 import { CustoDeManutencao } from '../components/CustoDeManutencao'
 import {
@@ -29,20 +33,38 @@ import {
   SecaoCampos,
   TableStates,
 } from '../components/Table'
+import { useExportacao } from '../lib/exportacao'
 import { usePaginacao, usePaginacaoServidor } from '../lib/paginacao'
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { useFilaDeManutencao } from '../lib/filaDeManutencao'
 import { formatDate, formatKm, formatMoeda, formatMoedaInteira, hojeInputDate, paraInputDate } from '../lib/format'
 import { FAIXA_AVISO, situacaoDaPendente, type SituacaoPendente } from '../lib/manutencao'
 import { filtroDePeriodo, intervaloDoFiltro, mesAteHoje, type FiltroDePeriodo } from '../lib/periodo'
+import { preverManutencao } from '../lib/previsaoDeManutencao'
+import {
+  descreverIntervalo,
+  resolverProxima,
+  type EscolhaDaProxima,
+  type ProximaResolvida,
+} from '../lib/proximaManutencao'
+import { veiculosParaLancar } from '../lib/veiculo'
 
 const mutedText = 'var(--color-text-muted)'
 
-const FORM_VAZIO = {
+interface FormularioManutencao {
+  veiculoId: string
+  tipoManutencaoId: string
+  /** Nulos enquanto o usuário não digita: o campo acompanha a sugestão. */
+  quilometragemPrevista: string | null
+  dataPrevista: string | null
+  observacao: string
+}
+
+const FORM_VAZIO: FormularioManutencao = {
   veiculoId: '',
   tipoManutencaoId: '',
-  quilometragemPrevista: '',
-  dataPrevista: '',
+  quilometragemPrevista: null,
+  dataPrevista: null,
   observacao: '',
 }
 
@@ -53,15 +75,14 @@ const CONCLUSAO_VAZIA = {
   observacao: '',
 }
 
-type FormularioManutencao = typeof FORM_VAZIO
 type FormularioConclusao = typeof CONCLUSAO_VAZIA
 
 /** Modal de agendamento/edição — o mesmo formulário para as duas ações, o id decide o verbo. */
 function ManutencaoFormulario({
   editando,
   form,
+  sugestao,
   onFormChange,
-  onAplicarSelecao,
   onSubmit,
   onCancelar,
   pending,
@@ -71,8 +92,8 @@ function ManutencaoFormulario({
 }: {
   editando: ManutencaoResponse | null
   form: FormularioManutencao
+  sugestao: ReturnType<typeof preverManutencao> | null
   onFormChange: (form: FormularioManutencao) => void
-  onAplicarSelecao: (veiculoId: string, tipoId: string) => void
   onSubmit: (e: FormEvent) => void
   onCancelar: () => void
   pending: boolean
@@ -104,7 +125,7 @@ function ManutencaoFormulario({
             className="input"
             required
             value={form.veiculoId}
-            onChange={(e) => onAplicarSelecao(e.target.value, form.tipoManutencaoId)}
+            onChange={(e) => onFormChange({ ...form, veiculoId: e.target.value })}
           >
             <option value="">Selecione…</option>
             {veiculos.map((v) => (
@@ -121,13 +142,13 @@ function ManutencaoFormulario({
             className="input"
             required
             value={form.tipoManutencaoId}
-            onChange={(e) => onAplicarSelecao(form.veiculoId, e.target.value)}
+            onChange={(e) => onFormChange({ ...form, tipoManutencaoId: e.target.value })}
           >
             <option value="">Selecione…</option>
             {tipos.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.nome}
-                {t.intervaloKm ? ` (a cada ${formatKm(t.intervaloKm)})` : ''}
+                {descreverIntervalo(t) ? ` (a cada ${descreverIntervalo(t)})` : ''}
               </option>
             ))}
           </select>
@@ -145,7 +166,7 @@ function ManutencaoFormulario({
             max={2000000}
             required
             placeholder="0"
-            value={form.quilometragemPrevista}
+            value={form.quilometragemPrevista ?? sugestao?.quilometragemPrevista ?? ''}
             onChange={(e) => onFormChange({ ...form, quilometragemPrevista: e.target.value })}
           />
         </div>
@@ -157,14 +178,13 @@ function ManutencaoFormulario({
             type="date"
             // No agendamento novo a API recusa data no passado; na edição, permite replanejar.
             min={editando ? undefined : hojeInputDate()}
-            value={form.dataPrevista}
+            value={form.dataPrevista ?? sugestao?.dataPrevista ?? ''}
             onChange={(e) => onFormChange({ ...form, dataPrevista: e.target.value })}
           />
         </div>
         <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
-          A manutenção vence no que vier primeiro: a quilometragem prevista ou o prazo. Quando o
-          tipo tem intervalo cadastrado, a quilometragem já vem sugerida (km atual do veículo +
-          intervalo).
+          A manutenção vence no que vier primeiro: a quilometragem prevista ou o prazo.
+          {sugestao?.origem && ` ${sugestao.origem}`}
         </p>
       </SecaoCampos>
 
@@ -187,6 +207,12 @@ function ManutencaoFormulario({
 }
 
 type Aba = 'todas' | SituacaoPendente | 'historico'
+
+const SITUACAO_NA_API: Record<SituacaoPendente, SituacaoPendenteApi> = {
+  atrasada: 'Atrasada',
+  vencendo: 'Vencendo',
+  emDia: 'EmDia',
+}
 
 interface AcoesDaLinha {
   onEditar?: (m: ManutencaoResponse) => void
@@ -429,7 +455,9 @@ function ResumoDasManutencoes({
 function ConclusaoManutencaoFormulario({
   paraConcluir,
   form,
+  proxima,
   onFormChange,
+  onProximaChange,
   onSubmit,
   onCancelar,
   pending,
@@ -437,7 +465,10 @@ function ConclusaoManutencaoFormulario({
 }: {
   paraConcluir: ManutencaoResponse
   form: FormularioConclusao
+  /** Nula quando não há o que oferecer: correção, tipo aposentado ou veículo inativo. */
+  proxima: ProximaResolvida | null
   onFormChange: (form: FormularioConclusao) => void
+  onProximaChange: (mudanca: EscolhaDaProxima) => void
   onSubmit: (e: FormEvent) => void
   onCancelar: () => void
   pending: boolean
@@ -503,6 +534,15 @@ function ConclusaoManutencaoFormulario({
           />
         </div>
       </SecaoCampos>
+
+      {proxima && (
+        <CamposDaProximaManutencao
+          proxima={proxima}
+          quilometragemRealizada={form.quilometragemRealizada}
+          dataRealizacao={form.dataRealizacao}
+          onMudar={onProximaChange}
+        />
+      )}
     </FormDialog>
   )
 }
@@ -529,12 +569,11 @@ function useManutencoesController() {
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<ManutencaoResponse | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
-  // Guarda a última sugestão de km para não sobrescrever um valor digitado à mão.
-  const [kmSugerido, setKmSugerido] = useState('')
   const [erros, setErros] = useState<string[]>([])
 
   const [paraConcluir, setParaConcluir] = useState<ManutencaoResponse | null>(null)
   const [formConclusao, setFormConclusao] = useState(CONCLUSAO_VAZIA)
+  const [escolhaDaProxima, setEscolhaDaProxima] = useState<EscolhaDaProxima>({})
   const [errosConclusao, setErrosConclusao] = useState<string[]>([])
 
   const [paraExcluir, setParaExcluir] = useState<ManutencaoResponse | null>(null)
@@ -572,6 +611,7 @@ function useManutencoesController() {
   })
 
   const veiculos = veiculosQuery.data ?? []
+  const veiculosDoFormulario = veiculosParaLancar(veiculos, editando?.veiculoId)
   const tipos = tiposQuery.data ?? []
 
   // Memoizados sobre `*.data` (e não sobre os arrays com fallback `?? []`, que mudam
@@ -585,32 +625,44 @@ function useManutencoesController() {
     [tiposQuery.data],
   )
 
-  /**
-   * Atalho que cobre a maioria dos casos: km atual do veículo + intervalo do tipo.
-   * Sem intervalo cadastrado não há o que sugerir.
-   */
-  function sugerirKm(veiculoId: string, tipoId: string): string {
-    const veiculo = veiculoPorId.get(Number(veiculoId))
-    const tipo = tipoPorId.get(Number(tipoId))
-    if (!veiculo || !tipo?.intervaloKm) return ''
-    return String(veiculo.quilometragem + tipo.intervaloKm)
-  }
+  // Consulta própria do veículo: a fila da tela pode estar cortada no teto de 100.
+  const pendentesDoVeiculo = useFilaDeManutencao(paraConcluir?.veiculoId).itens
+  const tipoDaConclusao = paraConcluir ? tipoPorId.get(paraConcluir.tipoManutencaoId) : undefined
+  const proxima =
+    paraConcluir?.status === 'Pendente' && tipoDaConclusao && veiculoPorId.get(paraConcluir.veiculoId)?.ativo
+      ? resolverProxima(
+          escolhaDaProxima,
+          formConclusao,
+          tipoDaConclusao,
+          pendentesDoVeiculo.find(
+            (m) =>
+              m.id !== paraConcluir.id &&
+              m.veiculoId === paraConcluir.veiculoId &&
+              m.tipoManutencaoId === paraConcluir.tipoManutencaoId,
+          ),
+        )
+      : null
 
-  /** Troca de veículo/tipo recalcula a sugestão, exceto se o operador já digitou um km próprio. */
-  function aplicarSelecao(veiculoId: string, tipoId: string) {
-    const nova = sugerirKm(veiculoId, tipoId)
-    setForm((atual) => {
-      const podeSubstituir = atual.quilometragemPrevista === '' || atual.quilometragemPrevista === kmSugerido
-      return {
-        ...atual,
-        veiculoId,
-        tipoManutencaoId: tipoId,
-        quilometragemPrevista:
-          nova !== '' && podeSubstituir ? nova : atual.quilometragemPrevista,
-      }
-    })
-    if (nova !== '') setKmSugerido(nova)
-  }
+  const exportacao = useExportacao(() =>
+    manutencoesApi.exportar({
+      veiculoId: filtro.veiculoId,
+      ...(aba === 'historico'
+        ? { status: 'Realizada', de, ate }
+        : { status: 'Pendente', situacao: aba === 'todas' ? undefined : SITUACAO_NA_API[aba] }),
+    }),
+  )
+
+  const veiculoDoForm = veiculoPorId.get(Number(form.veiculoId))
+  const tipoDoForm = tipoPorId.get(Number(form.tipoManutencaoId))
+  const ultimaQuery = useQuery({
+    queryKey: ['manutencoes', 'ultima', veiculoDoForm?.id, tipoDoForm?.id],
+    queryFn: () => manutencoesApi.ultima(veiculoDoForm!.id, tipoDoForm!.id),
+    enabled: aberto && !editando && Boolean(veiculoDoForm && (tipoDoForm?.intervaloKm || tipoDoForm?.intervaloMeses)),
+  })
+  const sugestao =
+    !editando && veiculoDoForm && tipoDoForm && ultimaQuery.data !== undefined
+      ? preverManutencao(veiculoDoForm.quilometragem, tipoDoForm, ultimaQuery.data, hojeInputDate())
+      : null
 
   // Cadastro e edição compartilham o mesmo formulário: o id decide o verbo HTTP.
   const salvarMutation = useMutation({
@@ -677,8 +729,8 @@ function useManutencoesController() {
       body: {
         veiculoId: Number(form.veiculoId),
         tipoManutencaoId: Number(form.tipoManutencaoId),
-        quilometragemPrevista: Number(form.quilometragemPrevista),
-        dataPrevista: form.dataPrevista || null,
+        quilometragemPrevista: Number(form.quilometragemPrevista ?? sugestao?.quilometragemPrevista),
+        dataPrevista: (form.dataPrevista ?? sugestao?.dataPrevista) || null,
         observacao: form.observacao.trim() || null,
       },
     })
@@ -694,6 +746,12 @@ function useManutencoesController() {
         dataRealizacao: formConclusao.dataRealizacao,
         custo: formConclusao.custo === '' ? null : Number(formConclusao.custo),
         observacao: formConclusao.observacao.trim() || null,
+        ...(proxima?.agendar && {
+          proxima: {
+            quilometragemPrevista: Number(proxima.quilometragemPrevista),
+            dataPrevista: proxima.dataPrevista || null,
+          },
+        }),
       },
     })
   }
@@ -701,7 +759,6 @@ function useManutencoesController() {
   function abrirCadastro() {
     setEditando(null)
     setForm(FORM_VAZIO)
-    setKmSugerido('')
     setErros([])
     setAberto(true)
   }
@@ -715,7 +772,6 @@ function useManutencoesController() {
       dataPrevista: paraInputDate(m.dataPrevista),
       observacao: m.observacao ?? '',
     })
-    setKmSugerido('')
     setErros([])
     setAberto(true)
   }
@@ -724,7 +780,6 @@ function useManutencoesController() {
     setAberto(false)
     setEditando(null)
     setForm(FORM_VAZIO)
-    setKmSugerido('')
     setErros([])
   }
 
@@ -737,6 +792,7 @@ function useManutencoesController() {
       custo: '',
       observacao: m.observacao ?? '',
     })
+    setEscolhaDaProxima({})
     setErrosConclusao([])
   }
 
@@ -757,7 +813,7 @@ function useManutencoesController() {
     setErrosConclusao([])
   }
 
-  const semVeiculos = veiculosQuery.isSuccess && veiculos.length === 0
+  const semVeiculos = veiculosQuery.isSuccess && !veiculos.some((v) => v.ativo)
   const semTipos = tiposQuery.isSuccess && tipos.length === 0
   const semCadastrosBase = semVeiculos || semTipos
 
@@ -790,6 +846,9 @@ function useManutencoesController() {
     paraConcluir,
     formConclusao,
     setFormConclusao,
+    proxima,
+    mudarProxima: (mudanca: EscolhaDaProxima) => setEscolhaDaProxima((atual) => ({ ...atual, ...mudanca })),
+    exportacao,
     errosConclusao,
     paraExcluir,
     errosExclusao,
@@ -798,8 +857,9 @@ function useManutencoesController() {
     temFiltro,
     paginacao,
     veiculos,
+    veiculosDoFormulario,
     tipos,
-    aplicarSelecao,
+    sugestao,
     salvarMutation,
     concluirMutation,
     excluirMutation,
@@ -833,23 +893,28 @@ export function ManutencoesPage() {
         titulo="Manutenções"
         subtitulo="Manutenção preventiva da frota. A fila começa pelo que é mais urgente."
         acoes={
-          c.podeCadastrar && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={c.abrirCadastro}
-              disabled={c.semCadastrosBase}
-              title={
-                c.semCadastrosBase
-                  ? 'É preciso ter ao menos um veículo e um tipo de manutenção ativo.'
-                  : undefined
-              }
-            >
-              Nova manutenção
-            </button>
-          )
+          <>
+            {c.gestao && <BotaoExportar exportacao={c.exportacao} />}
+            {c.podeCadastrar && (
+              <button
+                type="button"
+                className="btn btn-primary"
+                onClick={c.abrirCadastro}
+                disabled={c.semCadastrosBase}
+                title={
+                  c.semCadastrosBase
+                    ? 'É preciso ter ao menos um veículo e um tipo de manutenção ativos.'
+                    : undefined
+                }
+              >
+                Nova manutenção
+              </button>
+            )}
+          </>
         }
       />
+
+      <ErrorList mensagens={c.exportacao.erros} />
 
       {/*
         Empresas provisionadas antes da manutenção preventiva não receberam o catálogo
@@ -872,12 +937,12 @@ export function ManutencoesPage() {
           editando={c.editando}
           form={c.form}
           onFormChange={c.setForm}
-          onAplicarSelecao={c.aplicarSelecao}
+          sugestao={c.sugestao}
           onSubmit={c.handleSubmit}
           onCancelar={c.fecharForm}
           pending={c.salvarMutation.isPending}
           erros={c.erros}
-          veiculos={c.veiculos}
+          veiculos={c.veiculosDoFormulario}
           tipos={c.tipos}
         />
       )}
@@ -923,11 +988,7 @@ export function ManutencoesPage() {
                 }}
               >
                 <option value="">Todos os veículos</option>
-                {c.veiculos.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.placa} — {v.nomeVeiculo}
-                  </option>
-                ))}
+                <OpcoesDeVeiculo veiculos={c.veiculos} />
               </select>
             </div>
             {c.aba === 'historico' && (
@@ -990,6 +1051,8 @@ export function ManutencoesPage() {
         <ConclusaoManutencaoFormulario
           paraConcluir={c.paraConcluir}
           form={c.formConclusao}
+          proxima={c.proxima}
+          onProximaChange={c.mudarProxima}
           onFormChange={c.setFormConclusao}
           onSubmit={c.handleConcluir}
           onCancelar={c.fecharConclusao}

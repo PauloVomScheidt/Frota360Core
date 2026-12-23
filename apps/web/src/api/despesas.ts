@@ -1,4 +1,5 @@
 import { http, unwrap } from './http'
+import { baixarPlanilha } from './planilha'
 import type {
   ApiResponse,
   AtualizarDespesaRequest,
@@ -61,5 +62,10 @@ export const despesasApi = {
   /** Admin **e Supervisor** — exceção deliberada à regra de que só o Admin exclui. */
   async remove(id: number): Promise<void> {
     await http.delete(`/despesa/${id}`)
+  },
+
+  /** Só gestão. Recorte acima de 10.000 linhas volta 422. */
+  exportar(filtro: DespesaFiltro): Promise<void> {
+    return baixarPlanilha('/despesa', paramsDoFiltro(filtro), 'despesas')
   },
 }

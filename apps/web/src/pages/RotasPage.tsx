@@ -27,6 +27,7 @@ import { usePaginacaoServidor } from '../lib/paginacao'
 import { CheckIcon } from '../components/icons'
 import { formatDate, formatKm, hojeInputDate, paraInputDate } from '../lib/format'
 import { statusDaRota } from '../lib/rota'
+import { veiculosParaLancar } from '../lib/veiculo'
 import { TrajetoRota } from '../components/TrajetoRota'
 
 const mutedText = 'var(--color-text-muted)'
@@ -398,7 +399,7 @@ export function RotasPage() {
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
 
   const motoristas = motoristasQuery.data ?? []
-  const veiculos = veiculosQuery.data ?? []
+  const veiculos = veiculosParaLancar(veiculosQuery.data ?? [], editando?.codigoVeiculo)
   const dados = rotasQuery.data
   const rotas = dados?.itens ?? []
 

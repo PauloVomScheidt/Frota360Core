@@ -11,6 +11,9 @@ using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes;
+using Frota360.Application.UseCases.Manutencoes.Queries.GetUltimaManutencao;
+using Frota360.Application.DTOs.Exportacao;
+using Frota360.Application.UseCases.Manutencoes.Queries.ExportarManutencoes;
 using Frota360.Domain.Common;
 using Frota360.Domain.Enums;
 using Microsoft.AspNetCore.Authorization;
@@ -67,6 +70,46 @@ namespace Frota360.Api.Controllers
         {
             var resumo = await dispatcher.SendAsync(new GetResumoManutencoesQuery());
             return Ok(ApiResponse<ResumoManutencoesResponse>.Ok(resumo));
+        }
+
+        /// <summary>
+        /// Quando aquela manutenção foi feita pela última vez no veículo. Devolve 200 com
+        /// <c>dados: null</c> se nunca foi. É a base da sugestão do agendamento. (Gestão)
+        /// </summary>
+        /// <response code="200">Última execução, ou nula quando não há</response>
+        /// <response code="403">Sem permissão</response>
+        [HttpGet("ultima")]
+        [Authorize(Roles = Roles.Gestao)]
+        [ProducesResponseType<ApiResponse<UltimaManutencaoResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetUltima([FromQuery] int veiculoId, [FromQuery] int tipoManutencaoId)
+        {
+            var ultima = await dispatcher.SendAsync(new GetUltimaManutencaoQuery(veiculoId, tipoManutencaoId));
+            return Ok(ApiResponse<UltimaManutencaoResponse?>.Ok(ultima));
+        }
+
+        /// <summary>
+        /// Os mesmos filtros da lista, sem paginação, num arquivo .xlsx de até 10.000 linhas. (Gestão)
+        /// </summary>
+        /// <response code="200">Arquivo gerado</response>
+        /// <response code="400">Filtro inválido</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="422">Recorte acima do limite de linhas</response>
+        [HttpGet("exportar")]
+        [Authorize(Roles = Roles.Gestao)]
+        [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, ArquivoExportado.TipoDeConteudo)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> Exportar([FromQuery] ExportarManutencoesRequest request)
+        {
+            var validation = await consultarValidator.ValidateAsync(request);
+            if (!validation.IsValid)
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.",
+                    validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+
+            var arquivo = await dispatcher.SendAsync(new ExportarManutencoesQuery(request));
+            return File(arquivo.Conteudo, ArquivoExportado.TipoDeConteudo, arquivo.Nome);
         }
 
         /// <summary>Retorna uma manutenção pelo id.</summary>
@@ -144,13 +187,13 @@ namespace Frota360.Api.Controllers
 
         /// <summary>
         /// Registra a execução da manutenção: km real, data, custo. A quilometragem informada
-        /// também atualiza o veículo quando for maior que a atual. (Admin, Supervisor)
+        /// também atualiza o veículo quando for maior que a atual. Com <c>proxima</c> no corpo, já agenda a seguinte. (Admin, Supervisor)
         /// </summary>
         /// <response code="200">Manutenção concluída com sucesso</response>
         /// <response code="400">Dados inválidos</response>
         /// <response code="403">Sem permissão</response>
         /// <response code="404">Manutenção não encontrada</response>
-        /// <response code="422">Manutenção não está pendente</response>
+        /// <response code="422">Manutenção não está pendente, ou a próxima não pode ser agendada</response>
         [HttpPost("{id:int}/concluir")]
         [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
         [ProducesResponseType<ApiResponse<ManutencaoResponse>>(StatusCodes.Status200OK)]
@@ -173,7 +216,9 @@ namespace Frota360.Api.Controllers
             if (concluida is null)
                 return NotFound(ApiResponse<object>.Fail($"Manutenção {id} não encontrada."));
 
-            return Ok(ApiResponse<ManutencaoResponse>.Ok(concluida, "Manutenção concluída com sucesso."));
+            return Ok(ApiResponse<ManutencaoResponse>.Ok(concluida, request.Proxima is null
+                ? "Manutenção concluída com sucesso."
+                : "Manutenção concluída e próxima agendada com sucesso."));
         }
 
         /// <summary>

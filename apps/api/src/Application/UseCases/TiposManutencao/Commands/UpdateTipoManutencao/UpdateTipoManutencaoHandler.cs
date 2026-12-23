@@ -37,11 +37,13 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.UpdateTipoManut
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar("Nome", tipo.Nome, nome)
                     .Comparar("Intervalo (km)", tipo.IntervaloKm, request.IntervaloKm)
+                    .Comparar("Intervalo (meses)", tipo.IntervaloMeses, request.IntervaloMeses)
                     .Comparar("Ativo", tipo.Ativo, request.Ativo)
                     .Construir();
 
                 tipo.Nome = nome;
                 tipo.IntervaloKm = request.IntervaloKm;
+                tipo.IntervaloMeses = request.IntervaloMeses;
                 tipo.Ativo = request.Ativo;
 
                 var atualizado = await repository.UpdateAsync(tipo);

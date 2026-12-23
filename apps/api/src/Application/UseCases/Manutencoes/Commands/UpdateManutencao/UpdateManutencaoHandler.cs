@@ -2,6 +2,7 @@ using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.Common;
 using Frota360.Application.DTOs.Manutencao.Response;
 using Frota360.Application.Interfaces;
+using Frota360.Application.UseCases.Veiculos;
 using Frota360.Domain.Common;
 using Frota360.Domain.Enums;
 using Frota360.Domain.Interfaces.Repositories;
@@ -41,6 +42,9 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao
 
                 var veiculo = await veiculoRepository.GetByIdAsync(request.VeiculoId, currentUser.EmpresaId)
                     ?? throw new InvalidOperationException($"Veículo {request.VeiculoId} não encontrado.");
+
+                if (veiculo.Id != manutencao.VeiculoId)
+                    RegrasDeVeiculo.ExigirAtivo(veiculo);
 
                 var tipo = await tipoRepository.GetByIdAsync(request.TipoManutencaoId, currentUser.EmpresaId)
                     ?? throw new InvalidOperationException($"Tipo de manutenção {request.TipoManutencaoId} não encontrado.");

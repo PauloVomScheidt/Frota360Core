@@ -70,7 +70,7 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 
 | Método | Rota | Acesso |
 | :---- | :---- | :---- |
-| GET | `/veiculo`, `/veiculo/{id}` | Todos (resposta traz `emRota`) |
+| GET | `/veiculo`, `/veiculo/{id}` | Todos (resposta traz `emRota` e `ativo`) |
 | POST · PUT | `/veiculo` | Admin, Supervisor |
 | GET | `/motorista`, `/motorista/{id}` | Gestão (somente leitura) |
 | GET | `/rota?ativo=`, `/rota/{id}` | Gestão |
@@ -86,6 +86,8 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | :---- | :---- | :---- |
 | GET | `/manutencao?veiculoId=&status=&de=&ate=`, `/manutencao/{id}` | Todos (o motorista não vê o custo) |
 | GET | `/manutencao/resumo` | Gestão — atrasadas, vencendo e as mais urgentes |
+| GET | `/manutencao/ultima?veiculoId=&tipoManutencaoId=` | Gestão — km e data da última execução, ou nulo |
+| GET | `/manutencao/exportar?veiculoId=&status=&situacao=&de=&ate=` | Gestão — planilha `.xlsx` |
 | POST · PUT | `/manutencao`, `/manutencao/{id}/concluir`, `/manutencao/{id}/conclusao` | Admin, Supervisor |
 | GET | `/tipomanutencao?apenasAtivos=` | Gestão |
 | POST · PUT | `/tipomanutencao` | Admin, Supervisor |
@@ -103,6 +105,7 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | POST · PUT | `/tipodespesa` | Admin, Supervisor |
 | GET | `/custo?veiculoId=&motoristaId=&origem=&de=&ate=` | Gestão |
 | GET | `/custo/resumo` | Gestão — totais por origem, por veículo (R$/km, km/l) e por mês |
+| GET | `/custo/exportar`, `/abastecimento/exportar`, `/despesa/exportar` | Gestão — planilha `.xlsx` com os filtros da listagem, sem paginação. Acima de 10.000 linhas, 422 |
 
 ### Exclusão, auditoria e saúde
 
@@ -119,7 +122,7 @@ Mudar o estado de um registro é uma ação própria, não um `PUT`, porque ela 
 | Ação | Efeito |
 | :---- | :---- |
 | `POST /rota/{id}/encerrar` `{ kmFinal, dataFim? }` | Calcula o km percorrido, avança o odômetro e atualiza último motorista e última viagem do veículo |
-| `POST /manutencao/{id}/concluir` `{ quilometragemRealizada, dataRealizacao, custo?, observacao? }` | Marca como realizada e avança o odômetro se for o caso |
+| `POST /manutencao/{id}/concluir` `{ quilometragemRealizada, dataRealizacao, custo?, observacao?, proxima? }` | Marca como realizada e avança o odômetro se for o caso. Com `proxima: { quilometragemPrevista, dataPrevista? }`, agenda a seguinte na mesma operação |
 | `PUT /manutencao/{id}/conclusao` com o mesmo corpo | Corrige uma manutenção já concluída; veículo e tipo não mudam, e o odômetro só avança |
 
 O `PUT` dessas entidades não aceita os campos de estado (`ativo`, `dataFim`, `status`).

@@ -6,8 +6,10 @@
 | Parte | O que é | Itens | Detalhe |
 |---|---|---|---|
 | 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | ✅ Feitos em 23/12/2026; falta o merge |
-| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | Descrição breve; detalhar antes de codar |
+| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-03 feitas em 23/12/2026; as demais, detalhar antes de codar |
 | 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | Descrição breve; detalhar antes de codar |
+
+**Marcar como feito:** depois que uma melhoria, um diferencial ou um indicador for feito e testado, marque-o como ✅ Feito neste documento: na tabela da parte e no título do item, com a data.
 
 **Ordem geral:** primeiro os defeitos, depois as melhorias. DIF-01 e IND-01 podem entrar já no piloto. O backup do banco não está neste plano, mas precisa existir antes de entrar dado real do nosso primeiro cliente.
 
@@ -258,26 +260,26 @@ listada e me diga o que mudou e o que ficou pendente. Não faça commit.
 
 Da mais fácil para a mais difícil. O tamanho é uma estimativa relativa, não um prazo: P (pequeno), M (médio), G (grande), GG (muito grande).
 
-| ID | Melhoria | Tamanho | Piloto com nosso primeiro cliente |
-|---|---|---|---|
-| MEL-01 | Inativar veículo | P | |
-| MEL-02 | Exportar para Excel | P | |
-| MEL-03 | Manutenção que se repete | P | Sim |
-| MEL-04 | Aviso antes da data | P | Sim |
-| MEL-05 | Alertas por e-mail | M | Sim |
-| MEL-06 | Documentos e CNH | M | Sim |
-| MEL-07 | Multa com motorista identificado | M | Sim |
-| MEL-08 | Detector de abastecimento estranho | M | |
-| MEL-09 | Importar planilha | M | |
-| MEL-10 | Checklist de saída por QR Code | M/G | |
-| MEL-11 | Foto da nota preenche o abastecimento | G | |
-| MEL-12 | Reserva de veículos | G | |
-| MEL-13 | Uso sem internet | G | |
-| MEL-14 | Lançamento por WhatsApp | G | |
-| MEL-15 | Entregas com várias paradas | GG | |
-| MEL-16 | Rastreador e telemetria | GG | |
-| MEL-17 | Previsão de falhas e custos | GG | |
-| MEL-18 | Controle de barris e chopeiras | GG | A validar |
+| ID | Melhoria | Tamanho | Piloto com nosso primeiro cliente | Situação |
+|---|---|---|---|---|
+| MEL-01 | Inativar veículo | P | | ✅ Feito |
+| MEL-02 | Exportar para Excel | P | | ✅ Feito |
+| MEL-03 | Manutenção que se repete | P | Sim | ✅ Feito |
+| MEL-04 | Aviso antes da data | P | Sim | |
+| MEL-05 | Alertas por e-mail | M | Sim | |
+| MEL-06 | Documentos e CNH | M | Sim | |
+| MEL-07 | Multa com motorista identificado | M | Sim | |
+| MEL-08 | Detector de abastecimento estranho | M | | |
+| MEL-09 | Importar planilha | M | | |
+| MEL-10 | Checklist de saída por QR Code | M/G | | |
+| MEL-11 | Foto da nota preenche o abastecimento | G | | |
+| MEL-12 | Reserva de veículos | G | | |
+| MEL-13 | Uso sem internet | G | | |
+| MEL-14 | Lançamento por WhatsApp | G | | |
+| MEL-15 | Entregas com várias paradas | GG | | |
+| MEL-16 | Rastreador e telemetria | GG | | |
+| MEL-17 | Previsão de falhas e custos | GG | | |
+| MEL-18 | Controle de barris e chopeiras | GG | A validar | |
 
 **Dependências**
 
@@ -291,6 +293,8 @@ Da mais fácil para a mais difícil. O tamanho é uma estimativa relativa, não 
 
 ### MEL-01: inativar veículo
 
+> ✅ **Feito em 23/12/2026** e testado. Falta o commit e o merge. A regra é a RN23. Despesa continua liberada para veículo inativo, porque multa e IPVA podem chegar depois da venda.
+
 Tira das listas e dos seletores o carro vendido ou parado, sem perder o histórico. Hoje, veículo com histórico não pode ser excluído nem escondido.
 
 - **Já existe:** o mesmo padrão "ativo/inativo" nos catálogos.
@@ -298,12 +302,16 @@ Tira das listas e dos seletores o carro vendido ou parado, sem perder o históri
 
 ### MEL-02: exportar para Excel
 
+> ✅ **Feito em 23/12/2026** e testado. Falta o commit e o merge. O limite é de 10.000 linhas por arquivo; acima disso, o sistema pede um período menor.
+
 Baixa custos, abastecimentos, despesas e manutenções em planilha, com os filtros da tela. Atende quem presta contas ao financeiro.
 
 - **Já existe:** as consultas com filtros.
 - **Falta:** gerar o arquivo e permitir exportar além de uma página.
 
 ### MEL-03: manutenção que se repete
+
+> ✅ **Feito em 23/12/2026** e testado. Falta o commit e o merge. A próxima vem sugerida no diálogo de conclusão, e o usuário ajusta ou desmarca. Em "Nova manutenção", a sugestão conta da última vez que o veículo fez aquele serviço; se nunca fez, é o próximo múltiplo do intervalo no odômetro (9.999 km → 10.000 km). Os tipos já cadastrados estão sem intervalo em meses: é preciso preenchê-lo em "Tipos de manutenção".
 
 Ao concluir uma manutenção, o sistema agenda a próxima. Exemplo: óleo trocado aos 50.000 km gera outro aviso para 60.000 km.
 
@@ -446,19 +454,19 @@ errado com os dados já gravados. Separe em tarefas pequenas, com ID e tamanho.
 
 Ideias que não apareceram nas páginas públicas dos concorrentes consultadas em dezembro de 2026. Isso não garante que sejam inéditas, porque nenhum sistema foi testado.
 
-| ID | Item | Tipo | Tamanho | Depende de |
-|---|---|---|---|---|
-| DIF-01 | Km sem explicação | Diferencial | P/M | COR-02 |
-| DIF-02 | Dossiê do veículo | Diferencial | M | |
-| DIF-03 | Confiança dos dados | Diferencial | M | |
-| DIF-04 | Km/l por posto | Diferencial | M | |
-| DIF-05 | Melhor dia para parar | Diferencial | M/G | COR-02 |
-| DIF-06 | Pergunte à frota | Diferencial | G | |
-| IND-01 | Manutenção no prazo | Indicador | P/M | |
-| IND-02 | Uso da frota | Indicador | P/M | COR-02 |
-| IND-03 | Custo por km contra a média | Indicador | P | |
-| IND-04 | Preço médio do litro por posto | Indicador | P | |
-| IND-05 | Percentual de km sem explicação | Indicador | P | DIF-01 |
+| ID | Item | Tipo | Tamanho | Depende de | Situação |
+|---|---|---|---|---|---|
+| DIF-01 | Km sem explicação | Diferencial | P/M | COR-02 | |
+| DIF-02 | Dossiê do veículo | Diferencial | M | | |
+| DIF-03 | Confiança dos dados | Diferencial | M | | |
+| DIF-04 | Km/l por posto | Diferencial | M | | |
+| DIF-05 | Melhor dia para parar | Diferencial | M/G | COR-02 | |
+| DIF-06 | Pergunte à frota | Diferencial | G | | |
+| IND-01 | Manutenção no prazo | Indicador | P/M | | |
+| IND-02 | Uso da frota | Indicador | P/M | COR-02 | |
+| IND-03 | Custo por km contra a média | Indicador | P | | |
+| IND-04 | Preço médio do litro por posto | Indicador | P | | |
+| IND-05 | Percentual de km sem explicação | Indicador | P | DIF-01 | |
 
 **Começar por:** DIF-01 e IND-01. O primeiro responde à dor de uso indevido relatada pelo nosso primeiro cliente; o segundo mostra se o Frota360 está resolvendo a manutenção.
 
