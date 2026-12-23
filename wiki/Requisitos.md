@@ -63,10 +63,11 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | ID | Requisito | Situação |
 | :---- | :---- | :---- |
 | RF20 | Catálogo de tipos de manutenção por empresa, com intervalo opcional em km e em meses | ✅ |
-| RF21 | Agendamento por quilometragem prevista e data prevista opcional, sugeridas a partir da última execução ou, sem histórico, do próximo múltiplo do intervalo no odômetro | ✅ |
+| RF21 | Agendamento por quilometragem prevista, por prazo ou pelos dois, conforme o tipo, sugeridos a partir da última execução ou, sem histórico, do próximo múltiplo do intervalo no odômetro | ✅ |
 | RF22 | Conclusão com quilometragem, data e custo, que podem ser corrigidos depois, e com a próxima manutenção já agendada, se o usuário quiser | ✅ |
 | RF23 | Sinalização de manutenções atrasadas e das que vencem em até 500 km | ✅ |
 | RF24 | Motorista consulta as manutenções sem ver o custo | ✅ |
+| RF36 | Resumo semanal por e-mail das manutenções atrasadas e vencendo, para Admin e Supervisor, que podem desligá-lo no perfil | ✅ |
 
 ### Abastecimento e despesas
 
@@ -138,7 +139,7 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN11 | Motorista com rota aberta só abastece o veículo dessa rota, e o lançamento é vinculado a ela | `CreateAbastecimentoHandler.ResolverRotaAsync` |
 | RN12 | O odômetro do veículo só avança; o km inicial da rota não pode ser menor que ele | Handlers de rota, manutenção e abastecimento |
 | RN13 | O valor do abastecimento é calculado no servidor (litros × R$/l) | `AbastecimentoMappings.CalcularValor` |
-| RN14 | Manutenção vence no que vier primeiro (km ou data); "atrasada" e "vencendo" (≤ 500 km) são calculadas na leitura; sem duplicata pendente | `ManutencaoMappings`, `RegrasDeManutencao.FaixaAvisoKm` |
+| RN14 | Manutenção vence no que vier primeiro (km ou data); "atrasada" e "vencendo" (faltam até 500 km ou 15 dias) são calculadas na leitura; sem duplicata pendente | `ManutencaoMappings`, `RegrasDeManutencao` |
 | RN15 | A empresa nunca fica sem Admin ativo; mudar papel ou desativar encerra a sessão | `UsuarioService` |
 | RN16 | Motorista só vê as próprias rotas e os abastecimentos lançados para ele; o resto responde 404 | `GetMinhasRotasHandler`, `GetAllAbastecimentosHandler` (recorte pelo token) |
 | RN17 | Item de catálogo inativo não recebe lançamento novo | Handlers de criação de manutenção, abastecimento e despesa |
@@ -148,11 +149,13 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN21 | O tipo de despesa define se o motorista é obrigatório; quando é, a despesa não é lançada nem corrigida sem ele | `RegrasDeDespesa` |
 | RN22 | Um veículo e um motorista têm, cada um, no máximo uma rota aberta | `RegrasDeRota` + índices únicos parciais em `Rota` |
 | RN23 | Veículo inativo não recebe rota, abastecimento nem manutenção nova, mas aceita despesa; veículo em rota não é inativado | `RegrasDeVeiculo` + `UpdateVeiculoHandler` |
+| RN24 | O intervalo do tipo define o que o agendamento exige: só meses, o prazo; só km, a quilometragem; os dois, ambos; sem intervalo, ao menos um | `VencimentoDaManutencao` |
+| RN25 | O resumo semanal vai a Admin e Supervisor ativos que não o desligaram, uma vez por semana; sem manutenção atrasada ou vencendo, não é enviado | `ResumoSemanalService` + índice único em `EnvioResumoSemanal` |
 
 ## Fora do escopo
 
 * Rastreamento por GPS ou telemetria (IoT).
-* Notificações por e-mail ou push: os alertas de manutenção são visuais.
+* Notificações push. Por e-mail, só o resumo semanal de manutenções.
 * Exportação de relatórios e BI.
 * Integração com ERP, pedágio ou plataformas de logística.
 * Aplicativo móvel nativo e layout dedicado ao celular.

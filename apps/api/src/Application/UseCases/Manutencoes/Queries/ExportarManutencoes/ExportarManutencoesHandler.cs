@@ -42,9 +42,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.ExportarManutencoes
             // Pendentes na frente, da mais urgente para a menos, como na fila da tela.
             var linhas = itens.Select(m => m.ToResponse())
                 .Where(m => f.Situacao is null || m.Situacao() == f.Situacao)
-                .OrderBy(m => m.KmRestantes is null)
-                .ThenByDescending(m => m.Atrasada)
-                .ThenBy(m => m.KmRestantes)
+                .OrdenarPorUrgencia()
                 .ToList();
 
             RegrasDeExportacao.ExigirDentroDoLimite(total);

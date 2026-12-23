@@ -14,10 +14,9 @@ namespace Frota360.Application.UseCases.Manutencoes.Validator
                 .GreaterThan(0).WithMessage("Tipo de manutenção é obrigatório.");
 
             RuleFor(x => x.QuilometragemPrevista)
-                .GreaterThan(0).WithMessage("Quilometragem prevista é obrigatória.")
+                .GreaterThan(0).WithMessage("Quilometragem prevista deve ser maior que zero.")
                 .LessThanOrEqualTo(2_000_000).WithMessage("Quilometragem prevista parece inválida.");
 
-            // Data é o prazo alternativo ao km; quando informada, precisa ser futura.
             RuleFor(x => x.DataPrevista)
                 .GreaterThanOrEqualTo(_ => DateTime.Now.Date)
                 .WithMessage("Data prevista não pode estar no passado.")

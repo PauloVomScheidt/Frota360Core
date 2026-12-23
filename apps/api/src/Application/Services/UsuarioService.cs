@@ -44,6 +44,7 @@ namespace Frota360.Application.Services
                 throw new InvalidOperationException("Já existe um usuário com este CPF nesta empresa.");
 
             var nome = request.Nome.Trim();
+            var recebeResumo = request.RecebeResumoSemanal ?? usuario.RecebeResumoSemanal;
 
             // Diff montado antes da mutação. O builder é campo a campo por desenho: hash de
             // senha e tokens não têm como entrar por reflexão sobre a entidade.
@@ -51,11 +52,13 @@ namespace Frota360.Application.Services
                 .Comparar("Nome", usuario.Nome, nome)
                 .Comparar("CPF", usuario.CPF, cpf)
                 .Comparar("Data de nascimento", usuario.DataNascimento, request.DataNascimento)
+                .Comparar("Recebe o resumo semanal", usuario.RecebeResumoSemanal, recebeResumo)
                 .Construir();
 
             usuario.Nome = nome;
             usuario.CPF = cpf;
             usuario.DataNascimento = request.DataNascimento;
+            usuario.RecebeResumoSemanal = recebeResumo;
 
             await repository.UpdateAsync(usuario);
 
@@ -159,7 +162,8 @@ namespace Frota360.Application.Services
                 Ativo = u.Ativo,
                 DataInclusao = u.DataInclusao,
                 NomeEmpresa = empresa?.Nome ?? string.Empty,
-                CnpjEmpresa = empresa?.CNPJ
+                CnpjEmpresa = empresa?.CNPJ,
+                RecebeResumoSemanal = u.RecebeResumoSemanal
             };
         }
 

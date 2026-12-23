@@ -1,7 +1,7 @@
 import { useId, type ReactNode } from 'react'
 import type { ManutencaoResponse } from '../api/types'
 import { formatMoeda, formatMoedaInteira } from '../lib/format'
-import { detalheDaManutencao, progressoDaManutencao, situacaoDaPendente } from '../lib/manutencao'
+import { detalheDaManutencao, progressoDaManutencao, situacaoDaPendente, type IntervaloDoTipo } from '../lib/manutencao'
 
 /** Bloco cinza com título; os cards brancos vão dentro. */
 export function Bloco({
@@ -120,12 +120,12 @@ const CORES_DA_SITUACAO = {
   emDia: { barra: 'var(--color-accent)', texto: 'var(--color-text-2)' },
 }
 
-export function QuantoFalta({ manutencao, intervaloKm }: { manutencao: ManutencaoResponse; intervaloKm?: number | null }) {
+export function QuantoFalta({ manutencao, intervalo }: { manutencao: ManutencaoResponse; intervalo?: IntervaloDoTipo }) {
   const cor = CORES_DA_SITUACAO[situacaoDaPendente(manutencao)]
   return (
     <div className="min-w-[150px]">
       <div className="barra barra-alta" aria-hidden="true">
-        <span style={{ width: `${progressoDaManutencao(manutencao, intervaloKm)}%`, background: cor.barra }} />
+        <span style={{ width: `${progressoDaManutencao(manutencao, intervalo)}%`, background: cor.barra }} />
       </div>
       <div className="mt-1.5 font-semibold" style={{ color: cor.texto }}>
         {detalheDaManutencao(manutencao)}

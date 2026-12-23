@@ -16,7 +16,7 @@ namespace Frota360.Application.DTOs.Manutencao.Request
 
     public class ProximaManutencaoRequest
     {
-        public int QuilometragemPrevista { get; set; }
+        public int? QuilometragemPrevista { get; set; }
         public DateTime? DataPrevista { get; set; }
     }
 }

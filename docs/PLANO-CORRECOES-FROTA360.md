@@ -6,7 +6,7 @@
 | Parte | O que é | Itens | Detalhe |
 |---|---|---|---|
 | 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | ✅ Feitos em 23/12/2026; falta o merge |
-| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-03 feitas em 23/12/2026; as demais, detalhar antes de codar |
+| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-05 feitas em 23/12/2026; as demais, detalhar antes de codar |
 | 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | Descrição breve; detalhar antes de codar |
 
 **Marcar como feito:** depois que uma melhoria, um diferencial ou um indicador for feito e testado, marque-o como ✅ Feito neste documento: na tabela da parte e no título do item, com a data.
@@ -265,8 +265,8 @@ Da mais fácil para a mais difícil. O tamanho é uma estimativa relativa, não 
 | MEL-01 | Inativar veículo | P | | ✅ Feito |
 | MEL-02 | Exportar para Excel | P | | ✅ Feito |
 | MEL-03 | Manutenção que se repete | P | Sim | ✅ Feito |
-| MEL-04 | Aviso antes da data | P | Sim | |
-| MEL-05 | Alertas por e-mail | M | Sim | |
+| MEL-04 | Aviso antes da data | P | Sim | ✅ Feito |
+| MEL-05 | Alertas por e-mail | M | Sim | ✅ Feito |
 | MEL-06 | Documentos e CNH | M | Sim | |
 | MEL-07 | Multa com motorista identificado | M | Sim | |
 | MEL-08 | Detector de abastecimento estranho | M | | |
@@ -320,6 +320,10 @@ Ao concluir uma manutenção, o sistema agenda a próxima. Exemplo: óleo trocad
 
 ### MEL-04: aviso antes da data
 
+> Junto entrou a **RN24** (23/12/2026): km previsto deixou de ser obrigatório para tipos que vencem só por tempo, como bateria. Tem migration (`ManutencaoSemKmPrevisto`): depois que existir manutenção sem km, a versão anterior da API falha ao lê-la, então o rollback de imagem não é seguro.
+
+> ✅ **Feito em 23/12/2026** e testado. Falta o merge. A antecedência é de 15 dias, fixa para todas as empresas. A fila passou a ordenar por km e prazo na mesma escala: a que vence amanhã fica na frente mesmo com km sobrando.
+
 "Vencendo" passa a considerar também a data. Hoje ele só olha os 500 km finais: uma manutenção marcada para amanhã aparece em dia.
 
 - **Já existe:** a data prevista e o cálculo da situação na leitura.
@@ -328,6 +332,8 @@ Ao concluir uma manutenção, o sistema agenda a próxima. Exemplo: óleo trocad
 ## Médias
 
 ### MEL-05: alertas por e-mail
+
+> ✅ **Feito em 23/12/2026** e testado. Falta o merge. É a RN25: segunda-feira às 7h, para Admin e Supervisor, que podem desligar no perfil; sem pendência, nada é enviado. **Antes do merge**, confirme que `Resend__ApiKey` está no `.env` da instância.
 
 Envia à gestão um resumo semanal do que está vencendo ou atrasado. O alerta deixa de depender de alguém abrir o sistema.
 

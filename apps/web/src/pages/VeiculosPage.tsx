@@ -312,7 +312,7 @@ export function VeiculosPage() {
                     <td className="whitespace-nowrap">{formatKm(v.quilometragem)}</td>
                     <td>
                       {proxima ? (
-                        <QuantoFalta manutencao={proxima} intervaloKm={fila.intervaloKm(proxima)} />
+                        <QuantoFalta manutencao={proxima} intervalo={fila.intervalo(proxima)} />
                       ) : (
                         <span style={{ color: mutedText }}>
                           {v.ativo && fila.pendentesQuery.isSuccess && !fila.incompleta ? 'Nada agendado' : '—'}

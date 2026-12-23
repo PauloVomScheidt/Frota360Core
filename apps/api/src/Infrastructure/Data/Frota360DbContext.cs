@@ -18,6 +18,7 @@ namespace Frota360.Infrastructure.Data
         public DbSet<TipoCombustivel> TiposCombustivel { get; set; }
         public DbSet<Posto> Postos { get; set; }
         public DbSet<LogAuditoria> LogsAuditoria { get; set; }
+        public DbSet<EnvioResumoSemanal> EnviosResumoSemanal { get; set; }
 
         /// <summary>
         /// Toda data persistida é gravada sem fuso, guardando o relógio de parede de Brasília.
@@ -97,6 +98,7 @@ namespace Frota360.Infrastructure.Data
                 entity.Property(u => u.SenhaHash).IsRequired();
                 entity.Property(u => u.Role).HasMaxLength(20).IsRequired();
                 entity.Property(u => u.Ativo).HasDefaultValue(true);
+                entity.Property(u => u.RecebeResumoSemanal).HasDefaultValue(true);
                 entity.Property(u => u.RefreshTokenHash).HasMaxLength(100);
                 entity.HasIndex(u => u.RefreshTokenHash);
                 entity.Property(u => u.ResetSenhaTokenHash).HasMaxLength(100);
@@ -377,6 +379,19 @@ namespace Frota360.Infrastructure.Data
                       .WithMany()
                       .HasForeignKey(d => d.EmpresaId)
                       .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<EnvioResumoSemanal>(entity =>
+            {
+                entity.ToTable("EnvioResumoSemanal");
+                entity.HasKey(e => e.Id);
+                entity.Property(e => e.DataInclusao).HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
+                entity.HasIndex(e => new { e.UsuarioId, e.Semana }).IsUnique();
+
+                entity.HasOne<Usuario>()
+                      .WithMany()
+                      .HasForeignKey(e => e.UsuarioId)
+                      .OnDelete(DeleteBehavior.Cascade);
             });
 
             modelBuilder.Entity<LogAuditoria>(entity =>

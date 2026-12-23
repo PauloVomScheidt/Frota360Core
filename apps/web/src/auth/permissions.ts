@@ -57,6 +57,8 @@ export const pode = {
   verDespesas: gestao,
 
   // ----- Ações -----
+  /** Resumo semanal por e-mail (RN25). Espelha `Roles.RecebemResumoSemanal`. */
+  receberResumoSemanal: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   /** Cadastrar, editar e encerrar rota na tela de gestão (`/rotas`). */
   editarRotas: gestao,
   /** Criar, editar e concluir manutenções — mesma régua de veículos. */

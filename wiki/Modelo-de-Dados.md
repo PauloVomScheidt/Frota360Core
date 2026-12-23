@@ -13,6 +13,7 @@ erDiagram
     EMPRESA ||--o{ CONVITE : "emite"
     EMPRESA ||--o{ LOG_AUDITORIA : "registra"
     USUARIO ||--o{ ROTA : "dirige (motorista)"
+    USUARIO ||--o{ ENVIO_RESUMO_SEMANAL : "recebe"
     VEICULO ||--o{ ROTA : "percorre"
     VEICULO ||--o{ MANUTENCAO : "recebe"
     TIPO_MANUTENCAO ||--o{ MANUTENCAO : "classifica"
@@ -41,8 +42,14 @@ erDiagram
         string CPF "único por empresa, opcional"
         date DataNascimento "opcional"
         bool Ativo
+        bool RecebeResumoSemanal
         string RefreshTokenHash
         string ResetSenhaTokenHash
+    }
+    ENVIO_RESUMO_SEMANAL {
+        int Id PK
+        int UsuarioId FK
+        datetime Semana "única por usuário"
     }
     CONVITE {
         int Id PK
@@ -96,7 +103,7 @@ erDiagram
         int Id PK
         int VeiculoId FK
         int TipoManutencaoId FK
-        int QuilometragemPrevista
+        int QuilometragemPrevista "opcional"
         date DataPrevista
         string Status "Pendente, Realizada, Cancelada"
         int QuilometragemRealizada
@@ -176,6 +183,7 @@ erDiagram
 | `TipoCombustivel` / `Posto` | Catálogos do abastecimento. |
 | `TipoDespesa` / `Despesa` | Custos avulsos (pedágio, multa, IPVA, seguro). |
 | `LogAuditoria` | Trilha somente-inclusão de toda escrita. Nome, e-mail e papel do autor ficam copiados na linha, para o histórico não mudar de sentido se a pessoa for renomeada. |
+| `EnvioResumoSemanal` | Uma linha por usuário e semana, gravada antes do envio do resumo por e-mail. Impede que ele saia duas vezes ([ADR-016](ADR-016-Resumo-semanal-por-email)). |
 
 ## O que não é coluna
 
@@ -184,7 +192,7 @@ Alguns dados aparecem na tela mas são calculados na leitura, de propósito: gua
 | Dado | Calculado a partir de |
 | :---- | :---- |
 | Veículo "em rota" | Existe rota ativa sem data de fim para o veículo |
-| Manutenção "atrasada" / "vencendo" e km restantes | Quilometragem e data previstas comparadas ao odômetro atual |
+| Manutenção "atrasada" / "vencendo", km e dias restantes | Quilometragem e data previstas comparadas ao odômetro atual e à data de hoje |
 | Custo consolidado | União, na consulta, de `Abastecimento.Valor`, `Manutencao.Custo` (só realizadas) e `Despesa.Valor` — não há tabela de custos ([ADR-005](ADR-005-Custos-como-read-model)) |
 | Consumo (km/l) | Odômetro e litros dos abastecimentos do veículo, tanque a tanque |
 
@@ -200,6 +208,7 @@ O contrário também acontece: `Rota.KmPercorrido` **é** gravado, porque é fat
 | `Empresa` | Único em `CNPJ` quando existe | — |
 | `Convite` | Único em `TokenHash` | RN20 |
 | `Rota` | Único em `(EmpresaId, CodigoVeiculo)` e em `(EmpresaId, CodigoMotorista)` enquanto a rota está aberta | RN22 |
+| `EnvioResumoSemanal` | Único em `(UsuarioId, Semana)` | RN25 |
 | Catálogos (`TipoManutencao`, `TipoDespesa`, `TipoCombustivel`, `Posto`) | Único em `(EmpresaId, Nome)` | — |
 | `Rota`, `Manutencao`, `Abastecimento`, `Despesa` | Chaves estrangeiras `Restrict` para veículo e usuário | RN08 — histórico não some em cascata |
 | `Abastecimento.RotaId` | Chave estrangeira `SetNull` | Excluir a rota não apaga o gasto |

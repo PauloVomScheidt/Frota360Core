@@ -52,6 +52,7 @@ namespace Frota360.Infrastructure.DependencyInjection
             services.AddScoped<ITipoCombustivelRepository, TipoCombustivelRepository>();
             services.AddScoped<IPostoRepository, PostoRepository>();
             services.AddScoped<ICustoRepository, CustoRepository>();
+            services.AddScoped<IEnvioResumoSemanalRepository, EnvioResumoSemanalRepository>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddSingleton<IGeradorDePlanilha, GeradorDePlanilha>();
 

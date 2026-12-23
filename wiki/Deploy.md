@@ -140,5 +140,4 @@ curl -X POST https://api.frota360app.com.br/api/v1/backoffice/empresa \
 | Item | Situação |
 | :---- | :---- |
 | Teste de rollback | Fazer um rollback de verdade pelo pipeline |
-| Verificação do domínio no Resend | Pendente |
 | Monitor de disponibilidade | Check externo de `/health` no Grafana Cloud ([Monitoramento](Monitoramento#próxima-etapa)) |

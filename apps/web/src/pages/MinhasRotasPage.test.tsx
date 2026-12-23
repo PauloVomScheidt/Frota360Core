@@ -304,8 +304,8 @@ describe('MinhasRotasPage — abrir rota', () => {
   })
 
   it.each([
-    ['ABC1D02 — Caminhão 2 (120.000 km)', 'Este veículo tem manutenção atrasada.', ['Troca de óleo · prevista em 118.680 km · atrasada', 'Revisão de freios · prevista em 120.400 km · faltam 400 km']],
-    ['ABC1D01 — Caminhão 1 (50.000 km)', 'Este veículo tem manutenção prevista.', ['Alinhamento · prevista em 52.000 km · faltam 2.000 km']],
+    ['ABC1D02 — Caminhão 2 (120.000 km)', 'Este veículo tem manutenção atrasada.', ['Troca de óleo · prevista aos 118.680 km · atrasada', 'Revisão de freios · prevista aos 120.400 km · faltam 400 km']],
+    ['ABC1D01 — Caminhão 1 (50.000 km)', 'Este veículo tem manutenção prevista.', ['Alinhamento · prevista aos 52.000 km · faltam 2.000 km']],
   ])('escolher %s mostra o aviso "%s", atrasadas primeiro, sem bloquear', async (veiculo, titulo, itens) => {
     const { user, manutencoes } = montar({ rotaAtiva: null })
     const dialogo = await abrirFormulario(user)
@@ -322,6 +322,15 @@ describe('MinhasRotasPage — abrir rota', () => {
     const dialogo = await abrirFormulario(user)
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
     expect(await within(dialogo).findByText('Este veículo tem manutenção vencendo.')).toBeInTheDocument()
+  })
+
+  it('vencendo pela data avisa o prazo, e não o km que sobra', async () => {
+    const pelaData = fabricarManutencao({ tipoManutencaoNome: 'Alinhamento', quilometragemPrevista: 58_000, kmRestantes: 8_000, diasRestantes: 1 })
+    const { user } = montar({ rotaAtiva: null, pendencias: { '1': [pelaData] } })
+    const dialogo = await abrirFormulario(user)
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
+    expect(await within(dialogo).findByText('Este veículo tem manutenção vencendo.')).toBeInTheDocument()
+    expect(within(dialogo).getByRole('listitem')).toHaveTextContent('Alinhamento · prevista aos 58.000 km · vence amanhã')
   })
 
   it('um 422 ao abrir aparece literal', async () => {

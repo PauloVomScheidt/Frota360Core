@@ -247,6 +247,33 @@ namespace Frota360.Infrastructure.Migrations
                     b.ToTable("Empresa", (string)null);
                 });
 
+            modelBuilder.Entity("Frota360.Domain.Entities.EnvioResumoSemanal", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataInclusao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
+
+                    b.Property<DateTime>("Semana")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<int>("UsuarioId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "Semana")
+                        .IsUnique();
+
+                    b.ToTable("EnvioResumoSemanal", (string)null);
+                });
+
             modelBuilder.Entity("Frota360.Domain.Entities.LogAuditoria", b =>
                 {
                     b.Property<long>("Id")
@@ -349,7 +376,7 @@ namespace Frota360.Infrastructure.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
 
-                    b.Property<int>("QuilometragemPrevista")
+                    b.Property<int?>("QuilometragemPrevista")
                         .HasColumnType("integer");
 
                     b.Property<int?>("QuilometragemRealizada")
@@ -672,6 +699,11 @@ namespace Frota360.Infrastructure.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<bool>("RecebeResumoSemanal")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
+
                     b.Property<DateTime?>("RefreshTokenExpiraEm")
                         .HasColumnType("timestamp without time zone");
 
@@ -867,6 +899,15 @@ namespace Frota360.Infrastructure.Migrations
                     b.Navigation("Tipo");
 
                     b.Navigation("Veiculo");
+                });
+
+            modelBuilder.Entity("Frota360.Domain.Entities.EnvioResumoSemanal", b =>
+                {
+                    b.HasOne("Frota360.Domain.Entities.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Frota360.Domain.Entities.LogAuditoria", b =>

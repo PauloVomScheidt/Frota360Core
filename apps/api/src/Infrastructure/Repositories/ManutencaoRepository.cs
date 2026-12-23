@@ -84,7 +84,7 @@ namespace Frota360.Infrastructure.Repositories
                 .Include(m => m.Tipo)
                 .FirstOrDefaultAsync(m => m.Id == id && m.EmpresaId == empresaId);
 
-        public async Task<bool> ExisteDuplicadaAsync(int empresaId, int veiculoId, int tipoManutencaoId, int quilometragemPrevista, int? ignorarId = null)
+        public async Task<bool> ExisteDuplicadaAsync(int empresaId, int veiculoId, int tipoManutencaoId, int? quilometragemPrevista, int? ignorarId = null)
             => await context.Manutencoes.AsNoTracking()
                 .AnyAsync(m => m.EmpresaId == empresaId
                             && m.VeiculoId == veiculoId

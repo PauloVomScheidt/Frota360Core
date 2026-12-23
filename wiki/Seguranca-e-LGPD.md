@@ -62,7 +62,7 @@
 | Operador | Recebe | Para quê |
 | :---- | :---- | :---- |
 | Google (Maps Platform) | Endereços e coordenadas das rotas | Autocomplete, mapa e cálculo de trajeto |
-| Resend | E-mail do destinatário e o link | Convite e redefinição de senha |
+| Resend | E-mail do destinatário e o link; no resumo semanal, também o nome do destinatário, a empresa e a placa, o nome e a manutenção dos veículos | Convite, redefinição de senha e resumo semanal |
 | AWS (sa-east-1) | Todos os dados | Hospedagem no Brasil |
 | Grafana Labs (Grafana Cloud, região sa-east-1) | Métricas, traces e logs técnicos, com o e-mail mascarado (`p***@dominio.com`) e sem os links de convite e reset | Monitoramento ([ADR-011](ADR-011-Observabilidade-com-OpenTelemetry)) |
 

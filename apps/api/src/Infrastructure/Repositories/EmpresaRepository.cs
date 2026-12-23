@@ -19,5 +19,8 @@ namespace Frota360.Infrastructure.Repositories
 
         public async Task<Empresa?> GetByIdAsync(int id)
             => await context.Empresas.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id);
+
+        public async Task<IReadOnlyList<Empresa>> ListarAtivasAsync()
+            => await context.Empresas.AsNoTracking().Where(e => e.Ativo).OrderBy(e => e.Id).ToListAsync();
     }
 }

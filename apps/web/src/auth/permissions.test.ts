@@ -29,6 +29,7 @@ const MATRIZ: Record<Entrada, Sujeito[]> = {
   editarTiposDespesa: ADMIN_SUPERVISOR,
   editarTiposCombustivel: ADMIN_SUPERVISOR,
   editarPostos: ADMIN_SUPERVISOR,
+  receberResumoSemanal: ADMIN_SUPERVISOR,
 
   verDashboard: GESTAO,
   verMotoristas: GESTAO,

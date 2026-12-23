@@ -415,10 +415,21 @@ function Id-Do-Catalogo($mapa, [string] $nome, [string] $caminho) {
     $mapa[$nome]
 }
 
+# Tipo com intervalo em meses exige prazo (RN24).
+function Corpo-Do-Agendamento($v, [string] $tipo, $km, $prazo) {
+    if (-not $prazo -and $mesesDoTipo[$tipo]) { $prazo = (Get-Date).Date.AddMonths($mesesDoTipo[$tipo]) }
+    $corpo = @{ veiculoId = $v.Id; tipoManutencaoId = $tiposManutencao[$tipo] }
+    if ($null -ne $km) { $corpo.quilometragemPrevista = $km }
+    if ($prazo) { $corpo.dataPrevista = DataIso $prazo }
+    $corpo
+}
+
 Passo 'Catálogos'
 $tiposCombustivel = Mapa-Por-Nome '/tipocombustivel'
 $tiposDespesa     = Mapa-Por-Nome '/tipodespesa'
 $tiposManutencao  = Mapa-Por-Nome '/tipomanutencao'
+$mesesDoTipo = @{}
+if (-not $semApi) { foreach ($t in @(Api 'Get' '/tipomanutencao')) { $mesesDoTipo[$t.nome] = $t.intervaloMeses } }
 
 foreach ($c in $precoBase.Keys)  { Id-Do-Catalogo $tiposCombustivel $c '/tipocombustivel' | Out-Null }
 foreach ($d in @('Pedágio', 'Multa de trânsito', 'Seguro', 'Lavagem', 'Estacionamento', 'IPVA')) {
@@ -504,7 +515,7 @@ function Retomar-Veiculo($v, $pendentes, $despesas, $rotas) {
         if (-not $prev) { continue }
         $v.Pendentes += @{
             Id = $p.id; Prev = $prev; Intervalo = [int]($prev.Intervalo * $fatorIntervalo[$v.Classe])
-            Prevista = $p.quilometragemPrevista; Prazo = $p.dataPrevista; Folga = (SortearInt 0 400)
+            Prevista = $(if ($null -eq $p.quilometragemPrevista) { [int]::MaxValue } else { $p.quilometragemPrevista }); Prazo = $p.dataPrevista; Folga = (SortearInt 0 400)
         }
     }
 
@@ -546,9 +557,7 @@ foreach ($v in @($frota | Where-Object { -not $Continuar })) {
     foreach ($prev in $preventivas) {
         $intervalo = [int]($prev.Intervalo * $fatorIntervalo[$v.Classe])
         $prevista = [int]([Math]::Round(($v.Km + $intervalo * (Sortear 0.08 1.0)) / 100) * 100)
-        $id = (Api 'Post' '/manutencao' @{
-            veiculoId = $v.Id; tipoManutencaoId = $tiposManutencao[$prev.Tipo]; quilometragemPrevista = $prevista
-        }).id
+        $id = (Api 'Post' '/manutencao' (Corpo-Do-Agendamento $v $prev.Tipo $prevista $null)).id
         $v.Pendentes += @{ Id = $id; Prev = $prev; Intervalo = $intervalo; Prevista = $prevista; Folga = (SortearInt 0 400) }
     }
     Ok "$($v.Placa)  $($v.Marca) $($v.Nome)  $($v.Km) km"
@@ -637,9 +646,7 @@ function Concluir-Preventivas($v, [DateTime] $quando, [bool] $deixarAtrasar) {
 
         $p.Prevista = [int]([Math]::Round(($v.Km + $p.Intervalo) / 100) * 100)
         $p.Folga = SortearInt 0 400
-        $p.Id = (Api 'Post' '/manutencao' @{
-            veiculoId = $v.Id; tipoManutencaoId = $tiposManutencao[$p.Prev.Tipo]; quilometragemPrevista = $p.Prevista
-        }).id
+        $p.Id = (Api 'Post' '/manutencao' (Corpo-Do-Agendamento $v $p.Prev.Tipo $p.Prevista $null)).id
     }
 }
 
@@ -773,12 +780,11 @@ $retrato = if ($Continuar) {
        Vencendo = @(@('Fiorino Furgão', 'Troca de filtro de ar'), @('Master Furgão', 'Troca de filtro de ar'), @('Atego 2430', 'Troca de pneus')) }
 }
 
-function Agendar([string] $veiculo, [string] $tipo, [int] $kmAdiante, [string] $obs, $prazo) {
+function Agendar([string] $veiculo, [string] $tipo, $kmAdiante, [string] $obs, $prazo) {
     $v = $frota | Where-Object { $_.Nome -eq $veiculo }
     if (-not $v -or ($v.Pendentes | Where-Object { $_.Prev.Tipo -eq $tipo })) { return }
-    $corpo = @{ veiculoId = $v.Id; tipoManutencaoId = $tiposManutencao[$tipo]; quilometragemPrevista = $v.Km + $kmAdiante }
+    $corpo = Corpo-Do-Agendamento $v $tipo $(if ($null -ne $kmAdiante) { $v.Km + $kmAdiante }) $prazo
     if ($obs) { $corpo.observacao = $obs }
-    if ($prazo) { $corpo.dataPrevista = DataIso $prazo }
     Api 'Post' '/manutencao' $corpo | Out-Null
 }
 
@@ -793,7 +799,7 @@ foreach ($nome in $veiculosQueAtrasam) {
 
 # Vencendo: dentro da faixa de aviso de 500 km.
 foreach ($par in $retrato.Vencendo) { Agendar $par[0] $par[1] (SortearInt 150 450) }
-Agendar $retrato.Bateria 'Troca de bateria' 8000 'Bateria falhando na partida a frio' $hoje.AddDays(12)
+Agendar $retrato.Bateria 'Troca de bateria' $null 'Bateria falhando na partida a frio' $hoje.AddDays(12)
 Ok 'manutenções atrasadas e vencendo para o dashboard'
 
 $emRota = @(

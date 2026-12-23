@@ -215,6 +215,22 @@ namespace Frota360.Tests.Services
                 u.Id == 7 && u.Nome == "Admin Corrigido" && u.CPF == "52998224725"));
         }
 
+        [Theory]
+        [InlineData(null, true)]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public async Task AtualizarPerfil_ResumoSemanal_NuloMantemAPreferencia(bool? enviado, bool esperado)
+        {
+            var usuario = NovoAdmin();
+            _currentUser.UsuarioId.Returns(1);
+            _repository.GetByIdAsync(1).Returns(usuario);
+
+            var perfil = await CriarServico().AtualizarPerfilAsync(new AtualizarPerfilRequest { Nome = "Admin", RecebeResumoSemanal = enviado });
+
+            Assert.Equal(esperado, usuario.RecebeResumoSemanal);
+            Assert.Equal(esperado, perfil!.RecebeResumoSemanal);
+        }
+
         [Fact]
         public async Task AtualizarPerfil_CpfEmBranco_DeveGravarNulo()
         {

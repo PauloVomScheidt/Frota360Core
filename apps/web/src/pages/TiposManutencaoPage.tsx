@@ -224,7 +224,9 @@ export function TiposManutencaoPage() {
             )}
             <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               O nome é único por empresa. Com intervalo, o sistema sugere quilometragem e prazo ao
-              agendar e, ao concluir, já propõe a próxima manutenção. Você pode ajustar ou recusar.
+              agendar e, ao concluir, já propõe a próxima manutenção. Você pode ajustar ou recusar. O
+              intervalo também define o que é obrigatório: um tipo só com meses, como bateria, é
+              agendado pelo prazo, sem quilometragem.
             </p>
           </SecaoCampos>
         </FormDialog>

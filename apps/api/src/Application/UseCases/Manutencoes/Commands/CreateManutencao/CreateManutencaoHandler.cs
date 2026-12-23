@@ -39,10 +39,11 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao
                 if (!tipo.Ativo)
                     throw new InvalidOperationException($"O tipo de manutenção \"{tipo.Nome}\" está inativo.");
 
+                VencimentoDaManutencao.Exigir(tipo, request.QuilometragemPrevista, request.DataPrevista);
+
                 if (await repository.ExisteDuplicadaAsync(currentUser.EmpresaId, request.VeiculoId,
                         request.TipoManutencaoId, request.QuilometragemPrevista))
-                    throw new InvalidOperationException(
-                        $"Já existe manutenção pendente de \"{tipo.Nome}\" para este veículo em {request.QuilometragemPrevista} km.");
+                    throw new InvalidOperationException(VencimentoDaManutencao.MensagemDeDuplicada(tipo, request.QuilometragemPrevista));
 
                 var manutencao = new Manutencao
                 {
@@ -65,7 +66,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao
                 LogManutencaoCadastradaComSucesso(logger, criada.Id, criada.VeiculoId, criada.QuilometragemPrevista);
 
                 await auditoria.RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Criou, criada.Id,
-                    $"Agendou {tipo.Nome} para o veículo {veiculo.Placa} aos {criada.QuilometragemPrevista} km");
+                    $"Agendou {tipo.Nome} para o veículo {veiculo.Placa} {VencimentoDaManutencao.Descrever(criada)}");
 
                 return criada.ToResponse();
             }
@@ -80,9 +81,9 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.CreateManutencao
             LoggerMessage.Define<int, int>(LogLevel.Information, default, "Iniciando cadastro de manutenção do tipo {TipoId} para o veículo {VeiculoId}");
         private static void LogIniciandoCadastroDeManutencaoDoTipoPara(ILogger logger, int tipoId, int veiculoId) => _logIniciandoCadastroDeManutencaoDoTipoPara(logger, tipoId, veiculoId, null);
 
-        private static readonly Action<ILogger, int, int, int, Exception?> _logManutencaoCadastradaComSucesso =
-            LoggerMessage.Define<int, int, int>(LogLevel.Information, default, "Manutenção cadastrada com sucesso. Id {Id} | Veículo {VeiculoId} | Previsto {Km} km");
-        private static void LogManutencaoCadastradaComSucesso(ILogger logger, int id, int veiculoId, int km) => _logManutencaoCadastradaComSucesso(logger, id, veiculoId, km, null);
+        private static readonly Action<ILogger, int, int, int?, Exception?> _logManutencaoCadastradaComSucesso =
+            LoggerMessage.Define<int, int, int?>(LogLevel.Information, default, "Manutenção cadastrada com sucesso. Id {Id} | Veículo {VeiculoId} | Previsto {Km} km");
+        private static void LogManutencaoCadastradaComSucesso(ILogger logger, int id, int veiculoId, int? km) => _logManutencaoCadastradaComSucesso(logger, id, veiculoId, km, null);
 
         private static readonly Action<ILogger, int, int, Exception?> _logErroAoCadastrarManutencaoDoTipoPara =
             LoggerMessage.Define<int, int>(LogLevel.Error, default, "Erro ao cadastrar manutenção do tipo {TipoId} para o veículo {VeiculoId}");

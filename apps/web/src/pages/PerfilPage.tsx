@@ -4,6 +4,7 @@ import { alterarSenha } from '../api/auth'
 import { usuariosApi } from '../api/usuarios'
 import { mensagensDeErro } from '../api/errors'
 import { tokenStorage } from '../api/tokenStorage'
+import { pode } from '../auth/permissions'
 import { validarSenha } from '../auth/senha'
 import { notificarMudancaDeSessao, useSession } from '../auth/useSession'
 import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
@@ -28,6 +29,7 @@ export function PerfilPage() {
   const [nome, setNome] = useState('')
   const [cpf, setCpf] = useState('')
   const [dataNascimento, setDataNascimento] = useState('')
+  const [recebeResumo, setRecebeResumo] = useState(true)
   const [errosLocais, setErrosLocais] = useState<string[]>([])
   const [salvo, setSalvo] = useState(false)
   const [carregadoDoId, setCarregadoDoId] = useState<number | null>(null)
@@ -42,7 +44,9 @@ export function PerfilPage() {
     setNome(perfil.nome)
     setCpf(perfil.cpf ? mascaraCpf(perfil.cpf) : '')
     setDataNascimento(paraInputDate(perfil.dataNascimento))
+    setRecebeResumo(perfil.recebeResumoSemanal)
   }
+  const escolheResumo = pode.receberResumoSemanal(perfil?.role)
 
   const salvarMutation = useMutation({
     mutationFn: usuariosApi.atualizarPerfil,
@@ -77,6 +81,7 @@ export function PerfilPage() {
       nome: nome.trim(),
       cpf: digitos || undefined,
       dataNascimento: dataNascimento || undefined,
+      ...(escolheResumo && { recebeResumoSemanal: recebeResumo }),
     })
   }
 
@@ -143,6 +148,22 @@ export function PerfilPage() {
                 onChange={(e) => setDataNascimento(e.target.value)}
               />
             </div>
+
+            {escolheResumo && (
+              <div className="flex flex-col gap-1">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={recebeResumo}
+                    onChange={(e) => setRecebeResumo(e.target.checked)}
+                  />
+                  Receber o resumo semanal por e-mail
+                </label>
+                <span className="text-sm" style={{ color: mutedText }}>
+                  Às segundas-feiras, as manutenções atrasadas e vencendo. Sem pendência, nada é enviado.
+                </span>
+              </div>
+            )}
 
             {/* E-mail é a chave de login e o papel é concedido pelo administrador: nenhum dos
                 dois se altera aqui, mas mostrá-los evita a pergunta de onde alterar. */}

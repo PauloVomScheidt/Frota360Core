@@ -1,5 +1,5 @@
-import type { ManutencaoResponse, RotaResponse } from '../api/types'
-import { formatDate } from './format'
+import type { ManutencaoResponse, RotaResponse, TipoManutencaoResponse } from '../api/types'
+import { formatDate, formatKm } from './format'
 
 /**
  * Dentro desta faixa a manutenção já aparece como "vencendo" — a mesma janela que a
@@ -7,6 +7,11 @@ import { formatDate } from './format'
  * corte para contar as "vencendo" do `/manutencao/resumo`: mexeu numa, mexa na outra.
  */
 export const FAIXA_AVISO = 500
+
+/** O mesmo aviso, pela data prevista. Espelha `RegrasDeManutencao.FaixaAvisoDias`. */
+export const FAIXA_AVISO_DIAS = 15
+
+export const DESCRICAO_DA_FAIXA = `${formatKm(FAIXA_AVISO)} ou ${FAIXA_AVISO_DIAS} dias`
 
 /**
  * `atrasada` tem precedência sobre tudo: é o campo que a API recalcula a cada leitura
@@ -36,24 +41,36 @@ export function badgeDaManutencao(m: ManutencaoResponse): { rotulo: string; clas
  * cor do texto de andamento e a borda do alerta de `/minhas-rotas` acompanham a tag.
  */
 export function estaVencendo(m: ManutencaoResponse): boolean {
-  return (
-    !m.atrasada &&
-    m.status === 'Pendente' &&
-    m.kmRestantes != null &&
-    m.kmRestantes <= FAIXA_AVISO
-  )
+  return !m.atrasada && m.status === 'Pendente' && fracaoDaFaixaDeAviso(m) <= 1
 }
 
-/** `kmRestantes` vem negativo quando o veículo já passou do ponto, e null fora de "Pendente". */
+const fracaoPorKm = (m: ManutencaoResponse) => (m.kmRestantes == null ? Infinity : m.kmRestantes / FAIXA_AVISO)
+const fracaoPorData = (m: ManutencaoResponse) =>
+  m.diasRestantes == null ? Infinity : m.diasRestantes / FAIXA_AVISO_DIAS
+
+/** Km e dias na mesma escala, a da própria faixa: até 1 está dentro do aviso, e o menor vence primeiro. */
+function fracaoDaFaixaDeAviso(m: ManutencaoResponse): number {
+  return Math.min(fracaoPorKm(m), fracaoPorData(m))
+}
+
+/** `kmRestantes` vem negativo quando o veículo já passou do ponto, e null fora de "Pendente" ou sem km previsto. */
 export function textoKmRestantes(km: number | null | undefined): string | null {
   if (km == null) return null
   if (km < 0) return `${Math.abs(km).toLocaleString('pt-BR')} km em atraso`
   return `faltam ${km.toLocaleString('pt-BR')} km`
 }
 
-/** Vencida só pela data tem km sobrando: dizer "faltam 300 km" contradiria a própria linha. */
+function textoDiasRestantes(dias: number): string {
+  return dias === 1 ? 'vence amanhã' : `vence em ${dias} dias`
+}
+
+/** Vencida ou vencendo só pela data tem km sobrando: dizer "faltam 8.000 km" contradiria a própria linha. */
 export function detalheDaManutencao(m: ManutencaoResponse): string {
-  if (!m.atrasada) return textoKmRestantes(m.kmRestantes) ?? ''
+  if (!m.atrasada) {
+    const peloPrazo =
+      m.diasRestantes != null && (m.kmRestantes == null || (estaVencendo(m) && fracaoPorData(m) < fracaoPorKm(m)))
+    return peloPrazo ? textoDiasRestantes(m.diasRestantes!) : (textoKmRestantes(m.kmRestantes) ?? '')
+  }
   if (m.kmRestantes != null && m.kmRestantes < 0) return textoKmRestantes(m.kmRestantes) ?? ''
   if (m.kmRestantes === 0) return 'chegou ao km previsto'
   return m.dataPrevista ? `prazo venceu em ${formatDate(m.dataPrevista)}` : 'prazo vencido'
@@ -67,18 +84,32 @@ export function situacaoDaPendente(m: ManutencaoResponse): SituacaoPendente {
 }
 
 const INTERVALO_PADRAO_KM = 10_000
+const INTERVALO_PADRAO_MESES = 6
+const DIAS_POR_MES = 30
 
-/** Quanto do intervalo já foi rodado, em %. O piso de 3 evita a barra invisível. */
-export function progressoDaManutencao(m: ManutencaoResponse, intervaloKm?: number | null): number {
+export type IntervaloDoTipo = Pick<TipoManutencaoResponse, 'intervaloKm' | 'intervaloMeses'>
+
+/** Quanto do intervalo já passou, em %, no que estiver mais adiantado: km ou prazo. O piso de 3 evita a barra invisível. */
+export function progressoDaManutencao(m: ManutencaoResponse, intervalo?: IntervaloDoTipo): number {
   if (m.atrasada) return 100
-  const restante = (m.kmRestantes ?? 0) / (intervaloKm || INTERVALO_PADRAO_KM)
+  const porKm = m.kmRestantes == null ? Infinity : m.kmRestantes / (intervalo?.intervaloKm || INTERVALO_PADRAO_KM)
+  const diasDoIntervalo = (intervalo?.intervaloMeses || INTERVALO_PADRAO_MESES) * DIAS_POR_MES
+  const porData = m.diasRestantes == null ? Infinity : m.diasRestantes / diasDoIntervalo
+  const restante = Math.min(porKm, porData)
   return Math.min(100, Math.max(3, (1 - restante) * 100))
 }
 
-/** O servidor ordena por km previsto, que não é urgência: um carro pode estar longe dos 20.000 e outro, a 10 km dos 90.000. */
+const ORDEM_DA_SITUACAO: Record<SituacaoPendente, number> = { atrasada: 0, vencendo: 1, emDia: 2 }
+
+/**
+ * O servidor ordena por km previsto, que não é urgência: um carro pode estar longe dos 20.000 e outro, a 10 km dos 90.000.
+ * Espelha `OrdenarPorUrgencia` da API (`ManutencaoMappings`).
+ */
 export function ordenarPorUrgencia(manutencoes: ManutencaoResponse[]): ManutencaoResponse[] {
   return [...manutencoes].sort(
-    (a, b) => Number(b.atrasada) - Number(a.atrasada) || (a.kmRestantes ?? 0) - (b.kmRestantes ?? 0),
+    (a, b) =>
+      ORDEM_DA_SITUACAO[situacaoDaPendente(a)] - ORDEM_DA_SITUACAO[situacaoDaPendente(b)] ||
+      fracaoDaFaixaDeAviso(a) - fracaoDaFaixaDeAviso(b),
   )
 }
 

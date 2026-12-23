@@ -8,5 +8,6 @@ namespace Frota360.Application.DTOs.Usuario.Response
     {
         public string NomeEmpresa { get; set; } = string.Empty;
         public string? CnpjEmpresa { get; set; }
+        public bool RecebeResumoSemanal { get; set; }
     }
 }

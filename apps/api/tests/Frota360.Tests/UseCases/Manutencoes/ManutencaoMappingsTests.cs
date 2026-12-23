@@ -10,7 +10,7 @@ namespace Frota360.Tests.UseCases.Manutencoes
     /// </summary>
     public class ManutencaoMappingsTests
     {
-        private static Manutencao Manutencao(int prevista, int kmVeiculo,
+        private static Manutencao Manutencao(int? prevista, int kmVeiculo,
                                              StatusManutencao status = StatusManutencao.Pendente,
                                              DateTime? dataPrevista = null) => new()
         {
@@ -67,6 +67,65 @@ namespace Frota360.Tests.UseCases.Manutencoes
 
             Assert.False(resposta.Atrasada);
             Assert.Null(resposta.KmRestantes);
+        }
+
+        [Theory]
+        [InlineData(0, SituacaoPendente.Atrasada)]
+        [InlineData(1, SituacaoPendente.Vencendo)]
+        [InlineData(15, SituacaoPendente.Vencendo)]
+        [InlineData(16, SituacaoPendente.EmDia)]
+        public void Situacao_ComKmSobrando_DeveSeguirOPrazo(int dias, SituacaoPendente esperada)
+        {
+            var resposta = Manutencao(prevista: 60_000, kmVeiculo: 50_000,
+                                      dataPrevista: DateTime.Now.Date.AddDays(dias)).ToResponse();
+
+            Assert.Equal(dias, resposta.DiasRestantes);
+            Assert.Equal(esperada, resposta.Situacao());
+        }
+
+        [Theory]
+        [InlineData(-1, SituacaoPendente.Atrasada)]
+        [InlineData(15, SituacaoPendente.Vencendo)]
+        [InlineData(16, SituacaoPendente.EmDia)]
+        public void Situacao_SemKmPrevisto_DeveSeguirSoOPrazo(int dias, SituacaoPendente esperada)
+        {
+            var resposta = Manutencao(prevista: null, kmVeiculo: 50_000,
+                                      dataPrevista: DateTime.Now.Date.AddDays(dias)).ToResponse();
+
+            Assert.Null(resposta.KmRestantes);
+            Assert.Equal(esperada, resposta.Situacao());
+        }
+
+        [Fact]
+        public void OrdenarPorUrgencia_DeveIntercalarAQueSoTemPrazo()
+        {
+            var hoje = DateTime.Now.Date;
+            var porKm = Manutencao(prevista: 50_250, kmVeiculo: 50_000).ToResponse();
+            var amanha = Manutencao(prevista: null, kmVeiculo: 50_000, dataPrevista: hoje.AddDays(1)).ToResponse();
+            var em14Dias = Manutencao(prevista: null, kmVeiculo: 50_000, dataPrevista: hoje.AddDays(14)).ToResponse();
+
+            Assert.Equal([amanha, porKm, em14Dias], new[] { em14Dias, porKm, amanha }.OrdenarPorUrgencia());
+        }
+
+        [Fact]
+        public void Situacao_ComPrazoLonge_DeveContinuarVencendoPeloKm()
+        {
+            var resposta = Manutencao(prevista: 50_500, kmVeiculo: 50_000,
+                                      dataPrevista: DateTime.Now.Date.AddDays(90)).ToResponse();
+
+            Assert.Equal(SituacaoPendente.Vencendo, resposta.Situacao());
+        }
+
+        [Fact]
+        public void DiasRestantes_SemPrazoOuJaRealizada_DeveSerNulo()
+        {
+            Assert.Null(Manutencao(prevista: 60_000, kmVeiculo: 50_000).ToResponse().DiasRestantes);
+
+            var realizada = Manutencao(prevista: 60_000, kmVeiculo: 60_000, StatusManutencao.Realizada,
+                                       dataPrevista: DateTime.Now.Date.AddDays(1)).ToResponse();
+
+            Assert.Null(realizada.DiasRestantes);
+            Assert.Null(realizada.Situacao());
         }
     }
 }

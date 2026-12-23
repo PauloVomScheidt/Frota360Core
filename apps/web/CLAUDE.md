@@ -167,7 +167,7 @@ O diálogo tem quatro classes próprias além de `.dialog`/`.dialog-title`/`.dia
 - São **cinco** tokens de estado em `:root`, cada um com seu `-bg`: `--color-accent` (acontecendo agora), `--color-success` (concluído/saudável), `--color-warning` (atenção em breve), `--color-danger` (falha/destrutivo) e a rampa neutra (sem estado). **Não invente um hex novo nem um sexto tom.**
 - A cor diz a **consequência, não a entidade**: um tom por entidade transforma a tabela em arco-íris. Cinza é ausência de estado, não "qualquer coisa que terminou"; azul é reservado ao que está em curso, nunca ênfase decorativa num dado que não é situação.
 - Quando a cor precisar aparecer fora de uma tag (texto de andamento, borda de alerta), use os mesmos `var(--color-*)`, na mesma escala da tag daquela linha.
-- Os helpers que decidem rótulo e classe vivem em `lib/`, não dentro da página: `lib/rota.ts` (`statusDaRota`) e `lib/manutencao.ts` (`badgeDaManutencao`, `estaVencendo`, `FAIXA_AVISO`).
+- Os helpers que decidem rótulo e classe vivem em `lib/`, não dentro da página: `lib/rota.ts` (`statusDaRota`) e `lib/manutencao.ts` (`badgeDaManutencao`, `estaVencendo`, `ordenarPorUrgencia`, `FAIXA_AVISO`, `FAIXA_AVISO_DIAS`).
 
 A `LandingPage` ([src/pages/LandingPage.tsx](src/pages/LandingPage.tsx)) usa a **mesma linguagem do painel**, nos dois modos; `src/styles/landing.css`, escopada em `.lp`, guarda só o hero, a demonstração e o ritmo das seções. Ao editá-la:
 
