@@ -53,7 +53,8 @@ A URL da API vem de `VITE_API_URL` (`.env.development` / `.env.production`).
 | `/rotas` | gestão | Lista e cadastro de rotas |
 | `/manutencoes` | autenticado (edição: Admin/Supervisor) | Plano de manutenção; o Motorista não vê custo |
 | `/abastecimentos` | autenticado | Apontamento fiscal (combustível, posto, litros, R$/l, odômetro, NF); o Motorista vê só o que é dele |
-| `/despesas` | gestão | Custos avulsos: pedágio, multa, IPVA, seguro |
+| `/despesas` | gestão | Custos avulsos: pedágio, multa, IPVA, seguro. Identifica quem estava com o veículo na hora da multa |
+| `/documentos` | gestão (cadastro: Admin/Supervisor) | Vencimento de licenciamento, seguro, CNH e outros |
 | `/custos` | gestão | Abastecimentos, manutenções e despesas consolidados, com totais e R$/km |
 | `/minhas-rotas` | Motorista | Abrir e encerrar as próprias rotas |
 | `/tipos-manutencao` | Admin/Supervisor | Catálogo de tipos de manutenção |

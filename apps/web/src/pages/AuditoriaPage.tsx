@@ -25,6 +25,7 @@ const ROTULO_ENTIDADE: Record<EntidadeAuditada, string> = {
   Abastecimento: 'Abastecimento',
   TipoManutencao: 'Tipo de manutenção',
   Despesa: 'Despesa',
+  Documento: 'Documento',
   TipoDespesa: 'Tipo de despesa',
   TipoCombustivel: 'Tipo de combustível',
   Posto: 'Posto',

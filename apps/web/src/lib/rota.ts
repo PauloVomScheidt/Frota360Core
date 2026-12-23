@@ -22,7 +22,7 @@ export function statusDaRota(rota: RotaResponse): { rotulo: string; classe: stri
  */
 export const DIAS_ALERTA_ROTA_ABERTA = 2
 
-/** Dias de calendário entre o início da rota e hoje — `dataInicio` costuma vir sem hora. */
+/** Dias de calendário entre o início da rota e hoje — a hora de saída não conta. */
 export function diasEmAberto(rota: RotaResponse, hoje = new Date()): number {
   const inicio = new Date(rota.dataInicio)
   const diaInicio = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate())

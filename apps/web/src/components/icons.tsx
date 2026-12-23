@@ -187,6 +187,14 @@ export const FuelIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const DocumentoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x={3} y={5} width={18} height={14} rx={2} />
+    <circle cx={8.5} cy={11} r={2} />
+    <path d="M5.5 16a3 3 0 0 1 6 0M14 10h4M14 14h4" />
+  </Icon>
+)
+
 /** Recibo com linhas — despesas avulsas. */
 export const ReciboIcon = (p: IconProps) => (
   <Icon {...p}>

@@ -50,19 +50,20 @@
 | Usuários (gestão e motoristas) | Nome, e-mail, senha (hash), papel, CPF (opcional), data de nascimento (opcional) |
 | Convites | E-mail do convidado |
 | Auditoria | Nome, e-mail, papel e IP de quem executou a ação |
-| Rotas | Endereços e coordenadas de partida e chegada, ligados ao motorista |
-| Abastecimentos e despesas | Vínculo do gasto ao motorista; nome do frentista (opcional) |
+| Rotas | Endereços e coordenadas de partida e chegada, com data e hora, ligados ao motorista |
+| Documentos | Validade da CNH do motorista e de outros documentos dele, sem número nem categoria |
+| Abastecimentos e despesas | Vínculo do gasto ao motorista; data e hora da infração, na multa (opcional); nome do frentista (opcional) |
 
 **Finalidade e base legal:** operação da gestão de frota, com base no legítimo interesse do controlador — a empresa cliente (Art. 7º, IX). O Frota360 atua como operador.
 
-**Minimização:** CPF e nascimento são opcionais; todo e-mail que aparece num log sai mascarado (`p***@dominio.com`); o motorista não vê valores de custo; o e-mail do convite não carrega id de empresa nem quem convidou.
+**Minimização:** CPF e nascimento são opcionais; da CNH se guarda só a validade, que o titular vê no próprio perfil; todo e-mail que aparece num log sai mascarado (`p***@dominio.com`); o motorista não vê valores de custo; o e-mail do convite não carrega id de empresa nem quem convidou.
 
 ### Compartilhamento e transferência internacional
 
 | Operador | Recebe | Para quê |
 | :---- | :---- | :---- |
 | Google (Maps Platform) | Endereços e coordenadas das rotas | Autocomplete, mapa e cálculo de trajeto |
-| Resend | E-mail do destinatário e o link; no resumo semanal, também o nome do destinatário, a empresa e a placa, o nome e a manutenção dos veículos | Convite, redefinição de senha e resumo semanal |
+| Resend | E-mail do destinatário e o link; no resumo semanal, também o nome do destinatário, a empresa e a placa, o nome e a manutenção dos veículos, e a contagem de documentos por tipo, sem nomes | Convite, redefinição de senha e resumo semanal |
 | AWS (sa-east-1) | Todos os dados | Hospedagem no Brasil |
 | Grafana Labs (Grafana Cloud, região sa-east-1) | Métricas, traces e logs técnicos, com o e-mail mascarado (`p***@dominio.com`) e sem os links de convite e reset | Monitoramento ([ADR-011](ADR-011-Observabilidade-com-OpenTelemetry)) |
 

@@ -29,7 +29,8 @@ namespace Frota360.Api.Tests.Controllers
                 Validador<UpdateAbastecimentoRequest>(valido), Validador<ConsultarAbastecimentosRequest>(valido))
                 .Exportar(new ConsultarAbastecimentosRequest()),
             _ => new ManutencaoController(_dispatcher, Validador<CreateManutencaoRequest>(valido), Validador<UpdateManutencaoRequest>(valido),
-                Validador<ConcluirManutencaoRequest>(valido), Validador<ConsultarManutencoesRequest>(valido))
+                Validador<ConcluirManutencaoRequest>(valido), Validador<ConsultarManutencoesRequest>(valido),
+                Validador<AgendarLoteRequest>(valido), Validador<RegistrarLoteRealizadoRequest>(valido))
                 .Exportar(new ExportarManutencoesRequest())
         };
 

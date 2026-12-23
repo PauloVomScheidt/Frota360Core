@@ -8,10 +8,12 @@ using Frota360.Application.UseCases.Rotas.Commands.DeleteRota;
 using Frota360.Application.UseCases.Rotas.Commands.EncerrarRota;
 using Frota360.Application.UseCases.Rotas.Commands.UpdateRota;
 using Frota360.Application.UseCases.Rotas.Queries.GetAllRotas;
+using Frota360.Application.UseCases.Rotas.Queries.GetCondutor;
 using Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetRotaById;
 using Frota360.Domain.Common;
+using Microsoft.AspNetCore.Authorization;
 using NSubstitute;
 
 namespace Frota360.Api.Tests.Controllers
@@ -22,9 +24,11 @@ namespace Frota360.Api.Tests.Controllers
 
         private RotaController Controller(bool valido = true) => valido
             ? new(_dispatcher, Validacao.Aceita<CreateRotaRequest>(), Validacao.Aceita<UpdateRotaRequest>(),
-                Validacao.Aceita<EncerrarRotaRequest>(), Validacao.Aceita<ConsultarRotasRequest>(), Validacao.Aceita<CalcularRotaRequest>())
+                Validacao.Aceita<EncerrarRotaRequest>(), Validacao.Aceita<ConsultarRotasRequest>(), Validacao.Aceita<CalcularRotaRequest>(),
+                Validacao.Aceita<ConsultarCondutorRequest>())
             : new(_dispatcher, Validacao.Recusa<CreateRotaRequest>(), Validacao.Recusa<UpdateRotaRequest>(),
-                Validacao.Recusa<EncerrarRotaRequest>(), Validacao.Recusa<ConsultarRotasRequest>(), Validacao.Recusa<CalcularRotaRequest>());
+                Validacao.Recusa<EncerrarRotaRequest>(), Validacao.Recusa<ConsultarRotasRequest>(), Validacao.Recusa<CalcularRotaRequest>(),
+                Validacao.Recusa<ConsultarCondutorRequest>());
 
         [Fact]
         public async Task GetAll_DeveDevolverAsRotasDaEmpresa()
@@ -53,7 +57,27 @@ namespace Frota360.Api.Tests.Controllers
 
             Resposta.Invalido(await controller.GetAll(new ConsultarRotasRequest()));
             Resposta.Invalido(await controller.GetMinhas(new ConsultarRotasRequest()));
+            Resposta.Invalido(await controller.GetCondutor(new ConsultarCondutorRequest()));
             Assert.Empty(_dispatcher.ReceivedCalls());
+        }
+
+        [Fact]
+        public async Task GetCondutor_DeveDevolverAConsulta()
+        {
+            var request = new ConsultarCondutorRequest { VeiculoId = 5 };
+            var condutor = new CondutorNoMomentoResponse();
+            _dispatcher.SendAsync(Arg.Is<GetCondutorQuery>(q => q.Data == request)).Returns(condutor);
+
+            Assert.Same(condutor, Resposta.Ok<CondutorNoMomentoResponse>(await Controller().GetCondutor(request)));
+        }
+
+        [Fact]
+        public void GetCondutor_DeveSerFechadoAoMotorista()
+        {
+            var autorizacao = typeof(RotaController).GetMethod(nameof(RotaController.GetCondutor))!
+                .GetCustomAttributes(typeof(AuthorizeAttribute), false).Cast<AuthorizeAttribute>().Single();
+
+            Assert.Equal(Roles.Gestao, autorizacao.Roles);
         }
 
         [Fact]

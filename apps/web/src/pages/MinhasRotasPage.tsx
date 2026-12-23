@@ -21,13 +21,13 @@ import { FormDialog, Paginacao, SecaoCampos, TableStates } from '../components/T
 import { usePaginacaoServidor } from '../lib/paginacao'
 import { CheckIcon, FuelIcon } from '../components/icons'
 import {
-  formatDate,
+  agoraInputDataHora,
   formatDistancia,
   formatDuracao,
   formatKm,
   formatMoeda,
-  hojeInputDate,
-  paraInputDate,
+  formatMomento,
+  paraInputDataHora,
 } from '../lib/format'
 import { previstaPara } from '../lib/vencimento'
 import { badgeDaManutencao, detalheDaManutencao, estaVencendo, ordenarPorUrgencia } from '../lib/manutencao'
@@ -119,7 +119,7 @@ function MinhaRotaFormulario({
           <input
             id="dataInicio"
             className="input"
-            type="date"
+            type="datetime-local"
             required
             value={form.dataInicio}
             onChange={(e) => onFormChange({ ...form, dataInicio: e.target.value })}
@@ -238,7 +238,7 @@ function RotaAtivaCard({
                 <span className={statusDaRota(rotaAtiva).classe}>{statusDaRota(rotaAtiva).rotulo}</span>
               </div>
               <div className="text-sm" style={{ color: mutedText }}>
-                {descreverVeiculo(rotaAtiva.codigoVeiculo)} · aberta em {formatDate(rotaAtiva.dataInicio)} ·
+                {descreverVeiculo(rotaAtiva.codigoVeiculo)} · aberta em {formatMomento(rotaAtiva.dataInicio)} ·
                 saiu com {formatKm(rotaAtiva.kmInicial)}
                 {rotaAtiva.dataCalculoRota &&
                   ` · estimativa de ${formatDistancia(rotaAtiva.distanciaMetros)} em ${formatDuracao(rotaAtiva.duracaoEstimadaSegundos)}`}
@@ -376,8 +376,8 @@ function HistoricoRotasTabela({
                     {rota.enderecoPartida} → {rota.enderecoChegada}
                   </td>
                   <td>{veiculoPorId.get(rota.codigoVeiculo)?.placa ?? `#${rota.codigoVeiculo}`}</td>
-                  <td>{formatDate(rota.dataInicio)}</td>
-                  <td>{formatDate(rota.dataFim)}</td>
+                  <td>{formatMomento(rota.dataInicio)}</td>
+                  <td>{formatMomento(rota.dataFim)}</td>
                   <td>
                     {/* `kmPercorrido` só existe depois do encerramento. */}
                     <div>{rota.kmPercorrido != null ? formatKm(rota.kmPercorrido) : '—'}</div>
@@ -448,15 +448,15 @@ function EncerramentoMinhaRotaFormulario({
           />
         </div>
         <div className="field">
-          <label htmlFor="dataFim">Data de fim (opcional)</label>
+          <label htmlFor="dataFim">Fim (opcional)</label>
           <input
             id="dataFim"
             className="input"
-            type="date"
+            type="datetime-local"
             // Não pode ser anterior ao início (RN06) nem futura (a API dá margem de
             // 1 dia por causa do fuso). Em branco, a API assume "agora".
-            min={paraInputDate(paraEncerrar.dataInicio)}
-            max={hojeInputDate()}
+            min={paraInputDataHora(paraEncerrar.dataInicio)}
+            max={agoraInputDataHora()}
             value={form.dataFim}
             onChange={(e) => onFormChange({ ...form, dataFim: e.target.value })}
           />
@@ -663,7 +663,7 @@ export function MinhasRotasPage() {
   }
 
   function abrirCadastro() {
-    setForm({ ...FORM_VAZIO, dataInicio: hojeInputDate() })
+    setForm({ ...FORM_VAZIO, dataInicio: agoraInputDataHora() })
     kmSugeridoRef.current = ''
     setErros([])
     setAberto(true)
@@ -682,7 +682,7 @@ export function MinhasRotasPage() {
       // O odômetro atual do veículo é o palpite mais próximo do real; sem o veículo
       // em cache, o km de abertura é o mínimo aceito pela API.
       kmFinal: String(veiculoPorId.get(rota.codigoVeiculo)?.quilometragem ?? rota.kmInicial),
-      dataFim: hojeInputDate(),
+      dataFim: agoraInputDataHora(),
     })
     setErrosEncerramento([])
   }

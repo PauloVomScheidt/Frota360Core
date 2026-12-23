@@ -14,6 +14,7 @@ namespace Frota360.Tests.Services
     {
         private readonly IUsuarioRepository _repository = Substitute.For<IUsuarioRepository>();
         private readonly IEmpresaRepository _empresaRepository = Substitute.For<IEmpresaRepository>();
+        private readonly IDocumentoRepository _documentoRepository = Substitute.For<IDocumentoRepository>();
         private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
         private readonly IAuditoriaService _auditoria = Substitute.For<IAuditoriaService>();
 
@@ -23,7 +24,7 @@ namespace Frota360.Tests.Services
         }
 
         private UsuarioService CriarServico() =>
-            new(_repository, _empresaRepository, _currentUser, _auditoria, NullLogger<UsuarioService>.Instance);
+            new(_repository, _empresaRepository, _documentoRepository, _currentUser, _auditoria, NullLogger<UsuarioService>.Instance);
 
         private static Usuario NovoAdmin(int id = 1) => new()
         {
@@ -49,6 +50,16 @@ namespace Frota360.Tests.Services
             Assert.Equal("Transportadora Sul", perfil!.NomeEmpresa);
             Assert.Equal("12345678000190", perfil.CnpjEmpresa);
             await _empresaRepository.Received(1).GetByIdAsync(1);
+        }
+
+        [Fact]
+        public async Task ObterPerfil_DeveTrazerAValidadeDaPropriaCnh()
+        {
+            _currentUser.UsuarioId.Returns(1);
+            _repository.GetByIdAsync(1).Returns(NovoAdmin());
+            _documentoRepository.GetValidadeDaCnhAsync(1, 1).Returns(new DateTime(2027, 3, 31));
+
+            Assert.Equal(new DateTime(2027, 3, 31), (await CriarServico().ObterPerfilAsync())!.ValidadeCnh);
         }
 
         [Fact]

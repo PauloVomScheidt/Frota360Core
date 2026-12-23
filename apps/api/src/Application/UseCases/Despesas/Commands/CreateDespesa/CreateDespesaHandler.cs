@@ -38,6 +38,7 @@ namespace Frota360.Application.UseCases.Despesas.Commands.CreateDespesa
                     MotoristaId = motorista?.Id,
                     Valor = request.Valor,
                     DataDespesa = request.DataDespesa,
+                    DataOcorrencia = request.DataOcorrencia,
                     Observacao = request.Observacao,
                     DataInclusao = DateTime.Now
                 });

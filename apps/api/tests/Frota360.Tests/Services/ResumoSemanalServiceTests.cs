@@ -18,6 +18,7 @@ namespace Frota360.Tests.Services
         private readonly IEmpresaRepository _empresas = Substitute.For<IEmpresaRepository>();
         private readonly IEnvioResumoSemanalRepository _envios = Substitute.For<IEnvioResumoSemanalRepository>();
         private readonly IManutencaoRepository _manutencoes = Substitute.For<IManutencaoRepository>();
+        private readonly IDocumentoRepository _documentos = Substitute.For<IDocumentoRepository>();
         private readonly IEmailService _email = Substitute.For<IEmailService>();
 
         public ResumoSemanalServiceTests()
@@ -26,6 +27,7 @@ namespace Frota360.Tests.Services
             _envios.ListarDestinatariosAsync(Arg.Any<int>(), Segunda).Returns(ci => [Usuario(ci.Arg<int>() * 10)]);
             _envios.ReservarAsync(Arg.Any<int>(), Segunda).Returns(true);
             _manutencoes.ListarPendentesAsync(Arg.Any<int>()).Returns([Pendente(kmPrevisto: 49_000)]);
+            _documentos.ListarAsync(Arg.Any<int>()).Returns([]);
         }
 
         private static Empresa Empresa(int id) => new() { Id = id, Nome = $"Empresa {id}" };
@@ -40,7 +42,7 @@ namespace Frota360.Tests.Services
             Tipo = new TipoManutencao { Nome = "Troca de óleo" }
         };
 
-        private Task EnviarAsync() => new ResumoSemanalService(_empresas, _envios, _manutencoes, _email,
+        private Task EnviarAsync() => new ResumoSemanalService(_empresas, _envios, _manutencoes, _documentos, _email,
             new FrontendSettings("https://app.teste/"), NullLogger<ResumoSemanalService>.Instance).EnviarPendentesAsync(Segunda);
 
         private Task Recebeu(int vezes, string para) =>
@@ -67,6 +69,22 @@ namespace Frota360.Tests.Services
 
             await _envios.Received(1).ReservarAsync(10, Segunda);
             Assert.Empty(_email.ReceivedCalls());
+        }
+
+        [Fact]
+        public async Task SoComDocumentoVencendo_DeveEnviar()
+        {
+            _manutencoes.ListarPendentesAsync(1).Returns([]);
+            _documentos.ListarAsync(1).Returns([new Documento
+            {
+                Tipo = TipoDocumento.Seguro,
+                DataVencimento = DateTime.Now.Date.AddDays(3),
+                Veiculo = new Veiculo { Ativo = true }
+            }]);
+
+            await EnviarAsync();
+
+            await _email.Received(1).EnviarAsync("u10@teste.com", "Frota360: 1 documento vencendo", Arg.Any<CorpoDeEmail>());
         }
 
         [Fact]

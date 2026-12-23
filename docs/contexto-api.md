@@ -92,7 +92,7 @@ Alterar role ou desativar. Ambos revogam a sessão (forçam novo login para o to
 
 ### 4.2 Perfil — o próprio cadastro (qualquer autenticado)
 
-As duas devolvem `PerfilResponse` — o `UsuarioResponse` mais `NomeEmpresa` e `CnpjEmpresa`, só leitura, lidos por `IEmpresaRepository.GetByIdAsync` (a entidade `Usuario` não tem navegação para `Empresa`). A listagem de `/usuario` continua em `UsuarioResponse`: repetir a empresa em cada linha não diria nada.
+As duas devolvem `PerfilResponse` — o `UsuarioResponse` mais `NomeEmpresa`, `CnpjEmpresa` e `ValidadeCnh`, só leitura, lidos por `IEmpresaRepository.GetByIdAsync` (a entidade `Usuario` não tem navegação para `Empresa`). A listagem de `/usuario` continua em `UsuarioResponse`: repetir a empresa em cada linha não diria nada.
 
 `GET /usuario/perfil` e `PUT /usuario/perfil` são as **duas únicas ações do `UsuarioController` que não são Admin** — por isso o `[Authorize(Roles = Admin)]` saiu da classe e foi para cada ação administrativa: atributos de classe e de ação combinam por **E**, e na classe ele barraria o motorista aqui também.
 
@@ -134,8 +134,14 @@ A sessão **não** é revogada (diferente da troca de papel): mudar o próprio n
 - **Corrigir a conclusão** (`PUT /manutencao/{id}/conclusao`, `CorrigirConclusaoHandler`, 23/12/2026) altera km, data, custo e observação de uma manutenção **já realizada**; qualquer outro status → 422. Reusa `ConcluirManutencaoRequest` e o validator dele. Veículo e tipo não mudam: errados, exclua e lance de novo. Corrigir o km para baixo não reduz o odômetro. ⚠️ A observação vazia **apaga** a atual, ao contrário da conclusão, onde preserva a do agendamento. Data no mesmo dia da gravada preserva a hora, porque a tela só edita o dia. Não há prazo para corrigir: mudar o custo de um mês antigo altera o total daquele mês, e a auditoria guarda o antes e o depois.
 - **Agendar a próxima ao concluir (23/12/2026).** `ConcluirManutencaoRequest.Proxima` (`{quilometragemPrevista?, dataPrevista?}`, conforme a RN24) é opcional: nula ou ausente, só conclui. Quem calcula a sugestão é o front; o servidor valida e grava. A conclusão e a próxima vão num único `SaveChanges` (`IManutencaoRepository.ConcluirEAgendarAsync`): se a próxima não puder ser agendada (duplicada, tipo ou veículo inativo → 422), **nada é gravado**. São dois eventos de auditoria, `Concluiu` e `Criou`. O km da próxima tem de passar do realizado e a data, da execução; as duas podem já estar vencidas, para quem lança com atraso. O `PUT /conclusao` ignora o campo.
 - **`GET /manutencao/ultima`** devolve km e data da execução de maior quilometragem daquele tipo no veículo, ou `null` se nunca foi feita. Alimenta a sugestão do agendamento, que o front calcula: última + intervalo, ou o próximo múltiplo do intervalo no odômetro.
+- **Lançamento em lote (RN28, 23/12/2026).** A mesma manutenção em até 200 veículos (`RegrasDeLote.LimiteDeVeiculos`). **Não existe entidade "lote"**: cada item vira uma `Manutencao` comum, e por isso alertas, custos e exportação não mudaram. Tudo vai num único `SaveChanges` (`IManutencaoRepository.GravarLoteAsync`): um item recusado derruba o lote, e a mensagem do 422 começa pela placa.
+  - **`POST /manutencao/lote`** agenda: prazo e observação comuns, km por veículo, com a RN24 e a checagem de duplicada em cada um.
+  - **`POST /manutencao/lote/realizadas`** registra o que já foi feito, inclusive em data passada. Item com `ManutencaoId` **conclui** aquela pendente; sem ele, a manutenção **nasce realizada**, sem km previsto nem prazo. `ValorTotal` é o total da nota, e `RegrasDeLote.DividirNota` o reparte em partes iguais, com os centavos que sobram nos primeiros veículos. `Proxima` por item agenda a seguinte. O odômetro só avança.
+  - **`GET /manutencao/lote/previa`** traz, por veículo ativo, a última execução do tipo e as pendentes dele, da mais urgente para a menos: uma consulta no lugar de um `/ultima` por veículo.
+  - ⚠️ `GravarLoteAsync` recebe só as manutenções **novas**. As concluídas e os veículos são gravados porque `ListarPorIdsAsync` os devolve **rastreados**: não ponha `AsNoTracking` ali.
+  - A auditoria registra um evento por manutenção, com "em lote" na descrição.
 - **`TipoManutencao.IntervaloMeses`** (1 a 120, opcional) vive ao lado de `IntervaloKm`. Nenhum dos dois agenda nada sozinho: são a base da sugestão e definem o que o agendamento exige (RN24). Um tipo só com meses, como bateria, não pede km.
-- **Resumo semanal por e-mail (RN25, 23/12/2026, [ADR-016](../wiki/ADR-016-Resumo-semanal-por-email.md)).** `ResumoSemanalWorker` (`src/Api/Services`) é um `BackgroundService` que acorda a cada 15 minutos e só age na segunda, das 7h em diante. Quem decide o conteúdo é `ResumoSemanalService`, que **não usa `ICurrentUserService`**: percorre `ListarAtivasAsync` e passa o `empresaId` de cada empresa. O texto sai de `EmailDoResumoSemanal` (até 10 urgentes, sem custo nem motorista, com `HtmlEncode` em tudo que foi digitado).
+- **Resumo semanal por e-mail (RN25, 23/12/2026, [ADR-016](../wiki/ADR-016-Resumo-semanal-por-email.md)).** `ResumoSemanalWorker` (`src/Api/Services`) é um `BackgroundService` que acorda a cada 15 minutos e só age na segunda, das 7h em diante. Quem decide o conteúdo é `ResumoSemanalService`, que **não usa `ICurrentUserService`**: percorre `ListarAtivasAsync` e passa o `empresaId` de cada empresa. O texto sai de `EmailDoResumoSemanal` (até 10 urgentes, sem custo nem motorista, e os documentos **só em contagem por tipo**, com `HtmlEncode` em tudo que foi digitado).
   - **Não duplicar vale mais que não faltar.** `ReservarAsync` grava usuário + segunda-feira com `ON CONFLICT DO NOTHING` antes de enviar. Só `EmailRecusadoException` (o Resend respondeu erro) libera a reserva para o próximo ciclo; timeout não, porque o e-mail pode ter saído.
   - Sem pendência, a semana também é reservada: o que atrasar na segunda à tarde fica para a semana seguinte.
   - API fora do ar a segunda inteira = semana sem resumo. Não há envio retroativo na terça.
@@ -152,6 +158,8 @@ A rota tem `KmInicial` (obrigatório na abertura), `KmFinal` e `KmPercorrido` (n
 - **Encerrar** (`POST /rota/{id}/encerrar`, corpo `{ kmFinal, dataFim? }` — `dataFim` omitida vira agora): grava `KmFinal`, `DataFim`, `KmPercorrido = KmFinal - KmInicial`, `Ativo = false`, e avança o odômetro do veículo **só para frente** (mesma política da conclusão de manutenção). Quatro recusas em 422: rota já encerrada, `KmFinal` < `KmInicial`, `DataFim` < `DataInicio` (RN06) e — via 404 — rota de outra empresa.
 - **`KmPercorrido` é persistido, não derivado.** Contraste deliberado com `atrasada`: é fato histórico da rota, não muda depois de gravado e não depende do estado atual do veículo. `atrasada` é derivado justamente porque depende do odômetro corrente.
 - **Encerrar é a única transição de estado.** `Ativo` e `DataFim` saíram de `CreateRotaRequest` e `UpdateRotaRequest`: sem isso dava para "encerrar" uma rota pelo PUT sem calcular km nem tocar no odômetro. A `RotaResponse` continua expondo os dois.
+- **Início e fim têm hora desde 23/12/2026 (MEL-07).** Antes as telas mandavam só o dia, gravado como 00:00. Por isso **00:00 significa "só o dia"**: fim à 00:00 vale até o fim daquele dia e não contradiz um início com hora na mesma data (`RegrasDeRota.ExigirFimDepoisDoInicio`, usado no encerramento e no `PUT` de rota encerrada).
+- **Quem estava com o veículo (RN26)**: `GET /rota/condutor?veiculoId=&momento=`, só gestão, para identificar o condutor de uma multa. `Confirmado` = uma única rota cobre o momento com certeza; `Possivel` = mais de uma, ou a hora falta justamente no dia consultado (`RegrasDeRota.CobreComCerteza`); `SemRegistro` = nenhuma, e a resposta traz a rota `anterior` e a `seguinte` do veículo. Viagem de vários dias sem hora confirma nos dias do meio. Rota ainda aberta cobre até agora. Rota inativa sem data de fim não entra. Momento no futuro → 400; veículo de outra empresa → 422.
 - **Por que isso importa:** era o elo que faltava. Rodar rota é diário, concluir manutenção é eventual — sem o encerramento alimentando o odômetro, `atrasada` e `kmRestantes` das manutenções nunca acendiam.
 
 ### 6.1 Rota — traçado pela Google Routes API (08/09/2026)
@@ -435,6 +443,7 @@ Despesa       Id, EmpresaId
               MotoristaId   : int?   nulo = não atribuível (IPVA, seguro); multa tem dono
               Valor         : decimal(10,2)
               DataDespesa   : DateTime
+              DataOcorrencia: DateTime?  data e hora da infração (MEL-07); não é o dia do pagamento
               Observacao    : string? (500)
               DataInclusao
               índices (EmpresaId, VeiculoId, DataDespesa) e (EmpresaId, MotoristaId, DataDespesa)
@@ -474,6 +483,26 @@ O Motorista recebe **403** em `/despesa` e `/tipodespesa`: o lançamento é admi
 
 **No read model de custos** (`CustoRepository`), a despesa é a terceira perna: `Categoria` sai de `TipoDespesa.Nome`, o período recorta por `DataDespesa`, e o desempate da ordenação (`Data` desc → `Origem` → `OrigemId` desc) agora separa **três** fontes de id colidente. `ResumoCustosResponse`, `CustoPorVeiculoResponse` e `CustoPorMesResponse` ganharam `TotalDespesa`.
 
+### 8.4 Documentos — vencimentos da frota (RN27, 23/12/2026)
+
+```
+Documento     Id, EmpresaId
+              Tipo           : Licenciamento | Seguro | Cnh | Outro   gravado como texto
+              VeiculoId      : int?   exatamente um dos dois (CK_Documento_UmDono)
+              MotoristaId    : int?
+              Descricao      : string? (100)  obrigatória em "Outro", recusada na CNH
+              DataVencimento : DateTime  só o dia
+              DataInclusao
+              únicos filtrados: um Licenciamento por veículo, uma Cnh por motorista
+```
+
+- **Renovar é trocar a data no mesmo registro** (`PUT`), e a auditoria guarda a anterior. Tipo e dono não mudam: lançado no lugar errado, exclui e cadastra de novo. Seguro pode se repetir (casco e carga, por exemplo).
+- **A situação não é gravada**: `DocumentoMappings.Situacao` a calcula na leitura. `Vencido` só **depois** do dia do vencimento, em que o documento ainda vale — diferente da manutenção, que já conta como atrasada. `Vencendo` a até `RegrasDeDocumento.FaixaAvisoDias` (30). `SemAviso` para veículo inativo, usuário inativo ou que deixou de ser motorista.
+- **CNH vencida não impede abrir rota**: o sistema só avisa. A validade é digitada, nunca calculada, porque a renovação pode ser automática para quem está no RNPC.
+- **Da CNH se guarda só a validade** (minimização): sem número nem categoria. O titular a lê em `GET /usuario/perfil` (`ValidadeCnh`).
+- **A lista vem inteira**, sem paginação: é limitada pela frota e pela equipe. `/documento/resumo` traz as contagens e os 5 mais urgentes para o dashboard.
+- **RN08**: veículo com documento cadastrado não é excluído (422). É a quinta guarda, depois da manutenção.
+
 ### 9. Auditoria — quem alterou o quê
 
 Tabela `LogAuditoria`, **append-only**: só insert e select. Não existe endpoint de update nem de delete, nem para o Admin, e o repositório também não os expõe.
@@ -504,7 +533,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 1. **Auditoria não derruba negócio.** `AuditoriaService` roda depois de o repositório já ter feito `SaveChangesAsync`, portanto fora daquela transação, e engole a exceção em log de erro. Perder uma linha de trilha é ruim; devolver 500 numa edição que já foi persistida é pior.
 2. **Nada de segredo no diff.** Ele é montado à mão, campo a campo, por `AlteracoesBuilder` — chamado **antes** de a entidade ser mutada, já que os handlers a alteram in-place. Hash de senha, refresh token, token de reset e de convite nunca entram.
 
-**Os 37 pontos de registro:**
+**Os 42 pontos de registro:**
 
 | Origem | Entidade · Ação | Diff |
 |---|---|---|
@@ -515,10 +544,13 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `DeleteRotaHandler` | Rota · Excluiu | — |
 | `Create/Update/DeleteManutencaoHandler` | Manutencao · Criou/Atualizou/Excluiu | ✅ no update |
 | `ConcluirManutencaoHandler` | Manutencao · Concluiu | ✅ status, km, custo, odômetro |
+| `AgendarLoteHandler` | Manutencao · Criou, uma por veículo | — |
+| `RegistrarLoteRealizadoHandler` | Manutencao · Concluiu ou Criou, uma por veículo, mais Criou da próxima | ✅ status, km, custo, odômetro |
 | `CorrigirConclusaoHandler` | Manutencao · Atualizou | ✅ km, data, custo, observação, odômetro — só o que mudou |
 | `Create/Update/DeleteAbastecimentoHandler` | Abastecimento · Criou/Atualizou/Excluiu | ✅ no create (avanço do odômetro) e no update (combustível, posto, litros, R$/l, valor, odômetro, NF, frentista, data, observação) |
 | `Create/Update/DeleteTipoManutencaoHandler` | TipoManutencao · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeleteDespesaHandler` | Despesa · Criou/Atualizou/Excluiu | ✅ no update (veículo, tipo e motorista pelo nome, não pelo id) |
+| `Create/Update/DeleteDocumentoHandler` | Documento · Criou/Atualizou/Excluiu | ✅ no update (vencimento e descrição) |
 | `Create/Update/DeleteTipoDespesaHandler` | TipoDespesa · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeleteTipoCombustivelHandler` | TipoCombustivel · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeletePostoHandler` | Posto · Criou/Atualizou/Excluiu | ✅ no update (nome, CNPJ, cidade, ativo) |
@@ -593,6 +625,9 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET | `/manutencao/ultima?veiculoId=&tipoManutencaoId=` — última execução, ou `null` | Admin, Supervisor, Operador |
 | GET | `/rota?pagina=&tamanhoPagina=&ativo=` · `/rota/minhas` — paginado | gestão / Motorista em `minhas` |
 | GET | `/rota/resumo?de=&ate=` | qualquer autenticado — o Motorista recebe só o km das rotas dele |
+| GET | `/rota/condutor?veiculoId=&momento=` — quem estava com o veículo (RN26) | Admin, Supervisor, Operador |
+| GET | `/documento` · `/documento/{id}` · `/documento/resumo` — `{vencidos, vencendo, urgentes}` | Admin, Supervisor, Operador |
+| POST/PUT | `/documento` — cadastrar e renovar | Admin, Supervisor |
 | GET | `/custo?pagina=&tamanhoPagina=&veiculoId=&motoristaId=&origem=&de=&ate=` — paginado; read model das duas origens, sem tabela própria | Admin, Supervisor, Operador |
 | GET | `/custo/resumo?veiculoId=&motoristaId=&origem=&de=&ate=` — **a única agregação da API**: totais por origem, por veículo (com R$/km **e km/l**) e por mês | Admin, Supervisor, Operador |
 | GET | `/custo/exportar`, `/abastecimento/exportar`, `/despesa/exportar`, `/manutencao/exportar?…&situacao=` — `.xlsx` com o filtro inteiro (§ Exportação) | Admin, Supervisor, Operador |
@@ -606,11 +641,13 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET | `/motorista` (+ `/{id}`) — **somente leitura**: os usuários com a role Motorista | Admin, Supervisor, Operador |
 | GET | `/rota`, `/tipomanutencao?apenasAtivos=` (+ `/{id}`) | Admin, Supervisor, Operador |
 | GET | `/rota/minhas` | **Motorista** (rotas do próprio, pelo `sub` do token) |
+| GET | `/manutencao/lote/previa?tipoManutencaoId=` — última execução e pendentes por veículo ativo | Admin, Supervisor |
+| POST | `/manutencao/lote`, `/manutencao/lote/realizadas` — tudo ou nada | Admin, Supervisor |
 | POST/PUT | `/veiculo`, `/tipomanutencao`, `/manutencao`, `/manutencao/{id}/concluir`, `/manutencao/{id}/conclusao` | Admin, Supervisor |
 | PUT | `/rota/{id}` | Admin, Supervisor, Operador |
 | POST | `/rota`, `/rota/{id}/encerrar` | qualquer autenticado — o Motorista só alcança as próprias rotas |
 | POST | `/rota/calcular` — distância/duração/polyline pela Google Routes API; **não persiste**, e a chamada é cobrada | qualquer autenticado |
-| DELETE | `/{qualquer}/{id}` (não há DELETE de motorista) — `/veiculo/{id}` responde 422 se houver rota, abastecimento, despesa ou manutenção (RN08) | **Admin, Supervisor** — exceto `/convite/{id}`, que é Admin |
+| DELETE | `/{qualquer}/{id}` (não há DELETE de motorista) — `/veiculo/{id}` responde 422 se houver rota, abastecimento, despesa, manutenção ou documento (RN08) | **Admin, Supervisor** — exceto `/convite/{id}`, que é Admin |
 | GET | `/health`, `/health/detail`, `/scalar/v1` | aberto |
 
 ## Infra e config

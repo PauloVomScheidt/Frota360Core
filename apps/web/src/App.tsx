@@ -17,6 +17,7 @@ import { AuditoriaPage } from './pages/AuditoriaPage'
 import { AbastecimentosPage } from './pages/AbastecimentosPage'
 import { CustosPage } from './pages/CustosPage'
 import { DespesasPage } from './pages/DespesasPage'
+import { DocumentosPage } from './pages/DocumentosPage'
 import { TiposDespesaPage } from './pages/TiposDespesaPage'
 import { TiposCombustivelPage } from './pages/TiposCombustivelPage'
 import { PostosPage } from './pages/PostosPage'
@@ -62,6 +63,9 @@ export default function App() {
           </Route>
           <Route element={<RequirePode permitido={pode.verDespesas} />}>
             <Route path="/despesas" element={<DespesasPage />} />
+          </Route>
+          <Route element={<RequirePode permitido={pode.verDocumentos} />}>
+            <Route path="/documentos" element={<DocumentosPage />} />
           </Route>
           <Route element={<RequirePode permitido={pode.verCustos} />}>
             <Route path="/custos" element={<CustosPage />} />

@@ -70,7 +70,11 @@ export function UsuariosPage() {
 
   const usuariosQuery = useQuery({ queryKey: ['usuarios'], queryFn: usuariosApi.getAll })
 
-  const invalidar = () => queryClient.invalidateQueries({ queryKey: ['usuarios'] })
+  function invalidar() {
+    queryClient.invalidateQueries({ queryKey: ['usuarios'] })
+    // Quem deixa de ser motorista deixa de gerar aviso de CNH.
+    queryClient.invalidateQueries({ queryKey: ['documentos'] })
+  }
 
   function fecharConfirmacao() {
     setConfirmacao(null)

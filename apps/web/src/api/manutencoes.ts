@@ -1,12 +1,16 @@
 import { http, unwrap } from './http'
 import { baixarPlanilha } from './planilha'
 import type {
+  AgendarLoteRequest,
   ApiResponse,
   ConcluirManutencaoRequest,
   ExportarManutencoesFiltro,
+  LoteDeManutencoes,
   ManutencaoFiltro,
   ManutencaoRequest,
   ManutencaoResponse,
+  PreviaDoLote,
+  RegistrarLoteRealizadoRequest,
   ResultadoPaginado,
   ResumoManutencoes,
   UltimaManutencao,
@@ -40,6 +44,20 @@ export const manutencoesApi = {
     const { data } = await http.get<ApiResponse<UltimaManutencao | null>>('/manutencao/ultima', {
       params: { veiculoId, tipoManutencaoId },
     })
+    return unwrap(data)
+  },
+  async previaDoLote(tipoManutencaoId: number): Promise<PreviaDoLote[]> {
+    const { data } = await http.get<ApiResponse<PreviaDoLote[]>>('/manutencao/lote/previa', { params: { tipoManutencaoId } })
+    return unwrap(data)
+  },
+  /** Tudo ou nada: um veículo recusado devolve 422 com a placa, e nenhuma é gravada. */
+  async agendarLote(body: AgendarLoteRequest): Promise<LoteDeManutencoes> {
+    const { data } = await http.post<ApiResponse<LoteDeManutencoes>>('/manutencao/lote', body)
+    return unwrap(data)
+  },
+  /** Tudo ou nada, como `agendarLote`. Avança odômetros e gera custo: invalidar veículos e custos. */
+  async registrarLoteRealizado(body: RegistrarLoteRealizadoRequest): Promise<LoteDeManutencoes> {
+    const { data } = await http.post<ApiResponse<LoteDeManutencoes>>('/manutencao/lote/realizadas', body)
     return unwrap(data)
   },
   async getById(id: number): Promise<ManutencaoResponse> {

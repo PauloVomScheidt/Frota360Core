@@ -72,7 +72,8 @@ async function escolherTrajeto(user: UserEvent, dialogo: HTMLElement) {
 }
 
 async function preencherResto(user: UserEvent, dialogo: HTMLElement) {
-  await user.type(within(dialogo).getByLabelText('Início'), '2026-11-12')
+  await user.clear(within(dialogo).getByLabelText('Início'))
+  await user.type(within(dialogo).getByLabelText('Início'), '2026-11-12T08:15')
   await user.selectOptions(within(dialogo).getByLabelText('Motorista'), 'João Pereira')
   await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2 (120.000 km)')
 }
@@ -95,6 +96,27 @@ describe('RotasPage — listagem', () => {
     capturar('get', '/rota', responderJson(paginado([fabricarRota({ enderecoPartida: 'Lages', nomeMotorista: null, codigoMotorista: 99 })])))
     renderizar(<RotasPage />, { papel: 'Admin' })
     expect(within(await linha('Lages')).getByText('#99')).toBeInTheDocument()
+  })
+
+  it('o filtro de situação é do servidor e volta para a primeira página', async () => {
+    const { user, lista } = montar('Admin', 40)
+    await linha('Joinville → Curitiba')
+    expect(lista[0].params).not.toHaveProperty('ativo')
+    await user.click(screen.getByRole('button', { name: 'Próxima' }))
+    await waitFor(() => expect(lista.at(-1)!.params.pagina).toBe('2'))
+
+    await user.click(screen.getByRole('button', { name: 'Abertas' }))
+    await waitFor(() => expect(lista.at(-1)!.params).toMatchObject({ ativo: 'true', pagina: '1' }))
+    await user.click(screen.getByRole('button', { name: 'Encerradas' }))
+    await waitFor(() => expect(lista.at(-1)!.params).toMatchObject({ ativo: 'false', pagina: '1' }))
+  })
+
+  it('sem rota aberta, o filtro diz isso em vez de "nenhuma rota cadastrada"', async () => {
+    capturar('get', '/rota', responderJson(paginado([])))
+    const { user } = renderizar(<RotasPage />, { papel: 'Admin' })
+    expect(await screen.findByText('Nenhuma rota cadastrada ainda.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Abertas' }))
+    expect(await screen.findByText('Nenhuma rota aberta.')).toBeInTheDocument()
   })
 
   it('"Encerrar" só aparece em rota ativa', async () => {
@@ -189,7 +211,7 @@ describe('RotasPage — abrir rota', () => {
       ...CALCULO,
       codigoMotorista: 10,
       codigoVeiculo: 2,
-      dataInicio: '2026-11-12',
+      dataInicio: '2026-11-12T08:15',
       kmInicial: 120_000,
     })
     expect(criar[0].corpo).not.toHaveProperty('dataCalculoRota')
@@ -321,7 +343,7 @@ describe('RotasPage — editar', () => {
     await waitFor(() => expect(atualizar).toHaveLength(1))
     expect(calculo).toHaveLength(0)
     expect(atualizar[0].url.pathname).toMatch(/\/rota\/72$/)
-    expect(atualizar[0].corpo).toMatchObject({ distanciaMetros: 47_000, polylineCodificada: 'poly-salva', dataInicio: '2026-11-10' })
+    expect(atualizar[0].corpo).toMatchObject({ distanciaMetros: 47_000, polylineCodificada: 'poly-salva', dataInicio: '2026-11-10T07:00' })
     expect(atualizar[0].corpo).not.toHaveProperty('kmInicial')
   })
 
@@ -361,14 +383,14 @@ describe('RotasPage — encerrar', () => {
     return screen.getByRole('dialog', { name: 'Encerrar rota' })
   }
 
-  it('abre com o odômetro atual do veículo e a data de hoje', async () => {
+  it('abre com o odômetro atual do veículo e a data e hora de agora', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 10, 12, 10, 0))
     const { user } = montar()
     const dialogo = await abrirEncerramento(user)
 
     expect(within(dialogo).getByLabelText('Quilometragem final')).toHaveValue(120_000)
-    expect(within(dialogo).getByLabelText('Data de fim (opcional)')).toHaveValue('2026-11-12')
+    expect(within(dialogo).getByLabelText('Fim (opcional)')).toHaveValue('2026-11-12T10:00')
   })
 
   it('envia o km final e recarrega a lista', async () => {
@@ -378,7 +400,7 @@ describe('RotasPage — encerrar', () => {
 
     await user.clear(within(dialogo).getByLabelText('Quilometragem final'))
     await user.type(within(dialogo).getByLabelText('Quilometragem final'), '120412')
-    await user.clear(within(dialogo).getByLabelText('Data de fim (opcional)'))
+    await user.clear(within(dialogo).getByLabelText('Fim (opcional)'))
     await user.click(within(dialogo).getByRole('button', { name: 'Encerrar' }))
 
     await waitFor(() => expect(encerrar).toHaveLength(1))

@@ -118,5 +118,46 @@ namespace Frota360.IntegrationTests
             Assert.False(await repositorio.ExisteRotaAtivaComVeiculoAsync(c.EmpresaId, c.VeiculoB));
             Assert.False(await repositorio.ExisteRotaAtivaComVeiculoAsync(outra.EmpresaId, c.VeiculoA));
         }
+
+        [Fact]
+        public async Task CondutorNoMomento_DeveRespeitarHoraDiaSemHoraEEmpresa()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var c = await MontarAsync(contexto);
+            var outra = await MontarAsync(contexto);
+            var repositorio = new RotaRepository(contexto);
+            var dia = new DateTime(2026, 11, 10);
+
+            async Task<int> Gravar(DateTime inicio, DateTime? fim)
+            {
+                var rota = NovaRota(c, c.VeiculoA, c.MotoristaA, aberta: fim is null);
+                (rota.DataInicio, rota.DataFim) = (inicio, fim);
+                return (await repositorio.AddAsync(rota)).Id;
+            }
+
+            var comHora = await Gravar(dia.AddHours(8), dia.AddHours(12));
+            var viraANoite = await Gravar(dia.AddHours(22), dia.AddDays(1).AddHours(5));
+            var soODia = await Gravar(dia.AddDays(5), dia.AddDays(5));
+            var aberta = await Gravar(dia.AddDays(8).AddHours(7), null);
+
+            async Task<int[]> No(DateTime momento, int? empresaId = null, int? veiculoId = null) =>
+                [.. (await repositorio.ListarNoMomentoAsync(empresaId ?? c.EmpresaId, veiculoId ?? c.VeiculoA, momento)).Select(r => r.Id)];
+
+            Assert.Equal([comHora], await No(dia.AddHours(10)));
+            Assert.Empty(await No(dia.AddHours(15)));
+            Assert.Equal([viraANoite], await No(dia.AddDays(1).AddHours(2)));
+            Assert.Equal([soODia], await No(dia.AddDays(5).AddHours(18)));
+            Assert.Empty(await No(dia.AddDays(6).AddHours(1)));
+            Assert.Equal([aberta], await No(dia.AddDays(20)));
+            Assert.Empty(await No(dia.AddHours(10), empresaId: outra.EmpresaId));
+            Assert.Empty(await No(dia.AddHours(10), veiculoId: c.VeiculoB));
+
+            var anterior = await repositorio.GetAnteriorAoMomentoAsync(c.EmpresaId, c.VeiculoA, dia.AddHours(15));
+            var seguinte = await repositorio.GetSeguinteAoMomentoAsync(c.EmpresaId, c.VeiculoA, dia.AddHours(15));
+            Assert.Equal(comHora, anterior?.Id);
+            Assert.Equal("Motorista", anterior?.Motorista?.Nome);
+            Assert.Equal(viraANoite, seguinte?.Id);
+            Assert.Null(await repositorio.GetAnteriorAoMomentoAsync(outra.EmpresaId, c.VeiculoA, dia.AddHours(15)));
+        }
     }
 }

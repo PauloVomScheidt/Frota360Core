@@ -102,6 +102,20 @@ namespace Frota360.Tests.UseCases.Rotas
             DataInicio = new DateTime(2024, 1, 1)
         };
 
+        [Fact]
+        public async Task Update_DeRotaEncerradaComInicioDepoisDoFim_DeveRecusar()
+        {
+            _repository.GetByIdAsync(1, 1).Returns(NovaRota(dataFim: new DateTime(2024, 1, 2, 18, 0, 0)));
+            _usuarioRepository.GetMotoristaByIdAsync(1, 1).Returns(NovoMotorista());
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+            var request = NovaUpdateRequest();
+            request.DataInicio = new DateTime(2024, 1, 2, 19, 0, 0);
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CriarUpdateHandler().HandleAsync(new UpdateRotaCommand(1, request)));
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Rota>());
+        }
+
         // ----------------------------------------------------------------- Veículo inativo (RN23)
 
         private static Veiculo VeiculoInativo(int id)

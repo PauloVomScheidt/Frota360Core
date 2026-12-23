@@ -25,10 +25,11 @@ namespace Frota360.Tests.UseCases.Veiculos
         private readonly IAbastecimentoRepository _abastecimentoRepository = Substitute.For<IAbastecimentoRepository>();
         private readonly IDespesaRepository _despesaRepository = Substitute.For<IDespesaRepository>();
         private readonly IManutencaoRepository _manutencaoRepository = Substitute.For<IManutencaoRepository>();
+        private readonly IDocumentoRepository _documentoRepository = Substitute.For<IDocumentoRepository>();
 
         private DeleteVeiculoHandler CriarDeleteHandler() =>
             new(_repository, _rotaRepository, _abastecimentoRepository, _despesaRepository, _manutencaoRepository,
-                _currentUser, _auditoria, NullLogger<DeleteVeiculoHandler>.Instance);
+                _documentoRepository, _currentUser, _auditoria, NullLogger<DeleteVeiculoHandler>.Instance);
 
         public VeiculoHandlersTests()
         {
@@ -237,6 +238,19 @@ namespace Frota360.Tests.UseCases.Veiculos
                 CriarDeleteHandler().HandleAsync(new DeleteVeiculoCommand(4)));
 
             Assert.Contains("Inative-o", erro.Message);
+            await _repository.DidNotReceive().DeleteAsync(Arg.Any<Veiculo>());
+        }
+
+        [Fact]
+        public async Task Delete_ComDocumentoCadastrado_DeveRecusar()
+        {
+            _repository.GetByIdAsync(4, 1).Returns(NovoVeiculo(4));
+            _documentoRepository.ExisteComVeiculoAsync(1, 4).Returns(true);
+
+            var erro = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CriarDeleteHandler().HandleAsync(new DeleteVeiculoCommand(4)));
+
+            Assert.Contains("documentos cadastrados", erro.Message);
             await _repository.DidNotReceive().DeleteAsync(Arg.Any<Veiculo>());
         }
 

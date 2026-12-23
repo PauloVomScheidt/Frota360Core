@@ -20,6 +20,7 @@ namespace Frota360.Application.DTOs.Despesa.Response
 
         public decimal Valor { get; set; }
         public DateTime DataDespesa { get; set; }
+        public DateTime? DataOcorrencia { get; set; }
         public string? Observacao { get; set; }
         public DateTime DataInclusao { get; set; }
     }

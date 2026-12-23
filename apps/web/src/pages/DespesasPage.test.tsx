@@ -152,6 +152,7 @@ describe('DespesasPage — lançar', () => {
       motoristaId: null,
       valor: 25.4,
       dataDespesa: '2026-11-10',
+      dataOcorrencia: null,
       observacao: null,
     })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -264,6 +265,7 @@ describe('DespesasPage — corrigir e excluir', () => {
       motoristaId: 11,
       valor: 100,
       dataDespesa: '2026-11-08',
+      dataOcorrencia: null,
       observacao: 'Praça da BR-101',
     })
   })

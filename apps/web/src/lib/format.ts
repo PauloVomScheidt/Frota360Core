@@ -22,6 +22,24 @@ export function paraInputDate(iso: string | null | undefined): string {
   return `${date.getFullYear()}-${mes}-${dia}`
 }
 
+/** Como `paraInputDate`, com a hora: aaaa-mm-ddThh:mm, o formato de `<input type="datetime-local">`. */
+export function paraInputDataHora(iso: string | null | undefined): string {
+  const dia = paraInputDate(iso)
+  if (!dia || !iso) return ''
+  const date = new Date(iso)
+  return `${dia}T${`${date.getHours()}`.padStart(2, '0')}:${`${date.getMinutes()}`.padStart(2, '0')}`
+}
+
+export function agoraInputDataHora(): string {
+  return paraInputDataHora(new Date().toISOString())
+}
+
+/** dd/mm/aaaa hh:mm, ou só a data quando a hora é 00:00: rota antiga foi gravada sem hora. */
+export function formatMomento(iso: string | null | undefined): string {
+  const [, hora] = paraInputDataHora(iso).split('T')
+  return hora && hora !== '00:00' ? `${formatDate(iso)} ${hora}` : formatDate(iso)
+}
+
 export function formatKm(km: number): string {
   return `${km.toLocaleString('pt-BR')} km`
 }

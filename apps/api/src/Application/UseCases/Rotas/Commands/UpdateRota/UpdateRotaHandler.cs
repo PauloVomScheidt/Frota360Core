@@ -50,6 +50,9 @@ namespace Frota360.Application.UseCases.Rotas.Commands.UpdateRota
                     await RegrasDeRota.ExigirVeiculoEMotoristaLivresAsync(
                         repository, currentUser.EmpresaId, veiculo.Id, motorista.Id, rota.Id);
 
+                if (rota.DataFim is not null)
+                    RegrasDeRota.ExigirFimDepoisDoInicio(request.DataInicio, rota.DataFim.Value);
+
                 // O diff sai antes da mutação. O motorista entra pelo nome, não pelo id:
                 // "de João para Maria" é o que o Admin precisa ler na tela.
                 var alteracoes = new AlteracoesBuilder()

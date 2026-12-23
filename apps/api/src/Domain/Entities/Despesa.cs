@@ -35,6 +35,10 @@ namespace Frota360.Domain.Entities
         public decimal Valor { get; set; }
 
         public DateTime DataDespesa { get; set; }
+
+        /// <summary>Quando o fato aconteceu, com hora: a infração da multa, que não é o dia do pagamento.</summary>
+        public DateTime? DataOcorrencia { get; set; }
+
         public string? Observacao { get; set; }
         public DateTime DataInclusao { get; set; }
 

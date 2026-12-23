@@ -12,6 +12,7 @@
         public const string Abastecimento = "Abastecimento";
         public const string TipoManutencao = "TipoManutencao";
         public const string Despesa = "Despesa";
+        public const string Documento = "Documento";
         public const string TipoDespesa = "TipoDespesa";
         public const string TipoCombustivel = "TipoCombustivel";
         public const string Posto = "Posto";
@@ -22,7 +23,7 @@
         public static readonly IReadOnlyList<string> Todas =
         [
             Veiculo, Rota, Manutencao, Abastecimento, TipoManutencao,
-            Despesa, TipoDespesa, TipoCombustivel, Posto, Usuario, Convite
+            Despesa, Documento, TipoDespesa, TipoCombustivel, Posto, Usuario, Convite
         ];
     }
 }

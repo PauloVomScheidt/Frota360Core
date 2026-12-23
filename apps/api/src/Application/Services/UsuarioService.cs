@@ -11,6 +11,7 @@ namespace Frota360.Application.Services
 {
     public class UsuarioService(IUsuarioRepository repository,
                                 IEmpresaRepository empresaRepository,
+                                IDocumentoRepository documentoRepository,
                                 ICurrentUserService currentUser,
                                 IAuditoriaService auditoria,
                                 ILogger<UsuarioService> logger) : IUsuarioService
@@ -163,7 +164,8 @@ namespace Frota360.Application.Services
                 DataInclusao = u.DataInclusao,
                 NomeEmpresa = empresa?.Nome ?? string.Empty,
                 CnpjEmpresa = empresa?.CNPJ,
-                RecebeResumoSemanal = u.RecebeResumoSemanal
+                RecebeResumoSemanal = u.RecebeResumoSemanal,
+                ValidadeCnh = await documentoRepository.GetValidadeDaCnhAsync(u.EmpresaId, u.Id)
             };
         }
 

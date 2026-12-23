@@ -42,6 +42,18 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// <summary>A execução de maior quilometragem daquele tipo no veículo; nula se nunca foi feita.</summary>
         Task<Manutencao?> GetUltimaRealizadaAsync(int empresaId, int veiculoId, int tipoManutencaoId);
 
+        /// <summary>A última execução do tipo em cada veículo, pelo mesmo critério de <see cref="GetUltimaRealizadaAsync"/>.</summary>
+        Task<IReadOnlyList<Manutencao>> ListarUltimasRealizadasAsync(int empresaId, int tipoManutencaoId);
+
+        /// <summary>Rastreadas: o que mudar nelas é gravado por <see cref="GravarLoteAsync"/>.</summary>
+        Task<IReadOnlyList<Manutencao>> ListarPorIdsAsync(int empresaId, IReadOnlyCollection<int> ids);
+
+        /// <summary>
+        /// Inclui as novas e grava, no mesmo SaveChanges, as alterações das manutenções e dos veículos
+        /// carregados por <c>ListarPorIdsAsync</c>.
+        /// </summary>
+        Task GravarLoteAsync(IReadOnlyCollection<Manutencao> novas);
+
         Task<Manutencao> AddAsync(Manutencao manutencao);
         Task<Manutencao> UpdateAsync(Manutencao manutencao);
 

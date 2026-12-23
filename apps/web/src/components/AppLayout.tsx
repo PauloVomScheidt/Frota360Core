@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Link, NavLink, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { logout } from '../api/auth'
+import { documentosApi } from '../api/documentos'
 import { manutencoesApi } from '../api/manutencoes'
 import type { Role } from '../api/types'
 import { pode } from '../auth/permissions'
@@ -17,6 +18,7 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon,
   DinheiroIcon,
+  DocumentoIcon,
   FuelIcon,
   ReciboIcon,
   GridIcon,
@@ -54,6 +56,7 @@ interface CategoriaNav {
 
 const VEICULOS: ItemNav = { to: '/veiculos', rotulo: 'Veículos', icone: <TruckIcon size={20} /> }
 const MANUTENCOES: ItemNav = { to: '/manutencoes', rotulo: 'Manutenções', icone: <WrenchIcon size={20} /> }
+const DOCUMENTOS: ItemNav = { to: '/documentos', rotulo: 'Documentos', icone: <DocumentoIcon size={20} /> }
 const ABASTECIMENTOS: ItemNav = { to: '/abastecimentos', rotulo: 'Abastecimentos', icone: <FuelIcon size={20} /> }
 
 // Para o motorista o menu separa o que ele **faz** do que ele só **consulta**.
@@ -74,6 +77,7 @@ const CATEGORIAS_DA_GESTAO: CategoriaNav[] = [
       VEICULOS,
       { to: '/rotas', rotulo: 'Rotas', icone: <RouteIcon size={20} /> },
       { to: '/motoristas', rotulo: 'Motoristas', icone: <MotoristaIcon size={20} /> },
+      DOCUMENTOS,
     ],
   },
   {
@@ -125,24 +129,27 @@ function useTelaEstreita(): boolean {
   return useSyncExternalStore(assinarTelaEstreita, () => window.matchMedia?.(TELA_ESTREITA).matches ?? false)
 }
 
+/** O que pede ação em cada tela, pelo caminho do item. */
+type Pendencias = Record<string, { quantidade: number; descricao: string }>
+
 function ItemDoMenu({
   item,
   expandido,
-  contador,
+  pendencia,
   onNavegar,
 }: {
   item: ItemNav
   expandido: boolean
-  contador?: number
+  pendencia?: Pendencias[string]
   onNavegar: () => void
 }) {
   return (
     <NavLink to={item.to} className="menu-item" title={expandido ? undefined : item.rotulo} onClick={onNavegar}>
       {item.icone}
       {expandido && <span className="truncate">{item.rotulo}</span>}
-      {!!contador && (
-        <span className="menu-contador" title={`${contador} atrasadas ou vencendo`}>
-          {contador}
+      {!!pendencia?.quantidade && (
+        <span className="menu-contador" title={`${pendencia.quantidade} ${pendencia.descricao}`}>
+          {pendencia.quantidade}
         </span>
       )}
     </NavLink>
@@ -157,7 +164,7 @@ function CategoriaDoMenu({
 }: {
   categoria: CategoriaNav
   expandido: boolean
-  pendencias: number
+  pendencias: Pendencias
   onNavegar: () => void
 }) {
   // Persistida porque cada página monta o próprio `AppLayout`: em estado local, a categoria
@@ -186,7 +193,7 @@ function CategoriaDoMenu({
             key={item.to}
             item={item}
             expandido={expandido}
-            contador={item.to === MANUTENCOES.to ? pendencias : undefined}
+            pendencia={pendencias[item.to]}
             onNavegar={onNavegar}
           />
         ))}
@@ -270,13 +277,29 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const botaoAbrir = useRef<HTMLButtonElement>(null)
   const botaoFechar = useRef<HTMLButtonElement>(null)
 
-  // O endpoint responde 403 ao motorista.
-  const pendenciasQuery = useQuery({
+  // Os dois endpoints respondem 403 ao motorista.
+  const manutencoesQuery = useQuery({
     queryKey: ['manutencoes', 'resumo'],
     queryFn: manutencoesApi.resumo,
     enabled: gestao,
   })
-  const pendencias = pendenciasQuery.data ? pendenciasQuery.data.atrasadas + pendenciasQuery.data.vencendo : 0
+  const documentosQuery = useQuery({
+    queryKey: ['documentos', 'resumo'],
+    queryFn: documentosApi.resumo,
+    enabled: gestao,
+  })
+  const manutencoes = manutencoesQuery.data
+  const documentos = documentosQuery.data
+  const pendencias: Pendencias = {
+    [MANUTENCOES.to]: {
+      quantidade: manutencoes ? manutencoes.atrasadas + manutencoes.vencendo : 0,
+      descricao: 'atrasadas ou vencendo',
+    },
+    [DOCUMENTOS.to]: {
+      quantidade: documentos ? documentos.vencidos + documentos.vencendo : 0,
+      descricao: 'vencidos ou vencendo',
+    },
+  }
 
   useEffect(() => {
     menu.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest' })

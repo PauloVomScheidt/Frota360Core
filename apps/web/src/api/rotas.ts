@@ -4,6 +4,7 @@ import type {
   ApiResponse,
   CalcularRotaRequest,
   CalculoRotaResponse,
+  CondutorNoMomento,
   CriarRotaRequest,
   EncerrarRotaRequest,
   ResultadoPaginado,
@@ -38,6 +39,13 @@ export const rotasApi = {
   async resumo(de: string, ate: string): Promise<ResumoRotas> {
     const { data } = await http.get<ApiResponse<ResumoRotas>>('/rota/resumo', {
       params: { de, ate },
+    })
+    return unwrap(data)
+  },
+  /** Só gestão. `momento` em aaaa-mm-ddThh:mm; no futuro, a API responde 400. */
+  async condutor(veiculoId: number, momento: string): Promise<CondutorNoMomento> {
+    const { data } = await http.get<ApiResponse<CondutorNoMomento>>('/rota/condutor', {
+      params: { veiculoId, momento },
     })
     return unwrap(data)
   },

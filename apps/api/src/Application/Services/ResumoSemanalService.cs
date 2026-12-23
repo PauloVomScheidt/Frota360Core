@@ -1,5 +1,6 @@
 using Frota360.Application.Common;
 using Frota360.Application.Interfaces;
+using Frota360.Application.UseCases.Documentos;
 using Frota360.Application.UseCases.Manutencoes;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
@@ -15,6 +16,7 @@ namespace Frota360.Application.Services
     public class ResumoSemanalService(IEmpresaRepository empresaRepository,
                                       IEnvioResumoSemanalRepository envioRepository,
                                       IManutencaoRepository manutencaoRepository,
+                                      IDocumentoRepository documentoRepository,
                                       IEmailService emailService,
                                       FrontendSettings frontend,
                                       ILogger<ResumoSemanalService> logger) : IResumoSemanalService
@@ -46,7 +48,9 @@ namespace Frota360.Application.Services
                 .Select(m => m.ToResponse())
                 .ToList()
                 .Resumir();
-            var temPendencia = resumo.Atrasadas + resumo.Vencendo > 0;
+            var documentos = await documentoRepository.ListarAsync(empresa.Id);
+            var documentosAvisados = documentos.Resumir();
+            var temPendencia = resumo.Atrasadas + resumo.Vencendo + documentosAvisados.Vencidos + documentosAvisados.Vencendo > 0;
             var enviados = 0;
 
             foreach (var usuario in destinatarios)
@@ -59,8 +63,8 @@ namespace Frota360.Application.Services
 
                 try
                 {
-                    await emailService.EnviarAsync(usuario.Email, EmailDoResumoSemanal.Assunto(resumo),
-                        EmailDoResumoSemanal.Corpo(usuario, empresa, resumo, frontend.BaseUrl));
+                    await emailService.EnviarAsync(usuario.Email, EmailDoResumoSemanal.Assunto(resumo, documentosAvisados),
+                        EmailDoResumoSemanal.Corpo(usuario, empresa, resumo, documentos, frontend.BaseUrl));
                     enviados++;
                 }
                 catch (EmailRecusadoException ex)

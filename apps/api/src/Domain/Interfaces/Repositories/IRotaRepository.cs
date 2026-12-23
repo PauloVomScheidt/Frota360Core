@@ -62,6 +62,18 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// </summary>
         Task<bool> ExisteRotaAtivaComVeiculoAsync(int empresaId, int veiculoId, int? ignorarId = null);
 
+        /// <summary>
+        /// Rotas do veículo que podem cobrir o momento (RN26). Fim gravado à 00:00 é "só o dia" e
+        /// vale até o fim dele.
+        /// </summary>
+        Task<IReadOnlyList<Rota>> ListarNoMomentoAsync(int empresaId, int veiculoId, DateTime momento);
+
+        /// <summary>A última rota do veículo encerrada antes do momento.</summary>
+        Task<Rota?> GetAnteriorAoMomentoAsync(int empresaId, int veiculoId, DateTime momento);
+
+        /// <summary>A primeira rota do veículo iniciada depois do momento.</summary>
+        Task<Rota?> GetSeguinteAoMomentoAsync(int empresaId, int veiculoId, DateTime momento);
+
         Task<Rota> AddAsync(Rota rota);
         Task<Rota?> GetByIdAsync(int id, int empresaId);
         Task<Rota> UpdateAsync(Rota rota);

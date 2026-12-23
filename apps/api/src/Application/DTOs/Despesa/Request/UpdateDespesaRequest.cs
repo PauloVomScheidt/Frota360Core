@@ -16,6 +16,10 @@ namespace Frota360.Application.DTOs.Despesa.Request
         public int? MotoristaId { get; set; }
         public decimal Valor { get; set; }
         public DateTime DataDespesa { get; set; }
+
+        /// <summary>Opcional: data e hora da infração, no caso da multa.</summary>
+        public DateTime? DataOcorrencia { get; set; }
+
         public string? Observacao { get; set; }
     }
 }

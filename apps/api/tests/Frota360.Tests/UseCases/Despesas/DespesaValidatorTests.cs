@@ -71,6 +71,17 @@ namespace Frota360.Tests.UseCases.Despesas
         }
 
         [Fact]
+        public void Validar_ComOcorrenciaFutura_DeveRecusar()
+        {
+            var request = Valido();
+            request.DataOcorrencia = DateTime.Now.AddHours(1);
+            Assert.False(_validator.Validate(request).IsValid);
+
+            request.DataOcorrencia = DateTime.Now.AddHours(-1);
+            Assert.True(_validator.Validate(request).IsValid);
+        }
+
+        [Fact]
         public void Validar_ComObservacaoAcimaDoLimite_DeveRecusar()
         {
             var request = Valido();

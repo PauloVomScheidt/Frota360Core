@@ -9,5 +9,8 @@ namespace Frota360.Application.DTOs.Usuario.Response
         public string NomeEmpresa { get; set; } = string.Empty;
         public string? CnpjEmpresa { get; set; }
         public bool RecebeResumoSemanal { get; set; }
+
+        /// <summary>Só leitura: quem a mantém é a gestão, em <c>/documento</c>.</summary>
+        public DateTime? ValidadeCnh { get; set; }
     }
 }

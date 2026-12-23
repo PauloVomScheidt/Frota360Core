@@ -20,6 +20,7 @@ Todas as telas têm modo claro e escuro, escolhido no topo da página. No painel
 | `/manutencoes` | Manutenções | Todos — o motorista só consulta, sem custo |
 | `/abastecimentos` | Abastecimentos | Todos — o motorista vê só os dele |
 | `/despesas` | Despesas | Gestão |
+| `/documentos` | Documentos | Gestão — cadastro só Admin e Supervisor |
 | `/custos` | Custos | Gestão |
 | `/minhas-rotas` | Minhas rotas | Motorista |
 | `/tipos-manutencao`, `/tipos-despesa`, `/tipos-combustivel`, `/postos` | Catálogos | Admin e Supervisor |
@@ -42,6 +43,7 @@ flowchart LR
         D --> MA[Manutenções]
         D --> AB[Abastecimentos]
         D --> DE[Despesas]
+        D --> DO[Documentos]
         D --> CU[Custos]
         D --> CAT[Catálogos]
         D --> ADM[Usuários · Convites · Auditoria — só Admin]
@@ -78,7 +80,7 @@ Partida e chegada, motorista, veículo, odômetro inicial e final, situação e 
 ![Rotas](imagens/rotas.png)
 
 ### Manutenções
-A fila das pendentes, da mais urgente para a menos, com o quanto falta calculado a partir do odômetro atual do veículo; o histórico das concluídas; e o custo de manutenção por mês e por veículo.
+A fila das pendentes, da mais urgente para a menos, com o quanto falta calculado a partir do odômetro atual do veículo; o histórico das concluídas; e o custo de manutenção por mês e por veículo. "Lançar em lote" agenda ou registra a mesma manutenção em vários veículos de uma vez.
 
 ![Manutenções](imagens/manutencoes.png)
 

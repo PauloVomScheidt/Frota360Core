@@ -11,9 +11,11 @@ import {
   formatLitros,
   formatMoeda,
   formatMoedaCompacta,
+  formatMomento,
   hojeInputDate,
   iniciais,
   mascaraCpf,
+  paraInputDataHora,
   paraInputDate,
   somenteDigitos,
 } from './format'
@@ -43,6 +45,19 @@ describe('paraInputDate', () => {
 
   it.each([null, undefined, '', 'xyz'])('devolve vazio para valor ausente ou inválido (%s)', (valor) => {
     expect(paraInputDate(valor)).toBe('')
+  })
+})
+
+describe('data com hora', () => {
+  it('preenche o datetime-local sem segundos', () => {
+    expect(paraInputDataHora('2026-03-05T07:04:59')).toBe('2026-03-05T07:04')
+    expect(paraInputDataHora(null)).toBe('')
+  })
+
+  it('exibe a hora, menos quando ela é 00:00 (rota gravada só com o dia)', () => {
+    expect(formatMomento('2026-03-05T07:04:59')).toBe('05/03/2026 07:04')
+    expect(formatMomento('2026-03-05T00:00:00')).toBe('05/03/2026')
+    expect(formatMomento(null)).toBe('—')
   })
 })
 

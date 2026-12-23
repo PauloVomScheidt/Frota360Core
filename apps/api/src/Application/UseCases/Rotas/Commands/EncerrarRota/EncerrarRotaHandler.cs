@@ -53,8 +53,7 @@ namespace Frota360.Application.UseCases.Rotas.Commands.EncerrarRota
 
                 var dataFim = request.DataFim ?? DateTime.Now;
 
-                if (dataFim < rota.DataInicio)
-                    throw new InvalidOperationException("A data de fim não pode ser anterior à data de início.");
+                RegrasDeRota.ExigirFimDepoisDoInicio(rota.DataInicio, dataFim);
 
                 rota.KmFinal = request.KmFinal;
                 rota.KmPercorrido = request.KmFinal - rota.KmInicial;

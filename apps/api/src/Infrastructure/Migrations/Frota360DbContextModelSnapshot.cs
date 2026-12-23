@@ -176,6 +176,9 @@ namespace Frota360.Infrastructure.Migrations
                         .HasColumnType("timestamp without time zone")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
 
+                    b.Property<DateTime?>("DataOcorrencia")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<int>("EmpresaId")
                         .HasColumnType("integer");
 
@@ -209,6 +212,62 @@ namespace Frota360.Infrastructure.Migrations
                     b.HasIndex("EmpresaId", "VeiculoId", "DataDespesa");
 
                     b.ToTable("Despesa", (string)null);
+                });
+
+            modelBuilder.Entity("Frota360.Domain.Entities.Documento", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("DataInclusao")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp without time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
+
+                    b.Property<DateTime>("DataVencimento")
+                        .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Descricao")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<int>("EmpresaId")
+                        .HasColumnType("integer");
+
+                    b.Property<int?>("MotoristaId")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int?>("VeiculoId")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MotoristaId");
+
+                    b.HasIndex("VeiculoId");
+
+                    b.HasIndex("EmpresaId", "DataVencimento");
+
+                    b.HasIndex("EmpresaId", "MotoristaId")
+                        .IsUnique()
+                        .HasFilter("\"Tipo\" = 'Cnh'");
+
+                    b.HasIndex("EmpresaId", "VeiculoId")
+                        .IsUnique()
+                        .HasFilter("\"Tipo\" = 'Licenciamento'");
+
+                    b.ToTable("Documento", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Documento_UmDono", "num_nonnulls(\"VeiculoId\", \"MotoristaId\") = 1");
+                        });
                 });
 
             modelBuilder.Entity("Frota360.Domain.Entities.Empresa", b =>
@@ -897,6 +956,29 @@ namespace Frota360.Infrastructure.Migrations
                     b.Navigation("Motorista");
 
                     b.Navigation("Tipo");
+
+                    b.Navigation("Veiculo");
+                });
+
+            modelBuilder.Entity("Frota360.Domain.Entities.Documento", b =>
+                {
+                    b.HasOne("Frota360.Domain.Entities.Empresa", null)
+                        .WithMany()
+                        .HasForeignKey("EmpresaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("Frota360.Domain.Entities.Usuario", "Motorista")
+                        .WithMany()
+                        .HasForeignKey("MotoristaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Frota360.Domain.Entities.Veiculo", "Veiculo")
+                        .WithMany()
+                        .HasForeignKey("VeiculoId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Motorista");
 
                     b.Navigation("Veiculo");
                 });

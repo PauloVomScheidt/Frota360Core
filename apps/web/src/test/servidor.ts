@@ -58,6 +58,7 @@ export const handlersPadrao = [
   http.get(`${API}/manutencao/resumo`, () => HttpResponse.json(envelope({ atrasadas: 0, vencendo: 0, urgentes: [] }))),
   http.get(`${API}/manutencao/ultima`, () => HttpResponse.json(envelope(null))),
   http.get(`${API}/manutencao`, () => HttpResponse.json(envelope(paginado([])))),
+  http.get(`${API}/documento/resumo`, () => HttpResponse.json(envelope({ vencidos: 0, vencendo: 0, urgentes: [] }))),
   http.get(`${API}/tipodespesa`, listarCatalogo(catalogoPadrao.tiposDespesa)),
 ]
 

@@ -59,6 +59,7 @@ export function VeiculosPage() {
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
       // O odômetro editado muda `atrasada` e `kmRestantes` das manutenções do veículo.
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
+      queryClient.invalidateQueries({ queryKey: ['documentos'] })
     },
     onError: (error) =>
       setErros(
@@ -85,6 +86,7 @@ export function VeiculosPage() {
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
       // As pendentes do veículo inativo saem da fila, e voltam com ele.
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
+      queryClient.invalidateQueries({ queryKey: ['documentos'] })
     },
     onError: (error) => setErroLinha(mensagensDeErro(error, 'Não foi possível alterar a situação do veículo.')),
   })
@@ -97,6 +99,7 @@ export function VeiculosPage() {
       if (editando?.id === id) fecharForm()
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
+      queryClient.invalidateQueries({ queryKey: ['documentos'] })
       // A lista de rotas mostra a placa do veículo.
       queryClient.invalidateQueries({ queryKey: ['rotas'] })
     },

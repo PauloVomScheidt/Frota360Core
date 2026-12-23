@@ -20,6 +20,7 @@ const TELAS: Record<string, Role[]> = {
   '/rotas': ['Admin', 'Supervisor', 'Operador'],
   '/manutencoes': ['Admin', 'Supervisor', 'Operador', 'Motorista'],
   '/abastecimentos': ['Admin', 'Supervisor', 'Operador', 'Motorista'],
+  '/documentos': ['Admin', 'Supervisor', 'Operador'],
   '/despesas': ['Admin', 'Supervisor', 'Operador'],
   '/custos': ['Admin', 'Supervisor', 'Operador'],
   '/minhas-rotas': ['Motorista'],
@@ -118,11 +119,21 @@ describe('AppLayout — pendências, lançar e tema', () => {
     expect(await menu().findByTitle('5 atrasadas ou vencendo')).toHaveTextContent('5')
   })
 
-  it('o motorista não pede o resumo, que lhe responde 403, nem vê "Lançar"', () => {
+  it('o contador de Documentos soma vencidos e vencendo, e some sem pendência', async () => {
+    capturar('get', '/manutencao/resumo', responderJson({ atrasadas: 0, vencendo: 0, urgentes: [] }))
+    capturar('get', '/documento/resumo', responderJson({ vencidos: 1, vencendo: 3, urgentes: [] }))
+    layout('Operador')
+    expect(await menu().findByTitle('4 vencidos ou vencendo')).toHaveTextContent('4')
+    expect(menu().queryByTitle(/atrasadas/)).not.toBeInTheDocument()
+  })
+
+  it('o motorista não pede os resumos, que lhe respondem 403, nem vê "Lançar"', () => {
     const resumo = capturar('get', '/manutencao/resumo', responderErro(403, ['Sem permissão.']))
+    const documentos = capturar('get', '/documento/resumo', responderErro(403, ['Sem permissão.']))
     layout('Motorista')
     expect(screen.queryByRole('button', { name: 'Lançar' })).not.toBeInTheDocument()
     expect(resumo).toHaveLength(0)
+    expect(documentos).toHaveLength(0)
   })
 
   it.each<[Role, string[]]>([

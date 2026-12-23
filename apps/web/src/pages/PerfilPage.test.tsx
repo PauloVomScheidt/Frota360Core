@@ -46,6 +46,15 @@ describe('PerfilPage — leitura', () => {
     expect(screen.queryByLabelText(/E-mail/)).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['2020-03-31T00:00:00', /^CNH: venceu em 31\/03\/2020/],
+    ['2090-03-31T00:00:00', /^CNH: válida até 31\/03\/2090/],
+  ])('a validade da própria CNH (%s) é só leitura', async (validadeCnh, texto) => {
+    montar({ ...PERFIL, validadeCnh })
+    expect(await screen.findByText(porTextoCompleto(texto))).toBeInTheDocument()
+    expect(screen.queryByLabelText(/CNH/)).not.toBeInTheDocument()
+  })
+
   it('falha ao carregar o perfil aparece na tela', async () => {
     tokenStorage.setSession(fabricarSessao({ role: 'Operador' }))
     capturar('get', '/usuario/perfil', responderErro(500, ['Erro interno.']))

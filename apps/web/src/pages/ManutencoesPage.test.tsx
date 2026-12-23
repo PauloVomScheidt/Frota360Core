@@ -64,6 +64,26 @@ const doHistorico = (lista: { params: Record<string, string> }[]) => lista.filte
 
 afterEach(() => vi.useRealTimers())
 
+describe('ManutencoesPage — lote', () => {
+  it.each<[Role, boolean]>([
+    ['Admin', true],
+    ['Supervisor', true],
+    ['Operador', false],
+    ['Motorista', false],
+  ])('%s vê "Lançar em lote": %s', async (papel, ve) => {
+    const { user } = montar(papel)
+    await linha('Troca de óleo')
+    const botao = screen.queryByRole('button', { name: 'Lançar em lote' })
+    if (!ve) {
+      expect(botao).not.toBeInTheDocument()
+      return
+    }
+    await waitFor(() => expect(botao).toBeEnabled())
+    await user.click(botao!)
+    expect(screen.getByRole('dialog', { name: 'Lançar em lote' })).toBeInTheDocument()
+  })
+})
+
 describe('ManutencoesPage — situação', () => {
   it.each([
     ['Troca de óleo', '1.320 km em atraso'],

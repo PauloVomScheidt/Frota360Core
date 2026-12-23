@@ -25,6 +25,8 @@ erDiagram
     VEICULO ||--o{ DESPESA : "recebe"
     TIPO_DESPESA ||--o{ DESPESA : "classifica"
     USUARIO |o--o{ DESPESA : "responsável (opcional)"
+    VEICULO |o--o{ DOCUMENTO : "do veículo"
+    USUARIO |o--o{ DOCUMENTO : "ou do motorista"
 
     EMPRESA {
         int Id PK
@@ -145,6 +147,15 @@ erDiagram
         int MotoristaId FK "opcional"
         decimal Valor
         date DataDespesa
+        date DataOcorrencia "opcional, com hora"
+    }
+    DOCUMENTO {
+        int Id PK
+        string Tipo "Licenciamento, Seguro, Cnh ou Outro"
+        int VeiculoId FK "um dos dois"
+        int MotoristaId FK "um dos dois"
+        string Descricao "opcional"
+        date DataVencimento
     }
     TIPO_DESPESA {
         int Id PK
@@ -182,6 +193,7 @@ erDiagram
 | `Abastecimento` | Apontamento fiscal de combustível. Separa **o dono do gasto** (`MotoristaId`) de **quem lançou** (`UsuarioId`). |
 | `TipoCombustivel` / `Posto` | Catálogos do abastecimento. |
 | `TipoDespesa` / `Despesa` | Custos avulsos (pedágio, multa, IPVA, seguro). |
+| `Documento` | Vencimento de um documento, de um veículo ou de um motorista. |
 | `LogAuditoria` | Trilha somente-inclusão de toda escrita. Nome, e-mail e papel do autor ficam copiados na linha, para o histórico não mudar de sentido se a pessoa for renomeada. |
 | `EnvioResumoSemanal` | Uma linha por usuário e semana, gravada antes do envio do resumo por e-mail. Impede que ele saia duas vezes ([ADR-016](ADR-016-Resumo-semanal-por-email)). |
 
@@ -209,6 +221,7 @@ O contrário também acontece: `Rota.KmPercorrido` **é** gravado, porque é fat
 | `Convite` | Único em `TokenHash` | RN20 |
 | `Rota` | Único em `(EmpresaId, CodigoVeiculo)` e em `(EmpresaId, CodigoMotorista)` enquanto a rota está aberta | RN22 |
 | `EnvioResumoSemanal` | Único em `(UsuarioId, Semana)` | RN25 |
+| `Documento` | Único por veículo no licenciamento e por motorista na CNH; exige exatamente um dono | RN27 |
 | Catálogos (`TipoManutencao`, `TipoDespesa`, `TipoCombustivel`, `Posto`) | Único em `(EmpresaId, Nome)` | — |
 | `Rota`, `Manutencao`, `Abastecimento`, `Despesa` | Chaves estrangeiras `Restrict` para veículo e usuário | RN08 — histórico não some em cascata |
 | `Abastecimento.RotaId` | Chave estrangeira `SetNull` | Excluir a rota não apaga o gasto |

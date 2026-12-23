@@ -18,6 +18,7 @@ import { useSession } from '../auth/useSession'
 import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
 import { BotaoExportar } from '../components/BotaoExportar'
 import { CampoMoeda } from '../components/CampoMoeda'
+import { IdentificarCondutor, type MultaIdentificada } from '../components/IdentificarCondutor'
 import { OpcoesDeVeiculo } from '../components/OpcoesDeVeiculo'
 import {
   ConfirmDialog,
@@ -31,7 +32,15 @@ import {
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { useExportacao } from '../lib/exportacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
-import { formatDate, formatMoeda, hojeInputDate, paraInputDate } from '../lib/format'
+import {
+  agoraInputDataHora,
+  formatDate,
+  formatMoeda,
+  formatMomento,
+  hojeInputDate,
+  paraInputDataHora,
+  paraInputDate,
+} from '../lib/format'
 import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
 
 const mutedText = 'var(--color-text-muted)'
@@ -42,10 +51,18 @@ const FORM_VAZIO = {
   motoristaId: '',
   valor: '',
   dataDespesa: '',
+  dataOcorrencia: '',
   observacao: '',
 }
 
 type FormDespesa = typeof FORM_VAZIO
+
+const exigeMotoristaNoTipo = (tipos: TipoDespesaResponse[], tipoDespesaId: string) =>
+  tipos.find((t) => String(t.id) === tipoDespesaId)?.exigeMotorista ?? false
+
+/** Só a despesa que tem responsável tem um momento a registrar; a já gravada continua editável. */
+const pedeOcorrencia = (tipos: TipoDespesaResponse[], form: FormDespesa, editando: DespesaResponse | null) =>
+  exigeMotoristaNoTipo(tipos, form.tipoDespesaId) || editando?.dataOcorrencia != null
 
 function DespesaFormulario({
   editando,
@@ -70,7 +87,7 @@ function DespesaFormulario({
   tipos: TipoDespesaResponse[]
   motoristas: MotoristaResponse[]
 }) {
-  const exigeMotorista = tipos.find((t) => String(t.id) === form.tipoDespesaId)?.exigeMotorista ?? false
+  const exigeMotorista = exigeMotoristaNoTipo(tipos, form.tipoDespesaId)
 
   return (
     <FormDialog
@@ -169,6 +186,20 @@ function DespesaFormulario({
             onChange={(e) => onFormChange({ ...form, dataDespesa: e.target.value })}
           />
         </div>
+
+        {pedeOcorrencia(tipos, form, editando) && (
+          <div className="field">
+            <label htmlFor="dataOcorrencia">Data e hora da infração (opcional)</label>
+            <input
+              id="dataOcorrencia"
+              className="input"
+              type="datetime-local"
+              max={agoraInputDataHora()}
+              value={form.dataOcorrencia}
+              onChange={(e) => onFormChange({ ...form, dataOcorrencia: e.target.value })}
+            />
+          </div>
+        )}
 
         <div className="field campo-largo">
           <label htmlFor="observacaoDespesa">Observação (opcional)</label>
@@ -287,6 +318,7 @@ export function DespesasPage() {
   const podeExcluir = pode.excluir(user?.role)
 
   const [aberto, setAberto] = useState(false)
+  const [identificando, setIdentificando] = useState(false)
   const [editando, setEditando] = useState<DespesaResponse | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
   const [erros, setErros] = useState<string[]>([])
@@ -354,6 +386,7 @@ export function DespesasPage() {
         motoristaId: form.motoristaId === '' ? null : Number(form.motoristaId),
         valor: Number(form.valor),
         dataDespesa: form.dataDespesa,
+        dataOcorrencia: (pedeOcorrencia(tipos, form, editando) && form.dataOcorrencia) || null,
         observacao: form.observacao.trim() === '' ? null : form.observacao.trim(),
       }
       // Diferente do abastecimento, a correção alcança todos os campos.
@@ -396,6 +429,20 @@ export function DespesasPage() {
     setAberto(true)
   }
 
+  function lancarMulta(multa: MultaIdentificada) {
+    const comResponsavel = tipos.filter((t) => t.exigeMotorista)
+    setIdentificando(false)
+    setEditando(null)
+    setForm({
+      ...FORM_VAZIO,
+      ...multa,
+      tipoDespesaId: comResponsavel.length === 1 ? String(comResponsavel[0].id) : '',
+      dataDespesa: hojeInputDate(),
+    })
+    setErros([])
+    setAberto(true)
+  }
+
   function abrirEdicao(despesa: DespesaResponse) {
     setEditando(despesa)
     setForm({
@@ -404,6 +451,7 @@ export function DespesasPage() {
       motoristaId: despesa.motoristaId == null ? '' : String(despesa.motoristaId),
       valor: String(despesa.valor),
       dataDespesa: paraInputDate(despesa.dataDespesa),
+      dataOcorrencia: paraInputDataHora(despesa.dataOcorrencia),
       observacao: despesa.observacao ?? '',
     })
     setErros([])
@@ -452,6 +500,11 @@ export function DespesasPage() {
           <>
             <BotaoExportar exportacao={exportacao} />
             {podeLancar && (
+              <button type="button" className="btn btn-secondary" onClick={() => setIdentificando(true)}>
+                Identificar condutor
+              </button>
+            )}
+            {podeLancar && (
               <button
                 type="button"
                 className="btn btn-primary"
@@ -471,6 +524,15 @@ export function DespesasPage() {
         <p className="aviso">
           Nenhum tipo de despesa ativo — cadastre um em "Tipos de despesa" antes de lançar.
         </p>
+      )}
+
+      {identificando && (
+        <IdentificarCondutor
+          veiculos={veiculosQuery.data ?? []}
+          motoristas={motoristasQuery.data ?? []}
+          onLancarMulta={semTipos ? undefined : lancarMulta}
+          onFechar={() => setIdentificando(false)}
+        />
       )}
 
       {aberto && podeLancar && (editando || !semTipos) && (
@@ -552,7 +614,14 @@ export function DespesasPage() {
                     {d.veiculoNome}
                   </div>
                 </td>
-                <td>{d.tipoDespesaNome}</td>
+                <td>
+                  {d.tipoDespesaNome}
+                  {d.dataOcorrencia && (
+                    <div className="text-sm" style={{ color: mutedText }}>
+                      infração em {formatMomento(d.dataOcorrencia)}
+                    </div>
+                  )}
+                </td>
                 <td>{d.motoristaNome ?? '—'}</td>
                 <td className="font-semibold">{formatMoeda(d.valor)}</td>
                 <td style={{ color: mutedText }}>{d.observacao || '—'}</td>

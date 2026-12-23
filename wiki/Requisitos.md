@@ -54,7 +54,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | :---- | :---- | :---- |
 | RF15 | Abertura de rota com motorista, veículo, odômetro inicial e endereços | ✅ |
 | RF16 | Cálculo de distância, duração e traçado, exibido em mapa | ✅ |
-| RF17 | Encerramento com odômetro final e data de fim opcional | ✅ |
+| RF17 | Encerramento com odômetro final e data e hora de fim opcionais | ✅ |
 | RF18 | Gestão lista, filtra, corrige e remove rotas | ✅ |
 | RF19 | Motorista abre, consulta e encerra apenas as próprias rotas | ✅ |
 
@@ -67,7 +67,9 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RF22 | Conclusão com quilometragem, data e custo, que podem ser corrigidos depois, e com a próxima manutenção já agendada, se o usuário quiser | ✅ |
 | RF23 | Sinalização de manutenções atrasadas e das que vencem em até 500 km | ✅ |
 | RF24 | Motorista consulta as manutenções sem ver o custo | ✅ |
-| RF36 | Resumo semanal por e-mail das manutenções atrasadas e vencendo, para Admin e Supervisor, que podem desligá-lo no perfil | ✅ |
+| RF36 | Resumo semanal por e-mail das manutenções e dos documentos vencidos ou perto de vencer, para Admin e Supervisor, que podem desligá-lo no perfil | ✅ |
+| RF38 | Controle do vencimento de licenciamento, seguro, CNH e outros documentos, com aviso 30 dias antes | ✅ |
+| RF39 | Lançamento da mesma manutenção em vários veículos de uma vez, a fazer ou já feita, com a nota dividida entre eles | ✅ |
 
 ### Abastecimento e despesas
 
@@ -77,6 +79,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RF26 | Catálogos de tipos de combustível e de postos credenciados | ✅ |
 | RF27 | Estimativa de consumo (km/l) a partir dos abastecimentos do veículo | ✅ |
 | RF28 | Lançamento de despesas avulsas por veículo, com motorista opcional ou obrigatório conforme o tipo, e catálogo de tipos de despesa | ✅ |
+| RF37 | Identificação de quem estava com o veículo numa data e hora, para indicar o condutor de uma multa | ✅ |
 
 ### Indicadores e auditoria
 
@@ -131,9 +134,9 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN03 | CPF único por empresa; opcional, e vários vazios não colidem | Índice único filtrado `(EmpresaId, CPF)` + `ExisteCpfNaEmpresaAsync` |
 | RN04 | E-mail único em todo o sistema, sem distinção de maiúsculas | Índice único em `Usuario.Email` + `EmailNormalizado` |
 | RN05 | Quilometragem do veículo não pode ser negativa | `CreateVeiculoValidator`/`UpdateVeiculoValidator` |
-| RN06 | Data de fim da rota não pode ser anterior à de início | `EncerrarRotaHandler` |
+| RN06 | Data de fim da rota não pode ser anterior à de início | `RegrasDeRota`, no encerramento e na edição |
 | RN07 | Rota referencia motorista e veículo existentes **na mesma empresa** | `Create`/`UpdateRotaHandler` resolvem os ids pela empresa do token |
-| RN08 | Veículo com rota, abastecimento, despesa ou manutenção não é excluído; usuário só é desativado; catálogo em uso é inativado | `DeleteVeiculoHandler` + chaves estrangeiras `Restrict` |
+| RN08 | Veículo com rota, abastecimento, despesa, manutenção ou documento não é excluído; usuário só é desativado; catálogo em uso é inativado | `DeleteVeiculoHandler` + chaves estrangeiras `Restrict` |
 | RN09 | Placa no formato Mercosul (ABC1D23) ou antigo (ABC1234), gravada em maiúsculas | Validators de veículo + normalização nos handlers |
 | RN10 | Encerrar a rota calcula o km percorrido e atualiza odômetro, último motorista e data da última viagem | `EncerrarRotaHandler` |
 | RN11 | Motorista com rota aberta só abastece o veículo dessa rota, e o lançamento é vinculado a ela | `CreateAbastecimentoHandler.ResolverRotaAsync` |
@@ -150,7 +153,10 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN22 | Um veículo e um motorista têm, cada um, no máximo uma rota aberta | `RegrasDeRota` + índices únicos parciais em `Rota` |
 | RN23 | Veículo inativo não recebe rota, abastecimento nem manutenção nova, mas aceita despesa; veículo em rota não é inativado | `RegrasDeVeiculo` + `UpdateVeiculoHandler` |
 | RN24 | O intervalo do tipo define o que o agendamento exige: só meses, o prazo; só km, a quilometragem; os dois, ambos; sem intervalo, ao menos um | `VencimentoDaManutencao` |
-| RN25 | O resumo semanal vai a Admin e Supervisor ativos que não o desligaram, uma vez por semana; sem manutenção atrasada ou vencendo, não é enviado | `ResumoSemanalService` + índice único em `EnvioResumoSemanal` |
+| RN25 | O resumo semanal vai a Admin e Supervisor ativos que não o desligaram, uma vez por semana; sem manutenção ou documento vencido ou vencendo, não é enviado | `ResumoSemanalService` + índice único em `EnvioResumoSemanal` |
+| RN26 | O condutor num momento é dado como confirmado só quando uma única rota, com hora registrada, o cobre; sem hora ou com mais de uma rota, todas aparecem como possíveis; sem rota, são mostradas a anterior e a seguinte do veículo | `GetCondutorHandler` + `RegrasDeRota` |
+| RN27 | O documento vale até o dia do vencimento e é avisado a partir de 30 dias antes; o de veículo inativo ou de quem deixou de ser motorista não gera aviso; cada veículo tem um licenciamento e cada motorista, uma CNH | `DocumentoMappings` + índices únicos parciais em `Documento` |
+| RN28 | No lote de manutenções já feitas, o total da nota é dividido em partes iguais e a soma bate com a nota, com os centavos que sobram nos primeiros veículos; o lote é gravado inteiro ou nada é gravado | `RegrasDeLote` + `GravarLoteAsync` |
 
 ## Fora do escopo
 
