@@ -36,7 +36,7 @@ services:
       start_period: 30s
     networks:
       - interna
-    mem_limit: 1g
+    mem_limit: 512m
     logging: &log-rotacionado
       driver: json-file
       options:
@@ -71,7 +71,7 @@ services:
     # SEM `ports:`. O único caminho até a API é o Caddy.
     networks:
       - interna
-    mem_limit: 1g
+    mem_limit: 768m
     logging: *log-rotacionado
 
   caddy:
@@ -95,7 +95,7 @@ services:
       EMAIL_ACME: ${EMAIL_ACME}
     networks:
       - interna
-    mem_limit: 256m
+    mem_limit: 128m
     logging: *log-rotacionado
 
 networks:

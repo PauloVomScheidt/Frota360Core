@@ -25,7 +25,7 @@ A demanda veio da **Opa Bier Joinville**, que relatou perda de controle sobre re
 | API | [api.frota360app.com.br](https://api.frota360app.com.br/health) |
 | Código | [github.com/PauloVomScheidt/Frota360Core](https://github.com/PauloVomScheidt/Frota360Core) |
 | Análise estática | [SonarCloud](https://sonarcloud.io/summary/new_code?id=PauloVomScheidt_Frota360Core) |
-| RFC completo | [docs/RFC_Gerenciador_Frotas.md](https://github.com/PauloVomScheidt/Frota360Core/blob/main/docs/RFC_Gerenciador_Frotas.md) |
+| RFC original (histórico) | [docs/RFC_Gerenciador_Frotas.md](https://github.com/PauloVomScheidt/Frota360Core/blob/main/docs/RFC_Gerenciador_Frotas.md) |
 
 ## Guia desta Wiki
 
@@ -48,8 +48,8 @@ A demanda veio da **Opa Bier Joinville**, que relatou perda de controle sobre re
 | Telas | 22 (5 públicas, 17 internas) |
 | Papéis de acesso | 4 — Admin, Supervisor, Operador, Motorista |
 | Entidades | 13 |
-| Requisitos | 34 funcionais, 20 não funcionais, 20 regras de negócio |
-| Testes | 592 no backend (82% de linhas) · 769 no frontend (93% de linhas) |
+| Requisitos | 34 funcionais, 20 não funcionais, 21 regras de negócio |
+| Testes | Backend e frontend, com cobertura mínima exigida no CI ([Testes e Qualidade](Testes-e-Qualidade)) |
 
 ## Stack
 
@@ -60,4 +60,4 @@ A demanda veio da **Opa Bier Joinville**, que relatou perda de controle sobre re
 
 ---
 
-Autor: Paulo Henrique Scialla Vom Scheidt · Trabalho de Conclusão de Curso, linha Web Apps.
+Autor: Paulo Henrique Scialla Vom Scheidt · O projeto nasceu como Trabalho de Conclusão de Curso, aprovado em 2026.

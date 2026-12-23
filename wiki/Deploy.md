@@ -74,7 +74,7 @@ Sobe exatamente a configuração de produção (mesma rede, sem portas expostas,
 
 ```powershell
 # .env.local com valores descartáveis (modelo em .env.example), contendo ARQUIVO_ENV=.env.local e API_TAG=local
-docker stop pg-frota360     # libera a 5432 e a 80
+docker stop frota360-postgres # libera a 5432 e a 80
 
 docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file .env.local up -d --build
 docker compose -f docker-compose.prod.yml -f docker-compose.local.yml --env-file .env.local logs -f api
@@ -92,7 +92,7 @@ O que conferir:
 | Repetir com `X-Forwarded-For: 1.2.3.4` | O valor forjado é ignorado |
 | Parar o banco e reiniciar a API | A API tenta de novo e se recupera quando o banco volta |
 
-Para desfazer: `... down -v` e `docker start pg-frota360`.
+Para desfazer: `... down -v` e `docker start frota360-postgres`.
 
 ## Configuração de produção
 
@@ -138,9 +138,7 @@ curl -X POST https://api.frota360app.com.br/api/v1/backoffice/empresa \
 
 | Item | Situação |
 | :---- | :---- |
-| Primeiro deploy pelo pipeline e `.env` da instância | Próximo passo |
-| Teste de rollback | Depois do primeiro deploy |
+| Teste de rollback | Fazer um rollback de verdade pelo pipeline |
 | Verificação do domínio no Resend | Pendente |
 | **Backup do PostgreSQL** | Planejado: `pg_dump` diário comprimido para S3 com ciclo de vida, e a restauração testada ao menos uma vez — antes do primeiro dado real do cliente |
-| Monitoramento em produção | Instrumentação pronta; falta a stack do Grafana Cloud, o painel, os alertas e o monitor de `/health` ([Monitoramento](Monitoramento#próxima-etapa)) |
-| Release `v1.0.0` | Tag na `main` que marca a versão entregue |
+| Monitor de disponibilidade | Check externo de `/health` no Grafana Cloud ([Monitoramento](Monitoramento#próxima-etapa)) |

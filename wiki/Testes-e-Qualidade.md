@@ -2,8 +2,7 @@
 
 | | Backend | Frontend |
 | :---- | :---- | :---- |
-| Testes | 592, em três suítes | 769, em 40 arquivos |
-| Cobertura de linhas | **82,0%** | **93,2%** |
+| Organização | Três suítes | Um arquivo de teste ao lado de cada tela ou módulo |
 | Mínimo exigido no CI | 75% | 50% |
 | Ferramentas | xUnit, NSubstitute, Testcontainers, coverlet, ReportGenerator | Vitest, Testing Library, MSW, coverage-v8 |
 
@@ -13,9 +12,9 @@ Análise estática no [SonarCloud](https://sonarcloud.io/summary/new_code?id=Pau
 
 | Suíte | O que testa | Como |
 | :---- | :---- | :---- |
-| `Frota360.Tests` (404) | Handlers, validators, mapeamentos e serviços — as regras de negócio | xUnit + NSubstitute, sem banco; roda em ~1 s |
-| `Frota360.Api.Tests` (139) | Controllers, middlewares, cookies de sessão e a montagem da injeção de dependência | Controller instanciado com dependências substituídas; middleware sobre `DefaultHttpContext` |
-| `Frota360.IntegrationTests` (49) | Repositórios, índices, tipos de coluna, collation, tradução de consultas | PostgreSQL 17 real, descartável, via Testcontainers |
+| `Frota360.Tests` | Handlers, validators, mapeamentos e serviços — as regras de negócio | xUnit + NSubstitute, sem banco; roda em ~1 s |
+| `Frota360.Api.Tests` | Controllers, middlewares, cookies de sessão e a montagem da injeção de dependência | Controller instanciado com dependências substituídas; middleware sobre `DefaultHttpContext` |
+| `Frota360.IntegrationTests` | Repositórios, índices, tipos de coluna, collation, tradução de consultas | PostgreSQL 17 real, descartável, via Testcontainers |
 
 Por que três: a suíte unitária não prova nada sobre o banco (um índice único, a precisão de um `numeric`, a tradução de uma consulta do EF), e a de integração seria lenta demais para testar cada regra. A camada HTTP ganhou suíte própria quando o SonarCloud mostrou que nenhuma das outras a alcançava.
 

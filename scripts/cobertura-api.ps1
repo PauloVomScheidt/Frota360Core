@@ -14,7 +14,7 @@
     Termina com codigo 1 se a cobertura de linhas ficar abaixo de -Minimo.
 
 .PARAMETER Minimo
-    Piso de cobertura de linhas, em %. Padrao 75 (meta da prova de autoria).
+    Piso de cobertura de linhas, em %. Padrao 75.
 
 .PARAMETER Configuracao
     Configuracao do build. Padrao Release, a mesma do CI.

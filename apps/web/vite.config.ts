@@ -32,7 +32,7 @@ export default defineConfig({
       // Sem o include, só entram no cálculo os arquivos que algum teste importa.
       include: ['src/**'],
       exclude: ['src/main.tsx', 'src/api/schema.d.ts', 'src/vite-env.d.ts', 'src/test/**'],
-      // Piso do TCC (linha Web Apps): abaixo disto `npm run test:cov` sai com erro e o job `web` do CI reprova.
+      // Abaixo disto `npm run test:cov` sai com erro e o job `web` do CI reprova.
       thresholds: { lines: 50 },
     },
   },

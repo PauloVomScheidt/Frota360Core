@@ -26,7 +26,7 @@ namespace Frota360.IntegrationTests
     /// <summary>
     /// Sobe um PostgreSQL descartável por execução e aplica as migrations reais.
     ///
-    /// É <b>descartável de propósito</b>: não usa o container `pg-frota360` de
+    /// É <b>descartável de propósito</b>: não usa o container `frota360-postgres` de
     /// desenvolvimento nem a connection string dos appsettings, então rodar os testes nunca
     /// mexe nos dados de quem está desenvolvendo.
     ///

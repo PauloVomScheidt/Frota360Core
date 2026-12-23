@@ -58,7 +58,7 @@ param(
     [string] $EmailAdmin     = 'admin@dev.com',
     [string] $EmailMotorista = 'motorista@dev.com',
     [string] $Senha          = 'SenhaForte123',
-    [string] $Container      = 'pg-frota360',
+    [string] $Container      = 'frota360-postgres',
     [switch] $SomenteConvite,
     [switch] $Recriar
 )
