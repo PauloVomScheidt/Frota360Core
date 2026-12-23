@@ -1,12 +1,15 @@
 import { http, unwrap } from './http'
+import { baixarPlanilha } from './planilha'
 import type {
   ApiResponse,
   ConcluirManutencaoRequest,
+  ExportarManutencoesFiltro,
   ManutencaoFiltro,
   ManutencaoRequest,
   ManutencaoResponse,
   ResultadoPaginado,
   ResumoManutencoes,
+  UltimaManutencao,
 } from './types'
 
 export const manutencoesApi = {
@@ -30,6 +33,13 @@ export const manutencoesApi = {
   /** Só gestão (403 para o motorista). Alimenta o dashboard, o contador do menu e a fila de manutenção. */
   async resumo(): Promise<ResumoManutencoes> {
     const { data } = await http.get<ApiResponse<ResumoManutencoes>>('/manutencao/resumo')
+    return unwrap(data)
+  },
+  /** Só gestão. Base da sugestão do agendamento. */
+  async ultima(veiculoId: number, tipoManutencaoId: number): Promise<UltimaManutencao | null> {
+    const { data } = await http.get<ApiResponse<UltimaManutencao | null>>('/manutencao/ultima', {
+      params: { veiculoId, tipoManutencaoId },
+    })
     return unwrap(data)
   },
   async getById(id: number): Promise<ManutencaoResponse> {
@@ -60,5 +70,10 @@ export const manutencoesApi = {
   },
   async remove(id: number): Promise<void> {
     await http.delete(`/manutencao/${id}`)
+  },
+
+  /** Só gestão. Recorte acima de 10.000 linhas volta 422. */
+  exportar(filtro: ExportarManutencoesFiltro): Promise<void> {
+    return baixarPlanilha('/manutencao', filtro, 'manutencoes')
   },
 }

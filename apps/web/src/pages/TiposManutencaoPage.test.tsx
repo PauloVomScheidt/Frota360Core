@@ -6,7 +6,7 @@ import { renderizar } from '../test/renderizar'
 import { testarCatalogo } from '../test/suiteCatalogo'
 import { TiposManutencaoPage } from './TiposManutencaoPage'
 
-const OLEO = fabricarTipoManutencao({ id: 1, nome: 'Troca de óleo', intervaloKm: 10_000, ativo: true })
+const OLEO = fabricarTipoManutencao({ id: 1, nome: 'Troca de óleo', intervaloKm: 10_000, intervaloMeses: 6, ativo: true })
 const LAVAGEM = fabricarTipoManutencao({ id: 2, nome: 'Lavagem de motor', intervaloKm: null, ativo: false })
 
 testarCatalogo({
@@ -27,17 +27,18 @@ testarCatalogo({
   preencherNovo: async (user, dialogo) => {
     await user.type(within(dialogo).getByLabelText('Nome'), 'Revisão de freios')
     await user.type(within(dialogo).getByLabelText('Intervalo (km, opcional)'), '30000')
+    await user.type(within(dialogo).getByLabelText('Intervalo (meses, opcional)'), '12')
   },
-  corpoNovo: { nome: 'Revisão de freios', intervaloKm: 30_000 },
-  corpoRenomeado: (t) => ({ nome: 'Renomeado', intervaloKm: t.intervaloKm, ativo: true }),
-  corpoInativado: (t) => ({ nome: t.nome, intervaloKm: t.intervaloKm, ativo: false }),
+  corpoNovo: { nome: 'Revisão de freios', intervaloKm: 30_000, intervaloMeses: 12 },
+  corpoRenomeado: (t) => ({ nome: 'Renomeado', intervaloKm: t.intervaloKm, intervaloMeses: t.intervaloMeses ?? null, ativo: true }),
+  corpoInativado: (t) => ({ nome: t.nome, intervaloKm: t.intervaloKm, intervaloMeses: t.intervaloMeses ?? null, ativo: false }),
 })
 
 describe('Tipos de manutenção — intervalo', () => {
   it('mostra o intervalo formatado, e "—" quando não há', async () => {
     capturar('get', '/tipomanutencao', responderJson([OLEO, LAVAGEM]))
     renderizar(<TiposManutencaoPage />, { papel: 'Admin' })
-    expect(within(await screen.findByRole('row', { name: /Troca de óleo/ })).getAllByRole('cell')[1]).toHaveTextContent('10.000 km')
+    expect(within(await screen.findByRole('row', { name: /Troca de óleo/ })).getAllByRole('cell')[1]).toHaveTextContent('10.000 km ou 6 meses')
     expect(within(screen.getByRole('row', { name: /Lavagem de motor/ })).getAllByRole('cell')[1]).toHaveTextContent('—')
   })
 
@@ -51,6 +52,6 @@ describe('Tipos de manutenção — intervalo', () => {
     await user.click(within(dialogo).getByRole('button', { name: 'Cadastrar' }))
 
     await waitFor(() => expect(criar).toHaveLength(1))
-    expect(criar[0].corpo).toEqual({ nome: 'Alinhamento', intervaloKm: null })
+    expect(criar[0].corpo).toEqual({ nome: 'Alinhamento', intervaloKm: null, intervaloMeses: null })
   })
 })

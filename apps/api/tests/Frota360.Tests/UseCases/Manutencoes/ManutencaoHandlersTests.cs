@@ -9,6 +9,7 @@ using Frota360.Application.UseCases.Manutencoes.Commands.UpdateManutencao;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetResumoManutencoes;
 using Frota360.Application.UseCases.Manutencoes.Queries.GetManutencaoById;
+using Frota360.Application.UseCases.Manutencoes.Queries.GetUltimaManutencao;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Enums;
@@ -262,6 +263,89 @@ namespace Frota360.Tests.UseCases.Manutencoes
 
             Assert.Null(resposta);
             await _repository.DidNotReceive().UpdateAsync(Arg.Any<Manutencao>());
+        }
+
+        private static ConcluirManutencaoRequest ConclusaoComProxima(int kmProxima = 71_230) => new()
+        {
+            QuilometragemRealizada = 61_230,
+            DataRealizacao = new DateTime(2026, 3, 12),
+            Proxima = new ProximaManutencaoRequest { QuilometragemPrevista = kmProxima, DataPrevista = new DateTime(2026, 9, 12) }
+        };
+
+        [Fact]
+        public async Task Concluir_ComProxima_DeveGravarAsDuasJuntasEAuditarCadaUma()
+        {
+            _repository.GetByIdAsync(5, 1).Returns(NovaManutencao(5));
+            _repository.ConcluirEAgendarAsync(Arg.Any<Manutencao>(), Arg.Any<Manutencao>()).Returns(ci =>
+            {
+                ci.ArgAt<Manutencao>(1).Id = 6;
+                return ci.ArgAt<Manutencao>(0);
+            });
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+
+            var resposta = await ConcluirHandler().HandleAsync(new ConcluirManutencaoCommand(5, ConclusaoComProxima()));
+
+            Assert.Equal("Realizada", resposta!.Status);
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Manutencao>());
+            await _repository.Received(1).ConcluirEAgendarAsync(
+                Arg.Is<Manutencao>(m => m.Id == 5 && m.Status == StatusManutencao.Realizada),
+                Arg.Is<Manutencao>(m => m.EmpresaId == 1 && m.VeiculoId == 1 && m.TipoManutencaoId == 1
+                    && m.Status == StatusManutencao.Pendente
+                    && m.QuilometragemPrevista == 71_230 && m.DataPrevista == new DateTime(2026, 9, 12)));
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Concluiu, 5,
+                Arg.Any<string>(), Arg.Any<IEnumerable<AlteracaoCampo>?>());
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Criou, 6,
+                Arg.Any<string>(), Arg.Any<IEnumerable<AlteracaoCampo>?>());
+        }
+
+        [Theory]
+        [InlineData("duplicada")]
+        [InlineData("tipo inativo")]
+        [InlineData("veículo inativo")]
+        public async Task Concluir_QuandoAProximaNaoPodeSerAgendada_NaoDeveConcluir(string motivo)
+        {
+            var pendente = NovaManutencao(5);
+            pendente.Tipo!.Ativo = motivo != "tipo inativo";
+            pendente.Veiculo!.Ativo = motivo != "veículo inativo";
+            _repository.GetByIdAsync(5, 1).Returns(pendente);
+            _repository.ExisteDuplicadaAsync(1, 1, 1, 71_230, 5).Returns(motivo == "duplicada");
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                ConcluirHandler().HandleAsync(new ConcluirManutencaoCommand(5, ConclusaoComProxima())));
+
+            Assert.Equal(StatusManutencao.Pendente, pendente.Status);
+            await _repository.DidNotReceive().ConcluirEAgendarAsync(Arg.Any<Manutencao>(), Arg.Any<Manutencao>());
+            await _veiculoRepository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
+        }
+
+        [Fact]
+        public async Task Create_ComVeiculoInativo_DeveRecusar()
+        {
+            var inativo = NovoVeiculo();
+            inativo.Ativo = false;
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(inativo);
+            _tipoRepository.GetByIdAsync(1, 1).Returns(NovoTipo());
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => CreateHandler().HandleAsync(new CreateManutencaoCommand(
+                new CreateManutencaoRequest { VeiculoId = 1, TipoManutencaoId = 1, QuilometragemPrevista = 60_000 })));
+
+            await _repository.DidNotReceive().AddAsync(Arg.Any<Manutencao>());
+        }
+
+        [Fact]
+        public async Task GetUltima_DeveEscoparNaEmpresaEDevolverKmEData()
+        {
+            var feita = NovaManutencao(5);
+            feita.QuilometragemRealizada = 10_300;
+            feita.DataRealizacao = new DateTime(2026, 3, 12);
+            _repository.GetUltimaRealizadaAsync(1, 3, 4).Returns(feita);
+            var handler = new GetUltimaManutencaoHandler(_repository, _currentUser);
+
+            var ultima = await handler.HandleAsync(new GetUltimaManutencaoQuery(3, 4));
+
+            Assert.Equal(10_300, ultima!.QuilometragemRealizada);
+            Assert.Equal(new DateTime(2026, 3, 12), ultima.DataRealizacao);
+            Assert.Null(await handler.HandleAsync(new GetUltimaManutencaoQuery(3, 99)));
         }
 
         private CorrigirConclusaoHandler CorrigirHandler() =>

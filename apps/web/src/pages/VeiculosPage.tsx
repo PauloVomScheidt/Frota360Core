@@ -5,7 +5,7 @@ import { mensagensDeErro } from '../api/errors'
 import type { VeiculoRequest, VeiculoResponse } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
-import { AppLayout, PageHeader } from '../components/AppLayout'
+import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
 import { Bloco, FiltroPilulas, QuantoFalta } from '../components/Blocos'
 import {
   ConfirmDialog,
@@ -23,7 +23,12 @@ const mutedText = 'var(--color-text-muted)'
 
 const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', quilometragem: '' }
 
-type FiltroDeSituacao = 'todos' | 'emRota' | 'disponiveis'
+type FiltroDeSituacao = 'ativos' | 'emRota' | 'disponiveis' | 'inativos'
+
+function situacaoDoVeiculo(v: VeiculoResponse) {
+  if (!v.ativo) return { rotulo: 'Inativo', classe: 'tag tag-neutral' }
+  return v.emRota ? { rotulo: 'Em rota', classe: 'tag tag-accent' } : { rotulo: 'Disponível', classe: 'tag tag-success' }
+}
 
 export function VeiculosPage() {
   const queryClient = useQueryClient()
@@ -31,11 +36,12 @@ export function VeiculosPage() {
   const podeCadastrar = pode.editarCadastros(user?.role)
   const podeExcluir = pode.excluir(user?.role)
 
-  const [situacao, setSituacao] = useState<FiltroDeSituacao>('todos')
+  const [situacao, setSituacao] = useState<FiltroDeSituacao>('ativos')
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<VeiculoResponse | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
   const [erros, setErros] = useState<string[]>([])
+  const [erroLinha, setErroLinha] = useState<string[]>([])
   const [paraExcluir, setParaExcluir] = useState<VeiculoResponse | null>(null)
   const [errosExclusao, setErrosExclusao] = useState<string[]>([])
 
@@ -44,8 +50,10 @@ export function VeiculosPage() {
 
   // Cadastro e edição compartilham o mesmo formulário: o id decide o verbo HTTP.
   const salvarMutation = useMutation({
-    mutationFn: ({ id, body }: { id: number | null; body: VeiculoRequest }) =>
-      id === null ? veiculosApi.create(body) : veiculosApi.update(id, body),
+    mutationFn: ({ veiculo, body }: { veiculo: VeiculoResponse | null; body: VeiculoRequest }) =>
+      veiculo === null
+        ? veiculosApi.create(body)
+        : veiculosApi.update(veiculo.id, { ...body, ativo: veiculo.ativo }),
     onSuccess: () => {
       fecharForm()
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
@@ -59,6 +67,26 @@ export function VeiculosPage() {
           editando ? 'Não foi possível salvar as alterações.' : 'Não foi possível cadastrar o veículo.',
         ),
       ),
+  })
+
+  const alternarAtivoMutation = useMutation({
+    mutationFn: (v: VeiculoResponse) =>
+      veiculosApi.update(v.id, {
+        nomeVeiculo: v.nomeVeiculo,
+        marcaVeiculo: v.marcaVeiculo,
+        placa: v.placa,
+        quilometragem: v.quilometragem,
+        ultimoMotorista: v.ultimoMotorista ?? null,
+        dataUltimaViagem: v.dataUltimaViagem ?? null,
+        ativo: !v.ativo,
+      }),
+    onSuccess: () => {
+      setErroLinha([])
+      queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      // As pendentes do veículo inativo saem da fila, e voltam com ele.
+      queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
+    },
+    onError: (error) => setErroLinha(mensagensDeErro(error, 'Não foi possível alterar a situação do veículo.')),
   })
 
   const excluirMutation = useMutation({
@@ -78,7 +106,7 @@ export function VeiculosPage() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
     salvarMutation.mutate({
-      id: editando?.id ?? null,
+      veiculo: editando,
       body: {
         nomeVeiculo: form.nomeVeiculo,
         marcaVeiculo: form.marcaVeiculo,
@@ -119,13 +147,18 @@ export function VeiculosPage() {
   }
 
   const veiculos = veiculosQuery.data ?? []
-  const emRota = veiculos.filter((v) => v.emRota)
-  const filtrados =
-    situacao === 'emRota' ? emRota : situacao === 'disponiveis' ? veiculos.filter((v) => !v.emRota) : veiculos
+  const ativos = veiculos.filter((v) => v.ativo)
+  const porSituacao: Record<FiltroDeSituacao, VeiculoResponse[]> = {
+    ativos,
+    emRota: ativos.filter((v) => v.emRota),
+    disponiveis: ativos.filter((v) => !v.emRota),
+    inativos: veiculos.filter((v) => !v.ativo),
+  }
+  const filtrados = porSituacao[situacao]
   const p = usePaginacao(filtrados)
   // A fila já vem da mais urgente para a menos: a primeira de cada veículo é a próxima dele.
   const proximaPorVeiculo = new Map(fila.itens.toReversed().map((m) => [m.veiculoId, m]))
-  const contagem = (valor: number) => (veiculosQuery.isSuccess ? valor : undefined)
+  const contagem = (filtro: FiltroDeSituacao) => (veiculosQuery.isSuccess ? porSituacao[filtro].length : undefined)
   const mostrarAcoes = podeCadastrar || podeExcluir
   const colunas = mostrarAcoes ? 8 : 7
 
@@ -219,6 +252,8 @@ export function VeiculosPage() {
         </FormDialog>
       )}
 
+      <ErrorList mensagens={erroLinha} />
+
       <Bloco
         titulo="Frota cadastrada"
         acoes={
@@ -227,9 +262,10 @@ export function VeiculosPage() {
             valor={situacao}
             onMudar={setSituacao}
             opcoes={[
-              { valor: 'todos', rotulo: 'Todos', quantidade: contagem(veiculos.length) },
-              { valor: 'emRota', rotulo: 'Em rota', quantidade: contagem(emRota.length) },
-              { valor: 'disponiveis', rotulo: 'Disponíveis', quantidade: contagem(veiculos.length - emRota.length) },
+              { valor: 'ativos', rotulo: 'Ativos', quantidade: contagem('ativos') },
+              { valor: 'emRota', rotulo: 'Em rota', quantidade: contagem('emRota') },
+              { valor: 'disponiveis', rotulo: 'Disponíveis', quantidade: contagem('disponiveis') },
+              { valor: 'inativos', rotulo: 'Inativos', quantidade: contagem('inativos') },
             ]}
           />
         }
@@ -245,7 +281,7 @@ export function VeiculosPage() {
                 <th>Próxima manutenção</th>
                 <th>Último motorista</th>
                 <th>Cadastrado em</th>
-                {mostrarAcoes && <th style={{ textAlign: 'right' }}>Ações</th>}
+                {mostrarAcoes && <th className="coluna-fixa" style={{ textAlign: 'right' }}>Ações</th>}
               </tr>
             </thead>
             <tbody>
@@ -260,8 +296,9 @@ export function VeiculosPage() {
               />
               {p.itensDaPagina.map((v) => {
                 const proxima = proximaPorVeiculo.get(v.id)
+                const { rotulo, classe } = situacaoDoVeiculo(v)
                 return (
-                  <tr key={v.id}>
+                  <tr key={v.id} style={{ opacity: v.ativo ? 1 : 0.6 }}>
                     <td>
                       <div className="font-semibold">{v.nomeVeiculo}</div>
                       <div style={{ color: mutedText }}>{v.marcaVeiculo}</div>
@@ -270,9 +307,7 @@ export function VeiculosPage() {
                     <td>
                       {/* `emRota` vem derivado da API: a lista de rotas é fechada para o
                           motorista, que enxerga esta tela — cruzar aqui daria 403 para ele. */}
-                      <span className={v.emRota ? 'tag tag-accent' : 'tag tag-success'}>
-                        {v.emRota ? 'Em rota' : 'Disponível'}
-                      </span>
+                      <span className={classe}>{rotulo}</span>
                     </td>
                     <td className="whitespace-nowrap">{formatKm(v.quilometragem)}</td>
                     <td>
@@ -280,26 +315,38 @@ export function VeiculosPage() {
                         <QuantoFalta manutencao={proxima} intervaloKm={fila.intervaloKm(proxima)} />
                       ) : (
                         <span style={{ color: mutedText }}>
-                          {fila.pendentesQuery.isSuccess && !fila.incompleta ? 'Nada agendado' : '—'}
+                          {v.ativo && fila.pendentesQuery.isSuccess && !fila.incompleta ? 'Nada agendado' : '—'}
                         </span>
                       )}
                     </td>
                     <td>{v.ultimoMotorista || '—'}</td>
                     <td>{formatDate(v.dataInclusao)}</td>
                     {mostrarAcoes && (
-                      <td>
-                        <RowActions
-                          descricao={`o veículo ${v.placa}`}
-                          onEditar={podeCadastrar ? () => abrirEdicao(v) : undefined}
-                          onExcluir={
-                            podeExcluir
-                              ? () => {
-                                  setErrosExclusao([])
-                                  setParaExcluir(v)
-                                }
-                              : undefined
-                          }
-                        />
+                      <td className="coluna-fixa">
+                        <div className="flex items-center justify-end gap-1">
+                          {podeCadastrar && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-p"
+                              onClick={() => alternarAtivoMutation.mutate(v)}
+                              disabled={alternarAtivoMutation.isPending}
+                            >
+                              {v.ativo ? 'Inativar' : 'Ativar'}
+                            </button>
+                          )}
+                          <RowActions
+                            descricao={`o veículo ${v.placa}`}
+                            onEditar={podeCadastrar ? () => abrirEdicao(v) : undefined}
+                            onExcluir={
+                              podeExcluir
+                                ? () => {
+                                    setErrosExclusao([])
+                                    setParaExcluir(v)
+                                  }
+                                : undefined
+                            }
+                          />
+                        </div>
                       </td>
                     )}
                   </tr>

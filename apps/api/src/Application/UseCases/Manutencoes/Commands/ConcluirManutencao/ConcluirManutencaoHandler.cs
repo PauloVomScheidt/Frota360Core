@@ -1,8 +1,11 @@
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.Common;
+using Frota360.Application.DTOs.Manutencao.Request;
 using Frota360.Application.DTOs.Manutencao.Response;
 using Frota360.Application.Interfaces;
+using Frota360.Application.UseCases.Veiculos;
 using Frota360.Domain.Common;
+using Frota360.Domain.Entities;
 using Frota360.Domain.Enums;
 using Frota360.Domain.Interfaces.Repositories;
 using Microsoft.Extensions.Logging;
@@ -40,6 +43,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                         $"Manutenção {command.Id} já está {manutencao.Status.ToString().ToLowerInvariant()}.");
 
                 var request = command.Data;
+                var proxima = request.Proxima is null ? null : await MontarProximaAsync(manutencao, request.Proxima);
 
                 manutencao.Status = StatusManutencao.Realizada;
                 manutencao.QuilometragemRealizada = request.QuilometragemRealizada;
@@ -49,7 +53,9 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                 if (!string.IsNullOrWhiteSpace(request.Observacao))
                     manutencao.Observacao = request.Observacao;
 
-                var concluida = await repository.UpdateAsync(manutencao);
+                var concluida = proxima is null
+                    ? await repository.UpdateAsync(manutencao)
+                    : await repository.ConcluirEAgendarAsync(manutencao, proxima);
 
                 var (placa, odometroAnterior) =
                     await OdometroPelaManutencao.AvancarAsync(
@@ -71,6 +77,10 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                     $"Concluiu a manutenção #{concluida.Id} ({concluida.Tipo?.Nome}, veículo {placa}) aos {concluida.QuilometragemRealizada} km",
                     alteracoes);
 
+                if (proxima is not null)
+                    await auditoria.RegistrarAsync(EntidadesAuditadas.Manutencao, AcoesAuditoria.Criou, proxima.Id,
+                        $"Agendou {concluida.Tipo?.Nome} para o veículo {placa} aos {proxima.QuilometragemPrevista} km, ao concluir a manutenção #{concluida.Id}");
+
                 return concluida.ToResponse();
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
@@ -78,6 +88,33 @@ namespace Frota360.Application.UseCases.Manutencoes.Commands.ConcluirManutencao
                 LogErroAoConcluirManutencaoId(logger, ex, command.Id);
                 throw;
             }
+        }
+
+        /// <summary>As recusas vêm antes de a conclusão ser gravada, para o usuário corrigir ou desistir da próxima.</summary>
+        private async Task<Manutencao> MontarProximaAsync(Manutencao atual, ProximaManutencaoRequest request)
+        {
+            if (atual.Veiculo is not null)
+                RegrasDeVeiculo.ExigirAtivo(atual.Veiculo);
+
+            if (atual.Tipo is { Ativo: false })
+                throw new InvalidOperationException(
+                    $"O tipo de manutenção \"{atual.Tipo.Nome}\" está inativo. Conclua sem agendar a próxima.");
+
+            if (await repository.ExisteDuplicadaAsync(currentUser.EmpresaId, atual.VeiculoId,
+                    atual.TipoManutencaoId, request.QuilometragemPrevista, ignorarId: atual.Id))
+                throw new InvalidOperationException(
+                    $"Já existe manutenção pendente de \"{atual.Tipo?.Nome}\" para este veículo em {request.QuilometragemPrevista} km.");
+
+            return new Manutencao
+            {
+                EmpresaId = currentUser.EmpresaId,
+                VeiculoId = atual.VeiculoId,
+                TipoManutencaoId = atual.TipoManutencaoId,
+                QuilometragemPrevista = request.QuilometragemPrevista,
+                DataPrevista = request.DataPrevista,
+                Status = StatusManutencao.Pendente,
+                DataInclusao = DateTime.Now
+            };
         }
 
         private static readonly Action<ILogger, int, Exception?> _logIniciandoConclusaoDaManutencaoId =

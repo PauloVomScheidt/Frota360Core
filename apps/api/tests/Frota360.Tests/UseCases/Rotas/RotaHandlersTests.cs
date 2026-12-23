@@ -102,6 +102,47 @@ namespace Frota360.Tests.UseCases.Rotas
             DataInicio = new DateTime(2024, 1, 1)
         };
 
+        // ----------------------------------------------------------------- Veículo inativo (RN23)
+
+        private static Veiculo VeiculoInativo(int id)
+        {
+            var veiculo = NovoVeiculo(id);
+            veiculo.Ativo = false;
+            return veiculo;
+        }
+
+        [Fact]
+        public async Task Create_ComVeiculoInativo_DeveRecusarSemMexerNoOdometro()
+        {
+            _usuarioRepository.GetMotoristaByIdAsync(2, 1).Returns(NovoMotorista(2));
+            _veiculoRepository.GetByIdAsync(3, 1).Returns(VeiculoInativo(3));
+
+            var erro = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CriarCreateHandler().HandleAsync(new CreateRotaCommand(NovaCreateRequest(kmInicial: 51_000))));
+
+            Assert.Contains("inativo", erro.Message);
+            await _veiculoRepository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
+            await _repository.DidNotReceive().AddAsync(Arg.Any<Rota>());
+        }
+
+        [Theory]
+        [InlineData(1, true)]
+        [InlineData(9, false)]
+        public async Task Update_VeiculoInativo_SoPassaQuandoJaEraODaRota(int veiculoAtualDaRota, bool aceita)
+        {
+            _repository.GetByIdAsync(5, 1).Returns(NovaRota(5, dataFim: new DateTime(2024, 1, 2), codigoVeiculo: veiculoAtualDaRota));
+            _repository.UpdateAsync(Arg.Any<Rota>()).Returns(ci => ci.Arg<Rota>());
+            _usuarioRepository.GetMotoristaByIdAsync(1, 1).Returns(NovoMotorista());
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(VeiculoInativo(1));
+
+            var editar = () => CriarUpdateHandler().HandleAsync(new UpdateRotaCommand(5, NovaUpdateRequest()));
+
+            if (aceita)
+                Assert.NotNull(await editar());
+            else
+                await Assert.ThrowsAsync<InvalidOperationException>(editar);
+        }
+
         // ----------------------------------------------------------------- Create
 
         [Fact]

@@ -32,13 +32,21 @@ namespace Frota360.Application.UseCases.TiposManutencao.Commands.CreateTipoManut
                     EmpresaId = currentUser.EmpresaId,
                     Nome = nome,
                     IntervaloKm = request.IntervaloKm,
+                    IntervaloMeses = request.IntervaloMeses,
                     Ativo = true,
                     DataInclusao = DateTime.Now
                 });
 
                 LogTipoDeManutencaoCadastradoComSucesso(logger, criado.Id, criado.Nome);
 
-                var intervalo = criado.IntervaloKm is null ? "sem intervalo definido" : $"a cada {criado.IntervaloKm} km";
+                var plural = criado.IntervaloMeses == 1 ? "mês" : "meses";
+                var intervalo = (criado.IntervaloKm, criado.IntervaloMeses) switch
+                {
+                    (null, null) => "sem intervalo definido",
+                    (int km, null) => $"a cada {km} km",
+                    (null, int meses) => $"a cada {meses} {plural}",
+                    (int km, int meses) => $"a cada {km} km ou {meses} {plural}"
+                };
                 await auditoria.RegistrarAsync(EntidadesAuditadas.TipoManutencao, AcoesAuditoria.Criou, criado.Id,
                     $"Criou o tipo de manutenção \"{criado.Nome}\" ({intervalo})");
 

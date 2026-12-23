@@ -39,6 +39,10 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                 if (await repository.ExistePlacaAsync(currentUser.EmpresaId, placa, ignorarId: veiculo.Id))
                     throw new InvalidOperationException(VeiculoMappings.MensagemPlacaDuplicada(placa));
 
+                if (veiculo.Ativo && !request.Ativo
+                    && await rotaRepository.ExisteRotaAtivaComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
+                    throw new InvalidOperationException("Este veículo está em rota. Encerre a rota antes de inativá-lo.");
+
                 // O diff é montado antes de a entidade ser mutada — depois disso o "antes" se perde.
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar("Nome", veiculo.NomeVeiculo, request.NomeVeiculo)
@@ -47,6 +51,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                     .Comparar("Quilometragem", veiculo.Quilometragem, request.Quilometragem)
                     .Comparar("Último motorista", veiculo.UltimoMotorista, request.UltimoMotorista)
                     .Comparar("Data da última viagem", veiculo.DataUltimaViagem, request.DataUltimaViagem)
+                    .Comparar("Ativo", veiculo.Ativo, request.Ativo)
                     .Construir();
 
                 veiculo.NomeVeiculo = request.NomeVeiculo;
@@ -55,6 +60,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                 veiculo.Quilometragem = request.Quilometragem;
                 veiculo.UltimoMotorista = request.UltimoMotorista;
                 veiculo.DataUltimaViagem = request.DataUltimaViagem;
+                veiculo.Ativo = request.Ativo;
 
                 var atualizado = await repository.UpdateAsync(veiculo);
 

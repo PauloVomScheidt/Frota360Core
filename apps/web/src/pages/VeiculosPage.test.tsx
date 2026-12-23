@@ -133,6 +133,7 @@ describe('VeiculosPage — cadastro e edição', () => {
       quilometragem: 51_000,
       ultimoMotorista: 'João Pereira',
       dataUltimaViagem: '2026-11-10T00:00:00',
+      ativo: true,
     })
   })
 
@@ -165,5 +166,64 @@ describe('VeiculosPage — exclusão', () => {
     const confirmacao = screen.getByRole('alertdialog')
     await user.click(within(confirmacao).getByRole('button', { name: 'Excluir' }))
     expect(await within(confirmacao).findByText(mensagem)).toBeInTheDocument()
+  })
+})
+
+describe('VeiculosPage — inativar', () => {
+  const VENDIDO = fabricarVeiculo({ id: 3, nomeVeiculo: 'Vendido', placa: 'OLD1A11', ativo: false })
+
+  it('o inativo sai da lista e das contagens, e só aparece na pílula dele', async () => {
+    const { user } = montar('Admin', [BAU, TRUCK, VENDIDO])
+    await linha('Truck')
+    expect(screen.queryByRole('row', { name: /Vendido/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Ativos/ })).toHaveTextContent('2')
+    expect(screen.getByRole('button', { name: /^Disponíveis/ })).toHaveTextContent('1')
+
+    await user.click(screen.getByRole('button', { name: /^Inativos/ }))
+    expect(within(await linha('Vendido')).getAllByRole('cell')[2]).toHaveTextContent('Inativo')
+    expect(screen.queryByRole('row', { name: /Truck/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['Truck', 'Inativar', false],
+    ['Vendido', 'Ativar', true],
+  ])('%s: "%s" troca só a situação e recarrega frota e manutenções', async (nome, botao, ativo) => {
+    const atualizar = capturar('put', '/veiculo/:id', responderJson(TRUCK))
+    const { user, lista } = montar('Supervisor', [TRUCK, VENDIDO])
+    const manutencoes = capturar('get', '/manutencao', responderJson(paginado([])))
+    await linha('Truck')
+    if (ativo) await user.click(screen.getByRole('button', { name: /^Inativos/ }))
+    const antes = { lista: lista.length, manutencoes: manutencoes.length }
+    await user.click(within(await linha(nome)).getByRole('button', { name: botao }))
+
+    await waitFor(() => expect(atualizar).toHaveLength(1))
+    const v = ativo ? VENDIDO : TRUCK
+    expect(atualizar[0].corpo).toEqual({
+      nomeVeiculo: v.nomeVeiculo,
+      marcaVeiculo: v.marcaVeiculo,
+      placa: v.placa,
+      quilometragem: v.quilometragem,
+      ultimoMotorista: null,
+      dataUltimaViagem: null,
+      ativo,
+    })
+    await waitFor(() => {
+      expect(lista.length).toBeGreaterThan(antes.lista)
+      expect(manutencoes.length).toBeGreaterThan(antes.manutencoes)
+    })
+  })
+
+  it('inativar um veículo em rota (422) mostra o motivo na tela', async () => {
+    const mensagem = 'Este veículo está em rota. Encerre a rota antes de inativá-lo.'
+    capturar('put', '/veiculo/:id', responderErro(422, [mensagem]))
+    const { user } = montar()
+    await user.click(within(await linha('Caminhão Baú')).getByRole('button', { name: 'Inativar' }))
+    expect(await screen.findByText(mensagem)).toBeInTheDocument()
+  })
+
+  it('o operador não inativa', async () => {
+    montar('Operador')
+    await linha('Truck')
+    expect(screen.queryByRole('button', { name: 'Inativar' })).not.toBeInTheDocument()
   })
 })

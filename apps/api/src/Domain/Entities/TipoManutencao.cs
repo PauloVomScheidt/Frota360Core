@@ -10,8 +10,11 @@ namespace Frota360.Domain.Entities
         public int EmpresaId { get; set; }
         public string Nome { get; set; } = string.Empty;
 
-        /// <summary>Periodicidade em km ("óleo a cada 10.000"). Opcional; base da recorrência automática.</summary>
+        /// <summary>Periodicidade em km ("óleo a cada 10.000"). Opcional; base da sugestão da próxima.</summary>
         public int? IntervaloKm { get; set; }
+
+        /// <summary>Periodicidade em meses, para o que vence por tempo. Vale junto com o km: o que vier primeiro.</summary>
+        public int? IntervaloMeses { get; set; }
 
         public bool Ativo { get; set; } = true;
         public DateTime DataInclusao { get; set; }

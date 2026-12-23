@@ -62,6 +62,7 @@ erDiagram
         int Quilometragem "odômetro, só avança"
         string UltimoMotorista
         datetime DataUltimaViagem
+        bool Ativo
     }
     ROTA {
         int Id PK
@@ -88,6 +89,7 @@ erDiagram
         int Id PK
         string Nome "único por empresa"
         int IntervaloKm
+        int IntervaloMeses
         bool Ativo
     }
     MANUTENCAO {

@@ -76,6 +76,7 @@ namespace Frota360.Infrastructure.Data
                 entity.Property(v => v.Placa).HasMaxLength(10).IsRequired();
                 entity.Property(v => v.Quilometragem).HasDefaultValue(0);
                 entity.Property(v => v.UltimoMotorista).HasMaxLength(100);
+                entity.Property(v => v.Ativo).HasDefaultValue(true);
                 entity.Property(v => v.DataInclusao).HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
 
                 entity.HasIndex(v => new { v.EmpresaId, v.Placa }).IsUnique();

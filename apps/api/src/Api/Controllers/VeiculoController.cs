@@ -78,6 +78,7 @@ namespace Frota360.Api.Controllers
         /// <response code="200">Atualizado com sucesso</response>
         /// <response code="403">Sem permissão</response>
         /// <response code="404">Veículo não encontrado</response>
+        /// <response code="422">Placa já usada na empresa, ou inativação de veículo em rota</response>
         [HttpPut("{id:int}")]
         [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
@@ -102,11 +103,11 @@ namespace Frota360.Api.Controllers
             return Ok(ApiResponse<VeiculoResponse>.Ok(atualizado, "Veículo atualizado com sucesso."));
         }
 
-        /// <summary>Remove um veículo da frota sem rotas associadas. (Admin, Supervisor)</summary>
+        /// <summary>Remove um veículo sem histórico; com histórico, o caminho é inativar pelo PUT. (Admin, Supervisor)</summary>
         /// <response code="200">Removido com sucesso</response>
         /// <response code="403">Sem permissão</response>
         /// <response code="404">Veículo não encontrado</response>
-        /// <response code="422">Veículo com rotas associadas (RN08); encerre ou remova as rotas antes</response>
+        /// <response code="422">Veículo com rota, abastecimento, despesa ou manutenção (RN08)</response>
         [HttpDelete("{id:int}")]
         [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
         [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]

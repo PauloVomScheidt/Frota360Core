@@ -105,18 +105,21 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 
 * Placa aceita nos formatos Mercosul e antigo, em qualquer caixa, e gravada em maiúsculas.
 * Placa já cadastrada na empresa é recusada com mensagem.
-* Veículo com rota, abastecimento ou despesa não pode ser excluído.
+* Veículo com histórico (rota, abastecimento, despesa ou manutenção) não pode ser excluído, mas pode ser inativado.
+* Veículo inativo sai das listas e dos lançamentos novos, e continua no histórico e nos relatórios.
 * A lista mostra se cada veículo está em rota ou disponível.
 
-*Cobre:* RF11, RF12, RF13, RN02, RN05, RN08, RN09.
+*Cobre:* RF11, RF12, RF13, RN02, RN05, RN08, RN09, RN23.
 
 ### US10 — Planejar a manutenção preventiva
 **Como** Supervisor, **quero** agendar manutenções por quilometragem e data **para** não deixar revisão vencer.
 
 * Escolho o tipo num catálogo da empresa; tipo inativo não aparece para lançamento novo.
+* O sistema sugere a quilometragem: a partir da última execução ou, se nunca foi feita, no próximo múltiplo do intervalo (um veículo com 9.999 km recebe a revisão de 10.000 aos 10.000 km).
 * Não consigo agendar duas manutenções pendentes iguais (mesmo veículo, tipo e km).
 * A manutenção aparece como **atrasada** quando o odômetro ou a data passam do previsto, e como **vencendo** quando faltam até 500 km.
 * Ao concluir, informo km, data e custo, e o odômetro do veículo avança se for o caso.
+* Ao concluir, o sistema propõe a próxima manutenção pelo intervalo do tipo, em km e em meses. Posso ajustar ou recusar.
 * Se concluí com um dado errado ou sem o custo, corrijo a conclusão, e a auditoria guarda o que mudou.
 
 *Cobre:* RF20, RF21, RF22, RF23, RN12, RN14, RN17.
@@ -127,8 +130,9 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * Filtro por veículo, motorista, origem do custo e período.
 * Cada veículo mostra total, km rodado, R$/km e km/l.
 * Os totais valem para o filtro inteiro, não só para a página exibida.
+* Exporto para Excel o que está filtrado na tela.
 
-*Cobre:* RF27, RF29, RF33.
+*Cobre:* RF27, RF29, RF33, RF35.
 
 ### US12 — Manter os catálogos
 **Como** Supervisor, **quero** manter tipos de manutenção, de despesa, de combustível e os postos credenciados **para** padronizar os lançamentos.

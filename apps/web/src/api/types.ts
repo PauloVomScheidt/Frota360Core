@@ -165,8 +165,15 @@ export interface VeiculoRequest {
   dataUltimaViagem?: string | null
 }
 
+/** O PUT leva também a situação: inativar é o caminho do veículo com histórico, que não pode ser excluído. */
+export interface VeiculoUpdateRequest extends VeiculoRequest {
+  ativo: boolean
+}
+
 export interface VeiculoResponse extends VeiculoRequest {
   id: number
+  /** Inativo não recebe rota, abastecimento nem manutenção nova (422), mas segue nos filtros e no histórico. */
+  ativo: boolean
   dataInclusao: string
   /**
    * Derivado na leitura pela API (como `atrasada` na manutenção): existe rota aberta com
@@ -287,8 +294,10 @@ export interface RotaResponse extends RotaRequest {
 /** Catálogo de tipos da empresa; alimenta o select da tela de manutenção. */
 export interface TipoManutencaoRequest {
   nome: string
-  /** Opcional; quando informado, > 0. Hoje é só informativo (a recorrência automática não existe). */
+  /** Opcional; quando informado, > 0. Base da sugestão da próxima manutenção. */
   intervaloKm?: number | null
+  /** Opcional, de 1 a 120. Vale junto com o km: o que vier primeiro. */
+  intervaloMeses?: number | null
 }
 
 /** O PUT aceita o mesmo shape do POST mais o `ativo` — inativar é o caminho quando o DELETE dá 422. */
@@ -300,6 +309,7 @@ export interface TipoManutencaoResponse {
   id: number
   nome: string
   intervaloKm?: number | null
+  intervaloMeses?: number | null
   ativo: boolean
   dataInclusao: string
 }
@@ -323,6 +333,21 @@ export interface ConcluirManutencaoRequest {
   dataRealizacao: string
   custo?: number | null
   observacao?: string | null
+  /** Só no concluir: agenda a próxima junto, ou recusa as duas (422). Nula ou ausente, só conclui. */
+  proxima?: { quilometragemPrevista: number; dataPrevista?: string | null } | null
+}
+
+/** `GET /manutencao/ultima`: nula se o veículo nunca fez aquela manutenção. */
+export interface UltimaManutencao {
+  quilometragemRealizada: number
+  dataRealizacao: string
+}
+
+export type SituacaoPendenteApi = 'Atrasada' | 'Vencendo' | 'EmDia'
+
+/** `GET /manutencao/exportar`: a situação é filtro só da exportação; na tela ela é uma aba. */
+export interface ExportarManutencoesFiltro extends Pick<ManutencaoFiltro, 'veiculoId' | 'status' | 'de' | 'ate'> {
+  situacao?: SituacaoPendenteApi
 }
 
 export interface ManutencaoFiltro {

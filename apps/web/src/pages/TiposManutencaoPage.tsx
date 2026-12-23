@@ -15,11 +15,12 @@ import {
   TableStates,
 } from '../components/Table'
 import { usePaginacao } from '../lib/paginacao'
-import { formatDate, formatKm } from '../lib/format'
+import { formatDate } from '../lib/format'
+import { descreverIntervalo } from '../lib/proximaManutencao'
 
 const mutedText = 'var(--color-text-muted)'
 
-const FORM_VAZIO = { nome: '', intervaloKm: '', ativo: 'true' }
+const FORM_VAZIO = { nome: '', intervaloKm: '', intervaloMeses: '', ativo: 'true' }
 
 export function TiposManutencaoPage() {
   const queryClient = useQueryClient()
@@ -51,7 +52,7 @@ export function TiposManutencaoPage() {
   const salvarMutation = useMutation({
     mutationFn: ({ id, body }: { id: number | null; body: TipoManutencaoUpdateRequest }) =>
       id === null
-        ? tiposManutencaoApi.create({ nome: body.nome, intervaloKm: body.intervaloKm })
+        ? tiposManutencaoApi.create({ nome: body.nome, intervaloKm: body.intervaloKm, intervaloMeses: body.intervaloMeses })
         : tiposManutencaoApi.update(id, body),
     onSuccess: () => {
       fecharForm()
@@ -72,6 +73,7 @@ export function TiposManutencaoPage() {
       tiposManutencaoApi.update(tipo.id, {
         nome: tipo.nome,
         intervaloKm: tipo.intervaloKm ?? null,
+        intervaloMeses: tipo.intervaloMeses ?? null,
         ativo: !tipo.ativo,
       }),
     onSuccess: () => {
@@ -101,6 +103,7 @@ export function TiposManutencaoPage() {
         nome: form.nome.trim(),
         // Opcional: em branco vira null, não 0 (a API exige > 0 quando informado).
         intervaloKm: form.intervaloKm === '' ? null : Number(form.intervaloKm),
+        intervaloMeses: form.intervaloMeses === '' ? null : Number(form.intervaloMeses),
         ativo: form.ativo === 'true',
       },
     })
@@ -118,6 +121,7 @@ export function TiposManutencaoPage() {
     setForm({
       nome: tipo.nome,
       intervaloKm: tipo.intervaloKm == null ? '' : String(tipo.intervaloKm),
+      intervaloMeses: tipo.intervaloMeses == null ? '' : String(tipo.intervaloMeses),
       ativo: String(tipo.ativo),
     })
     setErros([])
@@ -191,6 +195,19 @@ export function TiposManutencaoPage() {
                 onChange={(e) => setForm({ ...form, intervaloKm: e.target.value })}
               />
             </div>
+            <div className="field">
+              <label htmlFor="intervaloMeses">Intervalo (meses, opcional)</label>
+              <input
+                id="intervaloMeses"
+                className="input"
+                type="number"
+                min={1}
+                max={120}
+                placeholder="Ex.: 6"
+                value={form.intervaloMeses}
+                onChange={(e) => setForm({ ...form, intervaloMeses: e.target.value })}
+              />
+            </div>
             {editando && (
               <div className="field">
                 <label htmlFor="ativo">Situação</label>
@@ -206,9 +223,8 @@ export function TiposManutencaoPage() {
               </div>
             )}
             <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
-              O nome é único por empresa. O intervalo é informativo: serve para sugerir a
-              quilometragem no agendamento — a manutenção seguinte ainda não é gerada
-              automaticamente.
+              O nome é único por empresa. Com intervalo, o sistema sugere quilometragem e prazo ao
+              agendar e, ao concluir, já propõe a próxima manutenção. Você pode ajustar ou recusar.
             </p>
           </SecaoCampos>
         </FormDialog>
@@ -240,7 +256,7 @@ export function TiposManutencaoPage() {
             {p.itensDaPagina.map((tipo) => (
               <tr key={tipo.id} style={{ opacity: tipo.ativo ? 1 : 0.6 }}>
                 <td className="font-semibold">{tipo.nome}</td>
-                <td>{tipo.intervaloKm ? formatKm(tipo.intervaloKm) : '—'}</td>
+                <td>{descreverIntervalo(tipo) ?? '—'}</td>
                 <td>
                   <span className={tipo.ativo ? 'tag tag-success' : 'tag tag-neutral'}>
                     {tipo.ativo ? 'Ativo' : 'Inativo'}

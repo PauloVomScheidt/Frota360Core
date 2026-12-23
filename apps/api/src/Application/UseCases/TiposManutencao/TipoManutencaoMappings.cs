@@ -11,6 +11,7 @@ namespace Frota360.Application.UseCases.TiposManutencao
             Id = t.Id,
             Nome = t.Nome,
             IntervaloKm = t.IntervaloKm,
+            IntervaloMeses = t.IntervaloMeses,
             Ativo = t.Ativo,
             DataInclusao = t.DataInclusao
         };

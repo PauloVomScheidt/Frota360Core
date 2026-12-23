@@ -116,8 +116,14 @@ A sessão **não** é revogada (diferente da troca de papel): mudar o próprio n
 
 - **Placa (RN09).** Formato Mercosul (`ABC1D23`) ou antigo (`ABC1234`), nos dois validators. A comparação é **case-insensitive** e o handler grava sempre em maiúsculas (`Trim().ToUpperInvariant()`): a RN09 é regra de formato, não de caixa — recusar `abc1d23` com 422 puniria um cliente da API por algo que só o front normalizava. No update, a normalização acontece **antes** do `AlteracoesBuilder`, senão reenviar a mesma placa em caixa diferente entraria no diff como alteração fantasma.
 - **Placa única por empresa (RN02) — 13/11/2026.** Estava no RFC desde a v1 e nunca tinha sido implementada: dava para cadastrar a mesma placa duas vezes. `Create`/`UpdateVeiculoHandler` consultam `IVeiculoRepository.ExistePlacaAsync(empresaId, placa, ignorarId)` **depois** da normalização da RN09 e recusam com 422 `"Já existe um veículo com a placa X nesta empresa."` — o update ignora o próprio veículo, senão salvar sem mexer na placa falharia. A checagem não fecha a corrida entre dois cadastros simultâneos; quem fecha é o índice único `(EmpresaId, Placa)` (migration `PlacaUnicaPorEmpresa`, que substitui o índice simples de `EmpresaId`). Placa repetida entre empresas é permitida, como todo índice único do multi-tenant. ⚠️ A migration falha se o banco já tiver placa duplicada na mesma empresa — confira antes de aplicar em base com dado real.
-- **Exclusão (RN08).** Veículo com rota associada não é excluído: 422 com *"Não é possível excluir um veículo com rotas associadas. Encerre ou remova as rotas antes."* — `DeleteVeiculoHandler` consulta `IRotaRepository.ExisteComVeiculoAsync`, mesmo desenho de `DeleteTipoManutencaoHandler`. A rota guarda o histórico de quilometragem da frota e ficaria apontando para um registro inexistente. São **três** guardas hoje, na ordem rota → abastecimento → despesa (§ 8.1 e § 8.3); a primeira que bater é a que responde.
+- **Exclusão (RN08).** Veículo com rota associada não é excluído: 422 com *"Não é possível excluir um veículo com rotas associadas. Inative-o para tirá-lo das listas sem perder o histórico."* — `DeleteVeiculoHandler` consulta `IRotaRepository.ExisteComVeiculoAsync`, mesmo desenho de `DeleteTipoManutencaoHandler`. A rota guarda o histórico de quilometragem da frota e ficaria apontando para um registro inexistente. São **quatro** guardas hoje, na ordem rota → abastecimento → despesa → manutenção (§ 8.1 e § 8.3; a de manutenção entrou em 23/12/2026, antes a FK estourava em 500); a primeira que bater é a que responde.
 - **A metade "motorista" da RN08 não se aplica ao modelo atual**: não há DELETE de motorista, e a FK `Restrict` de `Rota.CodigoMotorista` → `Usuario` já garante o mesmo efeito pelo banco. Usuário é desativado, nunca excluído.
+- **Inativar (RN23, 23/12/2026).** `Veiculo.Ativo` (padrão `true`) tira das listas o carro vendido ou parado, sem perder o histórico. Muda pelo `PUT /veiculo/{id}`, como nos catálogos; ⚠️ o `PUT` sem `ativo` no corpo reativa, porque o padrão do request é `true`.
+  - Veículo **em rota** não é inativado (422).
+  - Inativo não recebe **rota, abastecimento nem manutenção** nova: `RegrasDeVeiculo.ExigirAtivo` → 422. Editar uma rota ou manutenção que já era dele é permitido, trocar outra para ele não.
+  - **Despesa é aceita**, de propósito: multa e IPVA costumam chegar depois da venda.
+  - As pendências de manutenção dele somem da listagem, do resumo e do dashboard, mas não são apagadas: aparecem ao filtrar por aquele veículo e voltam se ele for reativado. O filtro fica em `ManutencaoRepository`.
+  - `GET /veiculo` devolve todos, com `ativo`; quem separa é o front, porque os filtros de histórico precisam dos inativos.
 
 ### 5. Manutenção — a parte mais interessante do domínio
 - Nasce **Pendente** com `QuilometragemPrevista` e opcionalmente `DataPrevista`; vence no que vier primeiro.
@@ -125,6 +131,9 @@ A sessão **não** é revogada (diferente da troca de papel): mudar o próprio n
 - Bloqueia duplicata (mesmo veículo + tipo + km pendente) e tipo inativo.
 - **Concluir** (`ConcluirManutencaoHandler`) grava km/data/custo e aproveita para atualizar o odômetro do veículo — só para frente, nunca retrocede (`OdometroPelaManutencao`).
 - **Corrigir a conclusão** (`PUT /manutencao/{id}/conclusao`, `CorrigirConclusaoHandler`, 23/12/2026) altera km, data, custo e observação de uma manutenção **já realizada**; qualquer outro status → 422. Reusa `ConcluirManutencaoRequest` e o validator dele. Veículo e tipo não mudam: errados, exclua e lance de novo. Corrigir o km para baixo não reduz o odômetro. ⚠️ A observação vazia **apaga** a atual, ao contrário da conclusão, onde preserva a do agendamento. Data no mesmo dia da gravada preserva a hora, porque a tela só edita o dia. Não há prazo para corrigir: mudar o custo de um mês antigo altera o total daquele mês, e a auditoria guarda o antes e o depois.
+- **Agendar a próxima ao concluir (23/12/2026).** `ConcluirManutencaoRequest.Proxima` (`{quilometragemPrevista, dataPrevista?}`) é opcional: nula ou ausente, só conclui. Quem calcula a sugestão é o front; o servidor valida e grava. A conclusão e a próxima vão num único `SaveChanges` (`IManutencaoRepository.ConcluirEAgendarAsync`): se a próxima não puder ser agendada (duplicada, tipo ou veículo inativo → 422), **nada é gravado**. São dois eventos de auditoria, `Concluiu` e `Criou`. O km da próxima tem de passar do realizado e a data, da execução; as duas podem já estar vencidas, para quem lança com atraso. O `PUT /conclusao` ignora o campo.
+- **`GET /manutencao/ultima`** devolve km e data da execução de maior quilometragem daquele tipo no veículo, ou `null` se nunca foi feita. Alimenta a sugestão do agendamento, que o front calcula: última + intervalo, ou o próximo múltiplo do intervalo no odômetro.
+- **`TipoManutencao.IntervaloMeses`** (1 a 120, opcional) vive ao lado de `IntervaloKm`. Nenhum dos dois agenda nada sozinho: são a base da sugestão. `QuilometragemPrevista` continua obrigatória, então um tipo só com meses exige digitar o km.
 - Excluir um tipo em uso é proibido (422, "inative-o"): apagar levaria o histórico junto.
 
 ### 6. Rota — ciclo de hodômetro (RN10)
@@ -449,7 +458,7 @@ Despesa       Id, EmpresaId
 
 O Motorista recebe **403** em `/despesa` e `/tipodespesa`: o lançamento é administrativo e ele não vê valor de frota. Como em `/custo`, é isso que dispensa os handlers de replicar a regra de `ManutencaoVisibilidade.SemCustoParaMotorista`.
 
-**RN08 ganhou a terceira guarda:** veículo com despesa lançada não é excluído (422). As FKs são `Restrict`, então sem a guarda o usuário veria 500 em vez da explicação. A ordem das guardas é rota → abastecimento → despesa, e a primeira que bater é a que responde.
+**RN08 ganhou a terceira guarda:** veículo com despesa lançada não é excluído (422). As FKs são `Restrict`, então sem a guarda o usuário veria 500 em vez da explicação. A ordem das guardas é rota → abastecimento → despesa → manutenção, e a primeira que bater é a que responde.
 
 **Catálogo semeado em dois lugares.** `BackofficeService.SemearTiposDespesaAsync` cobre empresa nova, a partir de `TiposDespesaPadrao.Itens` (Pedágio, Multa de trânsito, IPVA, Licenciamento, Seguro, Lavagem, Estacionamento). As empresas que já existiam foram semeadas por um `INSERT` no `Up` da migration `DespesasAvulsas` — sem ele, todo cliente atual abriria a tela com o seletor de tipo vazio, sem conseguir lançar nada. ⚠️ **A lista está duplicada nos dois lugares de propósito**: migration é artefato histórico e não acompanha mudanças na constante. Acrescentar um item em `TiposDespesaPadrao` vale só para empresa nova.
 
@@ -543,7 +552,12 @@ Com uma página só na mão, o front não consegue mais somar o que exibe. Três
 | `GET /despesa/resumo` | `{quantidade, valorTotal}` | idem, em `/despesas` |
 | `GET /rota/resumo?de=&ate=` | `{quantidade, kmTotal}` | o KPI "Km rodado" do dashboard e o "Km rodado no mês" de `/minhas-rotas` (rotas **encerradas** no período, recorte por `DataFim`). ⚠️ Desde 28/09/2026 é **aberto a todos os papéis** e, para o Motorista, o handler passa o `UsuarioId` do token ao repositório — ele soma só as próprias rotas |
 
-Há ainda um quarto, que não é agregado mas nasceu do mesmo problema: **`GET /abastecimento/anterior?veiculoId=&odometro=&ignorarId=`** devolve o abastecimento de maior odômetro **abaixo** do informado — a referência da estimativa de km/l, que antes o front achava baixando o histórico inteiro do veículo. Ele enxerga o histórico **do veículo**, sem recorte por motorista (o consumo é do caminhão, não de quem dirigiu), e por isso a resposta carrega **só data e odômetro**: devolver valor ou nome transformaria a correção num vazamento de gasto alheio. É o que consertou o km/l inflado que o motorista via quando o abastecimento anterior daquele caminhão tinha sido lançado por outra pessoa.
+**Exportação (23/12/2026).** `GET /{custo|abastecimento|despesa|manutencao}/exportar` devolve um `.xlsx` com o **filtro inteiro**, ignorando a paginação, só para a gestão. É a única resposta de sucesso fora do envelope; erro continua em `ApiResponse`. Em manutenção há um filtro a mais, `situacao` (`Atrasada`/`Vencendo`/`EmDia`), aplicado em memória porque é derivado.
+
+- Teto de 10.000 linhas (`RegrasDeExportacao.LimiteDeLinhas`): acima dele, 422 pedindo um período menor, em vez de planilha cortada em silêncio.
+- `IGeradorDePlanilha` recebe as colunas (`ColunaPlanilha<T>`) e as linhas; `GeradorDePlanilha` escreve com `DocumentFormat.OpenXml`, em fluxo. Número e data saem com tipo de verdade; texto que começa com `=` continua texto. O porquê da biblioteca está no ADR-015.
+
+Há ainda um quarto endpoint, que não é agregado mas nasceu do mesmo problema: **`GET /abastecimento/anterior?veiculoId=&odometro=&ignorarId=`** devolve o abastecimento de maior odômetro **abaixo** do informado — a referência da estimativa de km/l, que antes o front achava baixando o histórico inteiro do veículo. Ele enxerga o histórico **do veículo**, sem recorte por motorista (o consumo é do caminhão, não de quem dirigiu), e por isso a resposta carrega **só data e odômetro**: devolver valor ou nome transformaria a correção num vazamento de gasto alheio. É o que consertou o km/l inflado que o motorista via quando o abastecimento anterior daquele caminhão tinha sido lançado por outra pessoa.
 
 ## Endpoints
 
@@ -566,11 +580,13 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET | `/despesa?pagina=&tamanhoPagina=&…` · `/despesa/resumo` — paginado | Admin, Supervisor, Operador |
 | GET | `/manutencao?pagina=&tamanhoPagina=&…` — paginado | autenticado |
 | GET | `/manutencao/resumo` — `{atrasadas, vencendo, urgentes}` para o bloco "Precisa de atenção" do dashboard | Admin, Supervisor, Operador |
+| GET | `/manutencao/ultima?veiculoId=&tipoManutencaoId=` — última execução, ou `null` | Admin, Supervisor, Operador |
 | GET | `/rota?pagina=&tamanhoPagina=&ativo=` · `/rota/minhas` — paginado | gestão / Motorista em `minhas` |
 | GET | `/rota/resumo?de=&ate=` | qualquer autenticado — o Motorista recebe só o km das rotas dele |
 | GET | `/custo?pagina=&tamanhoPagina=&veiculoId=&motoristaId=&origem=&de=&ate=` — paginado; read model das duas origens, sem tabela própria | Admin, Supervisor, Operador |
 | GET | `/custo/resumo?veiculoId=&motoristaId=&origem=&de=&ate=` — **a única agregação da API**: totais por origem, por veículo (com R$/km **e km/l**) e por mês | Admin, Supervisor, Operador |
-| GET | `/veiculo` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**) — a resposta traz `emRota` derivado |
+| GET | `/custo/exportar`, `/abastecimento/exportar`, `/despesa/exportar`, `/manutencao/exportar?…&situacao=` — `.xlsx` com o filtro inteiro (§ Exportação) | Admin, Supervisor, Operador |
+| GET | `/veiculo` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**) — a resposta traz `emRota` derivado e `ativo` |
 | GET | `/manutencao?veiculoId=&status=&de=&ate=` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**, sem `custo`) |
 | GET/POST/PUT | `/abastecimento?veiculoId=&motoristaId=&de=&ate=` (+ `/{id}`) — apontamento fiscal; `valor` **não** entra no corpo, é derivado de litros × R$/l | qualquer autenticado — o Motorista só alcança o que é dele, e `motoristaId` é ignorado para ele |
 | GET/POST/PUT | `/despesa?veiculoId=&motoristaId=&tipoDespesaId=&de=&ate=` (+ `/{id}`) — custo avulso; DELETE Admin+Supervisor | Admin, Supervisor, Operador |
@@ -584,7 +600,7 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | PUT | `/rota/{id}` | Admin, Supervisor, Operador |
 | POST | `/rota`, `/rota/{id}/encerrar` | qualquer autenticado — o Motorista só alcança as próprias rotas |
 | POST | `/rota/calcular` — distância/duração/polyline pela Google Routes API; **não persiste**, e a chamada é cobrada | qualquer autenticado |
-| DELETE | `/{qualquer}/{id}` (não há DELETE de motorista) — `/veiculo/{id}` responde 422 se houver rota associada (RN08) | **Admin, Supervisor** — exceto `/convite/{id}`, que é Admin |
+| DELETE | `/{qualquer}/{id}` (não há DELETE de motorista) — `/veiculo/{id}` responde 422 se houver rota, abastecimento, despesa ou manutenção (RN08) | **Admin, Supervisor** — exceto `/convite/{id}`, que é Admin |
 | GET | `/health`, `/health/detail`, `/scalar/v1` | aberto |
 
 ## Infra e config

@@ -21,6 +21,8 @@ namespace Frota360.Infrastructure.Repositories
 
             if (veiculoId is not null)
                 consulta = consulta.Where(m => m.VeiculoId == veiculoId);
+            else
+                consulta = consulta.Where(m => m.Status != StatusManutencao.Pendente || m.Veiculo!.Ativo);
 
             if (status is not null)
                 consulta = consulta.Where(m => m.Status == status);
@@ -72,7 +74,7 @@ namespace Frota360.Infrastructure.Repositories
             => await context.Manutencoes.AsNoTracking()
                 .Include(m => m.Veiculo)
                 .Include(m => m.Tipo)
-                .Where(m => m.EmpresaId == empresaId && m.Status == StatusManutencao.Pendente)
+                .Where(m => m.EmpresaId == empresaId && m.Status == StatusManutencao.Pendente && m.Veiculo!.Ativo)
                 .ToListAsync();
 
         // Rastreado (sem AsNoTracking): serve tanto para leitura quanto para update/conclusão.
@@ -95,6 +97,21 @@ namespace Frota360.Infrastructure.Repositories
             => await context.Manutencoes.AsNoTracking()
                 .AnyAsync(m => m.EmpresaId == empresaId && m.TipoManutencaoId == tipoManutencaoId);
 
+        public async Task<bool> ExisteComVeiculoAsync(int empresaId, int veiculoId)
+            => await context.Manutencoes.AsNoTracking()
+                .AnyAsync(m => m.EmpresaId == empresaId && m.VeiculoId == veiculoId);
+
+        public async Task<Manutencao?> GetUltimaRealizadaAsync(int empresaId, int veiculoId, int tipoManutencaoId)
+            => await context.Manutencoes.AsNoTracking()
+                .Where(m => m.EmpresaId == empresaId
+                         && m.VeiculoId == veiculoId
+                         && m.TipoManutencaoId == tipoManutencaoId
+                         && m.Status == StatusManutencao.Realizada
+                         && m.QuilometragemRealizada != null)
+                .OrderByDescending(m => m.QuilometragemRealizada)
+                .ThenByDescending(m => m.DataRealizacao)
+                .FirstOrDefaultAsync();
+
         public async Task<Manutencao> AddAsync(Manutencao manutencao)
         {
             context.Manutencoes.Add(manutencao);
@@ -107,6 +124,14 @@ namespace Frota360.Infrastructure.Repositories
             context.Manutencoes.Update(manutencao);
             await context.SaveChangesAsync();
             return manutencao;
+        }
+
+        public async Task<Manutencao> ConcluirEAgendarAsync(Manutencao concluida, Manutencao proxima)
+        {
+            context.Manutencoes.Update(concluida);
+            context.Manutencoes.Add(proxima);
+            await context.SaveChangesAsync();
+            return concluida;
         }
 
         public async Task DeleteAsync(Manutencao manutencao)

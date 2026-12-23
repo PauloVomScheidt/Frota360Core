@@ -3,6 +3,7 @@ using Frota360.Application.Common;
 using Frota360.Application.DTOs.Rota.Response;
 using Frota360.Application.Interfaces;
 using Frota360.Application.UseCases.Rotas;
+using Frota360.Application.UseCases.Veiculos;
 using Frota360.Domain.Common;
 using Frota360.Domain.Interfaces.Repositories;
 using Microsoft.Extensions.Logging;
@@ -41,6 +42,9 @@ namespace Frota360.Application.UseCases.Rotas.Commands.UpdateRota
 
                 var veiculo = await veiculoRepository.GetByIdAsync(request.CodigoVeiculo, currentUser.EmpresaId)
                     ?? throw new InvalidOperationException($"Veículo {request.CodigoVeiculo} não encontrado.");
+
+                if (veiculo.Id != rota.CodigoVeiculo)
+                    RegrasDeVeiculo.ExigirAtivo(veiculo);
 
                 if (rota.Ativo && rota.DataFim is null)
                     await RegrasDeRota.ExigirVeiculoEMotoristaLivresAsync(

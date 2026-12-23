@@ -24,6 +24,21 @@ namespace Frota360.Application.UseCases.Manutencoes.Validator
 
             RuleFor(x => x.Observacao)
                 .MaximumLength(500).WithMessage("Observação deve ter no máximo 500 caracteres.");
+
+            // Comparada com a execução, não com hoje: uma conclusão lançada com atraso pode
+            // legitimamente gerar uma próxima que já nasce vencida.
+            When(x => x.Proxima is not null, () =>
+            {
+                RuleFor(x => x.Proxima!.QuilometragemPrevista)
+                    .GreaterThan(x => x.QuilometragemRealizada)
+                    .WithMessage("A quilometragem da próxima manutenção deve ser maior que a realizada.")
+                    .LessThanOrEqualTo(2_000_000).WithMessage("Quilometragem da próxima manutenção parece inválida.");
+
+                RuleFor(x => x.Proxima!.DataPrevista)
+                    .GreaterThan(x => x.DataRealizacao)
+                    .WithMessage("O prazo da próxima manutenção deve ser posterior à data de realização.")
+                    .When(x => x.Proxima!.DataPrevista.HasValue);
+            });
         }
     }
 }

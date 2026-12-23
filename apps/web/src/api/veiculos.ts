@@ -1,5 +1,5 @@
 import { http, unwrap } from './http'
-import type { ApiResponse, VeiculoRequest, VeiculoResponse } from './types'
+import type { ApiResponse, VeiculoRequest, VeiculoResponse, VeiculoUpdateRequest } from './types'
 
 export const veiculosApi = {
   async getAll(): Promise<VeiculoResponse[]> {
@@ -14,7 +14,7 @@ export const veiculosApi = {
     const { data } = await http.post<ApiResponse<VeiculoResponse>>('/veiculo', body)
     return unwrap(data)
   },
-  async update(id: number, body: VeiculoRequest): Promise<VeiculoResponse> {
+  async update(id: number, body: VeiculoUpdateRequest): Promise<VeiculoResponse> {
     const { data } = await http.put<ApiResponse<VeiculoResponse>>(`/veiculo/${id}`, body)
     return unwrap(data)
   },

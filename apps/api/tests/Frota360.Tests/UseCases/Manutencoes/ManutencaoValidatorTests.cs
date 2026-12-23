@@ -22,6 +22,39 @@ namespace Frota360.Tests.UseCases.Manutencoes
             Custo = 350m
         };
 
+        [Theory]
+        [InlineData(60_100, 180, null)]
+        [InlineData(50_100, 180, "Proxima.QuilometragemPrevista")]
+        [InlineData(2_000_001, 180, "Proxima.QuilometragemPrevista")]
+        [InlineData(60_100, 0, "Proxima.DataPrevista")]
+        public void Concluir_ComProxima_DeveExigirKmEPrazoDepoisDaExecucao(int km, int dias, string? campoRecusado)
+        {
+            var request = ConcluirValido();
+            request.Proxima = new ProximaManutencaoRequest
+            {
+                QuilometragemPrevista = km,
+                DataPrevista = request.DataRealizacao.AddDays(dias)
+            };
+
+            var erros = _concluir.Validate(request).Errors.Select(e => e.PropertyName);
+
+            Assert.Equal(campoRecusado is null ? [] : [campoRecusado], erros);
+        }
+
+        [Fact]
+        public void Concluir_LancadaComAtraso_DeveAceitarProximaJaVencida()
+        {
+            var request = ConcluirValido();
+            request.DataRealizacao = DateTime.Now.Date.AddYears(-1);
+            request.Proxima = new ProximaManutencaoRequest
+            {
+                QuilometragemPrevista = 60_100,
+                DataPrevista = DateTime.Now.Date.AddMonths(-6)
+            };
+
+            Assert.True(_concluir.Validate(request).IsValid);
+        }
+
         [Fact]
         public void Create_SoComKm_DeveAceitar()
         {

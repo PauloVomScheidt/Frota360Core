@@ -32,6 +32,7 @@ import {
 import { badgeDaManutencao, detalheDaManutencao, estaVencendo } from '../lib/manutencao'
 import { mesAteHoje } from '../lib/periodo'
 import { statusDaRota } from '../lib/rota'
+import { veiculosParaLancar } from '../lib/veiculo'
 import { TrajetoRota } from '../components/TrajetoRota'
 
 const mutedText = 'var(--color-text-muted)'
@@ -533,7 +534,7 @@ export function MinhasRotasPage() {
     enabled: form.codigoVeiculo !== '',
   })
 
-  const veiculos = veiculosQuery.data ?? []
+  const veiculos = veiculosParaLancar(veiculosQuery.data ?? [])
 
   // A resposta traz só o código do veículo — o cruzamento com placa/odômetro é aqui.
   const veiculoPorId = useMemo(

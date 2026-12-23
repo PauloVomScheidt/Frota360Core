@@ -618,6 +618,9 @@ namespace Frota360.Infrastructure.Migrations
                     b.Property<int?>("IntervaloKm")
                         .HasColumnType("integer");
 
+                    b.Property<int?>("IntervaloMeses")
+                        .HasColumnType("integer");
+
                     b.Property<string>("Nome")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -715,6 +718,11 @@ namespace Frota360.Infrastructure.Migrations
                         .HasColumnType("integer");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("Ativo")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true);
 
                     b.Property<DateTime>("DataInclusao")
                         .ValueGeneratedOnAdd()
