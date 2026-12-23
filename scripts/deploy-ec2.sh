@@ -36,6 +36,13 @@ if ! compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - Caddyfile; then
   compose restart caddy
 fi
 
+if [[ -d /run/systemd/system ]]; then
+  install -m 755 scripts/backup-postgres.sh /usr/local/bin/frota360-backup
+  install -m 644 infra/systemd/frota360-backup.{service,timer} /etc/systemd/system/
+  systemctl daemon-reload
+  systemctl enable --now frota360-backup.timer
+fi
+
 echo "$versao" > .versao-implantada
 docker image prune -f > /dev/null
 echo "Implantado: $versao (anterior: ${anterior:-nenhuma})"

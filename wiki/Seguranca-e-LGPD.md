@@ -73,6 +73,7 @@ Google e Resend processam fora do Brasil (Art. 33). A stack do Grafana Cloud fic
 | Dado | Prazo |
 | :---- | :---- |
 | Trilha de auditoria | 12 meses — ciclo anual de auditoria e princípio da necessidade (Art. 6º, III). O expurgo ainda não está automatizado |
+| Backups do banco | 30 dias, mais 7 até a remoção definitiva. Dado excluído do sistema permanece nas cópias até elas expirarem |
 | Logs da aplicação | No servidor, volume limitado pela rotação (5 × 10 MB por container); no Grafana Cloud, a retenção do plano gratuito |
 | Cadastros e histórico operacional | Enquanto a empresa for cliente |
 

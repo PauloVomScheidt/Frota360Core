@@ -1,0 +1,13 @@
+[Unit]
+Description=Backup do Postgres do Frota360 para o S3
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=BACKUP_BUCKET=frota360-backup-655503101397
+Environment=AWS_REGION=sa-east-1
+ExecStart=/usr/local/bin/frota360-backup
+Nice=10
+TimeoutStartSec=20min

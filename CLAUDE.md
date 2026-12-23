@@ -32,6 +32,8 @@ wiki/                      fonte da Wiki do GitHub — uma página por .md, publ
 .github/workflows/ci.yml   CI — jobs `api`, `web`, `docker`, `sonar` (SonarCloud) e `deploy` (só em push na main)
 .github/workflows/deploy.yml CD — GHCR + OIDC + SSM na EC2 e S3/CloudFront; chamado pelo ci.yml ou à mão (rollback)
 .github/workflows/wiki.yml publica wiki/ (+ docs/img/rfc → imagens/) na Wiki a cada push na main
+infra/systemd/            timer do systemd que faz o backup do Postgres na EC2 (instalado pelo deploy)
+scripts/backup-postgres.sh dump do Postgres para o S3, a cada 6 h; restauração em docs/deploy.md
 scripts/deploy-ec2.sh      roda NA EC2, chamado pelo deploy.yml: pull + up --wait, e volta a versão se a nova não subir
 docker-compose.yml         banco de desenvolvimento
 docker-compose.prod.yml    stack de produção (db + api + caddy)

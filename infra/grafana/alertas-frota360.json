@@ -261,6 +261,69 @@
           }
         }
       ]
+    },
+    {
+      "uid": "frota360-backup",
+      "title": "Backup do Postgres atrasado",
+      "condition": "C",
+      "for": "5m",
+      "noDataState": "Alerting",
+      "execErrState": "Error",
+      "labels": {
+        "servico": "frota360-backup",
+        "severidade": "critica"
+      },
+      "annotations": {
+        "summary": "Nenhum backup do Postgres foi concluído nas últimas 7 horas (o normal é um a cada 6).",
+        "description": "Na EC2: systemctl status frota360-backup.timer e journalctl -u frota360-backup. Roteiro em docs/deploy.md, seção Backup do Postgres."
+      },
+      "notification_settings": {
+        "receiver": "${CONTATO}"
+      },
+      "data": [
+        {
+          "refId": "A",
+          "relativeTimeRange": {
+            "from": 86400,
+            "to": 0
+          },
+          "datasourceUid": "${DS_PROMETHEUS}",
+          "model": {
+            "refId": "A",
+            "instant": true,
+            "expr": "time() - max(max_over_time(frota360_backup_ultimo_sucesso[1d]))"
+          }
+        },
+        {
+          "refId": "B",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "B",
+            "type": "reduce",
+            "expression": "A",
+            "reducer": "last"
+          }
+        },
+        {
+          "refId": "C",
+          "datasourceUid": "__expr__",
+          "model": {
+            "refId": "C",
+            "type": "threshold",
+            "expression": "B",
+            "conditions": [
+              {
+                "evaluator": {
+                  "type": "gt",
+                  "params": [
+                    25200
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      ]
     }
   ]
 }

@@ -19,6 +19,7 @@ Os ADRs foram escritos retroativamente em 13/11/2026, a partir do raciocínio re
 | [ADR-011](ADR-011-Observabilidade-com-OpenTelemetry) | Observabilidade com OpenTelemetry, exportada ao Grafana Cloud | 13/11/2026 | Aceita |
 | [ADR-012](ADR-012-Pipeline-de-CD) | Cada merge na `main` vai para produção: GHCR, OIDC e SSM, sem SSH | 16/11/2026 | Aceita |
 | [ADR-013](ADR-013-Novo-design-system) | Design system próprio em tokens CSS, com modo claro e escuro | 22/12/2026 | Aceita |
+| [ADR-014](ADR-014-Backup-do-PostgreSQL-no-S3) | Backup do PostgreSQL no S3 a cada 6 horas, com a instância só gravando | 23/12/2026 | Aceita |
 
 "2026" sem dia indica decisão cujo commit de origem foi absorvido por um merge squash, e por isso não tem data precisa.
 

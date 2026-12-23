@@ -51,7 +51,7 @@ O painel e as regras de alerta vivem no repositório, em `infra/grafana/`, e o s
 | Arquivo | Conteúdo |
 | :---- | :---- |
 | `painel-frota360.json` | Painel **Frota360 — API**: visão geral do período (requisições, taxa de 5xx, p95, 429, exceções, memória), tráfego por status, latência p50/p95/p99, rotas mais lentas, erros por rota, banco (duração e pool), APIs externas (latência e falhas), rate limit, runtime .NET e os logs de aviso e erro. Filtro por ambiente |
-| `alertas-frota360.json` | As quatro regras da tabela abaixo, avaliadas a cada minuto e separadas por ambiente |
+| `alertas-frota360.json` | As regras da tabela abaixo, avaliadas a cada minuto; as da API, separadas por ambiente |
 
 ```powershell
 ./scripts/grafana-provisionar.ps1 -EmailAlertas voce@exemplo.com                                    # Grafana local
@@ -78,8 +78,9 @@ O painel e as regras de alerta vivem no repositório, em `infra/grafana/`, e o s
 | Taxa de 5xx | < 1% | > 5%, medido em 5 minutos, por 1 minuto | ✅ `frota360-taxa-5xx` |
 | Respostas 429 | — | Mais de 20 em 5 minutos (possível força bruta) | ✅ `frota360-pico-429` |
 | Falhas em APIs externas (Google Routes, Resend) | — | Mais de 3 em 15 minutos, por destino | ✅ `frota360-integracoes` |
+| Backup do PostgreSQL | A cada 6 horas | 7 horas sem backup concluído | ✅ `frota360-backup` |
 
-Sem tráfego, as regras ficam em OK: ausência de dado não é alerta. Quem cobre "a API caiu" é o monitor de disponibilidade.
+Sem tráfego, as regras da API ficam em OK: ausência de dado não é alerta. A do backup é o contrário: sem dado, ela dispara. Quem cobre "a API caiu" é o monitor de disponibilidade.
 
 ## Em desenvolvimento
 
