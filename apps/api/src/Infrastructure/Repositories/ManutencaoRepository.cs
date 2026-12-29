@@ -77,6 +77,15 @@ namespace Frota360.Infrastructure.Repositories
                 .Where(m => m.EmpresaId == empresaId && m.Status == StatusManutencao.Pendente && m.Veiculo!.Ativo)
                 .ToListAsync();
 
+        public async Task<IReadOnlyList<Manutencao>> ListarParaIndicadorAsync(int empresaId, DateTime de)
+            => await context.Manutencoes.AsNoTracking()
+                .Include(m => m.Veiculo)
+                .Include(m => m.Tipo)
+                .Where(m => m.EmpresaId == empresaId
+                         && (m.Status == StatusManutencao.Pendente
+                             || (m.Status == StatusManutencao.Realizada && m.DataRealizacao >= de)))
+                .ToListAsync();
+
         // Rastreado (sem AsNoTracking): serve tanto para leitura quanto para update/conclusão.
         public async Task<Manutencao?> GetByIdAsync(int id, int empresaId)
             => await context.Manutencoes

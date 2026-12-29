@@ -37,11 +37,33 @@ interface OpcaoCatalogo<K extends string> {
   desligada: string
 }
 
+interface PalavrasDoItem {
+  coluna: string
+  novo: string
+  comArtigo: string
+  doItem: string
+  plural: string
+  ativo: string
+  inativo: string
+}
+
+const PALAVRAS_DO_TIPO: PalavrasDoItem = {
+  coluna: 'Tipo',
+  novo: 'Novo tipo',
+  comArtigo: 'o tipo',
+  doItem: 'do tipo',
+  plural: 'tipos',
+  ativo: 'Ativo',
+  inativo: 'Inativo',
+}
+
 interface CatalogoSimplesProps<T, K extends string> {
   api: ApiCatalogo<T, K>
   opcao?: OpcaoCatalogo<K>
   /** Raiz da chave de cache: cobre o catálogo completo e a lista de ativos do seletor. */
   chave: string
+  /** Como a tela chama o item; sem ela, "tipo". */
+  palavras?: PalavrasDoItem
   /** Chaves das telas que desnormalizam o nome do item. */
   invalidarTambem: string[]
   podeEditar: (role?: Role) => boolean
@@ -68,6 +90,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
   api,
   opcao,
   chave,
+  palavras = PALAVRAS_DO_TIPO,
   invalidarTambem,
   podeEditar,
   idCampos,
@@ -124,7 +147,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
       setErros(
         mensagensDeErro(
           error,
-          editando ? 'Não foi possível salvar as alterações.' : 'Não foi possível cadastrar o tipo.',
+          editando ? 'Não foi possível salvar as alterações.' : `Não foi possível cadastrar ${palavras.comArtigo}.`,
         ),
       ),
   })
@@ -140,7 +163,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
       setErroLinha([])
       invalidar()
     },
-    onError: (error) => setErroLinha(mensagensDeErro(error, 'Não foi possível alterar a situação do tipo.')),
+    onError: (error) => setErroLinha(mensagensDeErro(error, `Não foi possível alterar a situação ${palavras.doItem}.`)),
   })
 
   const excluirMutation = useMutation({
@@ -152,7 +175,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
       invalidar()
     },
     // 422 aqui é o "em uso": a própria API responde pedindo para inativar.
-    onError: (error) => setErrosExclusao(mensagensDeErro(error, 'Não foi possível excluir o tipo.')),
+    onError: (error) => setErrosExclusao(mensagensDeErro(error, `Não foi possível excluir ${palavras.comArtigo}.`)),
   })
 
   function handleSubmit(e: FormEvent) {
@@ -198,7 +221,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
         acoes={
           podeCadastrar && (
             <button type="button" className="btn btn-primary" onClick={abrirCadastro}>
-              Novo tipo
+              {palavras.novo}
             </button>
           )
         }
@@ -252,8 +275,8 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
                   value={form.ativo}
                   onChange={(e) => setForm({ ...form, ativo: e.target.value })}
                 >
-                  <option value="true">Ativo</option>
-                  <option value="false">Inativo</option>
+                  <option value="true">{palavras.ativo}</option>
+                  <option value="false">{palavras.inativo}</option>
                 </select>
               </div>
             )}
@@ -270,7 +293,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
         <table className="table">
           <thead>
             <tr>
-              <th>Tipo</th>
+              <th>{palavras.coluna}</th>
               {opcao && <th>{opcao.rotulo}</th>}
               <th>Situação</th>
               <th>Cadastrado em</th>
@@ -283,7 +306,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
               pending={itensQuery.isPending}
               error={itensQuery.error}
               empty={itensQuery.isSuccess && itens.length === 0}
-              textoCarregando="Carregando tipos…"
+              textoCarregando={`Carregando ${palavras.plural}…`}
               textoErro={textoErro}
               textoVazio={textoVazio}
             />
@@ -293,7 +316,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
                 {opcao && <td>{item[opcao.campo] ? opcao.ligada : opcao.desligada}</td>}
                 <td>
                   <span className={item.ativo ? 'tag tag-success' : 'tag tag-neutral'}>
-                    {item.ativo ? 'Ativo' : 'Inativo'}
+                    {item.ativo ? palavras.ativo : palavras.inativo}
                   </span>
                 </td>
                 <td>{formatDate(item.dataInclusao)}</td>
@@ -311,7 +334,7 @@ export function CatalogoSimples<T extends ItemCatalogo & Record<K, boolean>, K e
                         </button>
                       )}
                       <RowActions
-                        descricao={`o tipo ${item.nome}`}
+                        descricao={`${palavras.comArtigo} ${item.nome}`}
                         onEditar={podeCadastrar ? () => abrirEdicao(item) : undefined}
                         onExcluir={
                           podeExcluir

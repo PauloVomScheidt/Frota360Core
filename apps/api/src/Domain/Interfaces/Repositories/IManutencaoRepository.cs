@@ -26,6 +26,9 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// </summary>
         Task<IEnumerable<Manutencao>> ListarPendentesAsync(int empresaId);
 
+        /// <summary>As pendentes e as realizadas a partir de <paramref name="de"/>, com veículo e tipo.</summary>
+        Task<IReadOnlyList<Manutencao>> ListarParaIndicadorAsync(int empresaId, DateTime de);
+
         Task<Manutencao?> GetByIdAsync(int id, int empresaId);
 
         /// <summary>

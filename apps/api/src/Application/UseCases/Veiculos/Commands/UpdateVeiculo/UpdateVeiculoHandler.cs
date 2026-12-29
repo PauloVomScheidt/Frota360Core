@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
 {
     public sealed class UpdateVeiculoHandler(IVeiculoRepository repository,
+                                             ICategoriaVeiculoRepository categoriaRepository,
                                              IRotaRepository rotaRepository,
                                              ICurrentUserService currentUser,
                                              IAuditoriaService auditoria,
@@ -43,6 +44,13 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                     && await rotaRepository.ExisteRotaAtivaComVeiculoAsync(currentUser.EmpresaId, veiculo.Id))
                     throw new InvalidOperationException("Este veículo está em rota. Encerre a rota antes de inativá-lo.");
 
+                var categoria = await CategoriaDoVeiculo.ResolverAsync(
+                    categoriaRepository, currentUser.EmpresaId, request.CategoriaVeiculoId, veiculo.CategoriaVeiculoId);
+
+                var categoriaAnterior = veiculo.CategoriaVeiculoId is int anteriorId
+                    ? await categoriaRepository.GetByIdAsync(anteriorId, currentUser.EmpresaId)
+                    : null;
+
                 // O diff é montado antes de a entidade ser mutada — depois disso o "antes" se perde.
                 var alteracoes = new AlteracoesBuilder()
                     .Comparar("Nome", veiculo.NomeVeiculo, request.NomeVeiculo)
@@ -52,6 +60,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                     .Comparar("Último motorista", veiculo.UltimoMotorista, request.UltimoMotorista)
                     .Comparar("Data da última viagem", veiculo.DataUltimaViagem, request.DataUltimaViagem)
                     .Comparar("Capacidade do tanque", veiculo.CapacidadeTanque, request.CapacidadeTanque)
+                    .Comparar("Categoria", categoriaAnterior?.Nome, categoria?.Nome)
                     .Comparar("Ativo", veiculo.Ativo, request.Ativo)
                     .Construir();
 
@@ -62,6 +71,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                 veiculo.UltimoMotorista = request.UltimoMotorista;
                 veiculo.DataUltimaViagem = request.DataUltimaViagem;
                 veiculo.CapacidadeTanque = request.CapacidadeTanque;
+                veiculo.CategoriaVeiculoId = categoria?.Id;
                 veiculo.Ativo = request.Ativo;
 
                 var atualizado = await repository.UpdateAsync(veiculo);
@@ -74,7 +84,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                 // Editar a ficha não tira o carro da estrada: a resposta precisa refletir isso.
                 var emRota = await rotaRepository.ExisteRotaAtivaComVeiculoAsync(currentUser.EmpresaId, atualizado.Id);
 
-                return atualizado.ToResponse(emRota);
+                return atualizado.ToResponse(emRota, categoria?.Nome);
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {

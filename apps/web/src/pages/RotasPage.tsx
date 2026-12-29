@@ -1,5 +1,6 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
 import { rotasApi } from '../api/rotas'
 import { motoristasApi } from '../api/motoristas'
 import { veiculosApi } from '../api/veiculos'
@@ -13,7 +14,7 @@ import type {
 } from '../api/types'
 import { pode } from '../auth/permissions'
 import { useSession } from '../auth/useSession'
-import { AppLayout, PageHeader } from '../components/AppLayout'
+import { AppLayout, ErrorList, PageHeader } from '../components/AppLayout'
 import { Bloco, FiltroPilulas } from '../components/Blocos'
 import {
   ConfirmDialog,
@@ -29,6 +30,7 @@ import { CheckIcon } from '../components/icons'
 import { agoraInputDataHora, formatKm, formatMomento, paraInputDataHora } from '../lib/format'
 import { statusDaRota } from '../lib/rota'
 import { veiculosParaLancar } from '../lib/veiculo'
+import { FaixaDeKmSemRota, IntervalosSemRota } from '../components/IntervalosSemRota'
 import { TrajetoRota } from '../components/TrajetoRota'
 
 const mutedText = 'var(--color-text-muted)'
@@ -65,7 +67,6 @@ function RotaFormulario({
   editando,
   form,
   onFormChange,
-  onAplicarVeiculo,
   onSubmit,
   onCancelar,
   pending,
@@ -76,7 +77,6 @@ function RotaFormulario({
   editando: RotaResponse | null
   form: FormularioRota
   onFormChange: (form: FormularioRota) => void
-  onAplicarVeiculo: (codigoVeiculo: string) => void
   onSubmit: (e: FormEvent) => void
   onCancelar: () => void
   pending: boolean
@@ -156,7 +156,7 @@ function RotaFormulario({
             className="input"
             required
             value={form.codigoVeiculo}
-            onChange={(e) => onAplicarVeiculo(e.target.value)}
+            onChange={(e) => onFormChange({ ...form, codigoVeiculo: e.target.value })}
           >
             <option value="">Selecione…</option>
             {veiculos.map((v) => (
@@ -177,7 +177,7 @@ function RotaFormulario({
               min={0}
               max={2000000}
               required
-              placeholder="0"
+              placeholder="O que está no painel"
               value={form.kmInicial}
               onChange={(e) => onFormChange({ ...form, kmInicial: e.target.value })}
             />
@@ -185,9 +185,9 @@ function RotaFormulario({
         )}
         {!editando && (
           <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
-            A quilometragem inicial já vem sugerida com o odômetro atual do veículo. Ela não pode
-            ser menor que esse número — e, se for maior, o odômetro do veículo é atualizado já na
-            abertura da rota. O encerramento é feito depois, pela ação "Encerrar" na linha da rota.
+            Digite a quilometragem que está no painel do veículo. Ela não pode ser menor que o odômetro
+            registrado e, se for maior, ele é atualizado na abertura da rota. O encerramento é feito
+            depois, pela ação "Encerrar" na linha da rota.
           </p>
         )}
       </SecaoCampos>
@@ -196,6 +196,8 @@ function RotaFormulario({
 }
 
 type FiltroDeSituacao = 'todas' | 'abertas' | 'encerradas'
+const ABAS = ['todas', 'abertas', 'encerradas', 'semRota'] as const
+type Aba = (typeof ABAS)[number]
 
 const ATIVO_DO_FILTRO: Record<FiltroDeSituacao, boolean | undefined> = {
   todas: undefined,
@@ -361,6 +363,7 @@ function EncerramentoRotaFormulario({
             max={2000000}
             required
             autoFocus
+            placeholder="O que está no painel"
             value={form.kmFinal}
             onChange={(e) => onFormChange({ ...form, kmFinal: e.target.value })}
           />
@@ -393,10 +396,6 @@ export function RotasPage() {
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<RotaResponse | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
-  // Guarda a última sugestão de km para não sobrescrever um valor digitado à mão.
-  // Nunca aparece na tela — só é lido/escrito dentro de handlers — então é ref, não
-  // state: mudar esse valor não precisa redesenhar o componente.
-  const kmSugeridoRef = useRef('')
   const [erros, setErros] = useState<string[]>([])
 
   const [paraEncerrar, setParaEncerrar] = useState<RotaResponse | null>(null)
@@ -406,7 +405,9 @@ export function RotasPage() {
   const [paraExcluir, setParaExcluir] = useState<RotaResponse | null>(null)
   const [errosExclusao, setErrosExclusao] = useState<string[]>([])
 
-  const [situacao, setSituacao] = useState<FiltroDeSituacao>('todas')
+  const [params, setParams] = useSearchParams()
+  const aba = ABAS.find((a) => a === params.get('aba')) ?? 'todas'
+  const situacao = aba === 'semRota' ? 'todas' : aba
   const ativo = ATIVO_DO_FILTRO[situacao]
   const paginacao = usePaginacaoServidor()
 
@@ -414,6 +415,9 @@ export function RotasPage() {
     queryKey: ['rotas', paginacao.pagina, paginacao.tamanhoPagina, situacao],
     queryFn: () => rotasApi.getAll({ ativo, pagina: paginacao.pagina, tamanhoPagina: paginacao.tamanhoPagina }),
   })
+  const intervalosQuery = useQuery({ queryKey: ['rotas', 'intervalos'], queryFn: rotasApi.intervalos })
+  const intervalos = intervalosQuery.data ?? []
+  const paraExplicar = intervalos.filter((i) => !i.explicacao)
   const motoristasQuery = useQuery({ queryKey: ['motoristas'], queryFn: motoristasApi.getAll })
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
 
@@ -421,33 +425,6 @@ export function RotasPage() {
   const veiculos = veiculosParaLancar(veiculosQuery.data ?? [], editando?.codigoVeiculo)
   const dados = rotasQuery.data
   const rotas = dados?.itens ?? []
-
-  // Nome do motorista **e placa do veículo** agora vêm desnormalizados na resposta — a
-  // tabela não cruza mais nada. O mapa sobreviveu só para as sugestões de quilometragem
-  // (abertura e encerramento), que precisam do odômetro atual do veículo, e para isso a
-  // tela já carrega a lista de veículos por causa do select do formulário.
-  const veiculoPorId = useMemo(
-    () => new Map((veiculosQuery.data ?? []).map((v) => [v.id, v])),
-    [veiculosQuery.data],
-  )
-
-  /**
-   * Troca de veículo sugere o odômetro atual dele como quilometragem de abertura,
-   * exceto se o operador já digitou um km próprio.
-   */
-  function aplicarVeiculo(codigoVeiculo: string) {
-    const veiculo = veiculoPorId.get(Number(codigoVeiculo))
-    const nova = veiculo ? String(veiculo.quilometragem) : ''
-    setForm((atual) => {
-      const podeSubstituir = atual.kmInicial === '' || atual.kmInicial === kmSugeridoRef.current
-      return {
-        ...atual,
-        codigoVeiculo,
-        kmInicial: nova !== '' && podeSubstituir ? nova : atual.kmInicial,
-      }
-    })
-    if (nova !== '') kmSugeridoRef.current = nova
-  }
 
   // Cadastro e edição compartilham o mesmo formulário: o id decide o verbo HTTP.
   // Só o POST leva `kmInicial` — o PUT não altera o hodômetro de abertura.
@@ -559,7 +536,6 @@ export function RotasPage() {
   function abrirCadastro() {
     setEditando(null)
     setForm({ ...FORM_VAZIO, dataInicio: agoraInputDataHora() })
-    kmSugeridoRef.current = ''
     setErros([])
     setAberto(true)
   }
@@ -586,7 +562,6 @@ export function RotasPage() {
       // Não vai no PUT, mas o estado precisa do campo — a edição nem o exibe.
       kmInicial: String(rota.kmInicial),
     })
-    kmSugeridoRef.current = ''
     setErros([])
     setAberto(true)
   }
@@ -595,16 +570,13 @@ export function RotasPage() {
     setAberto(false)
     setEditando(null)
     setForm(FORM_VAZIO)
-    kmSugeridoRef.current = ''
     setErros([])
   }
 
   function abrirEncerramento(rota: RotaResponse) {
     setParaEncerrar(rota)
     setFormEncerramento({
-      // O odômetro atual do veículo é o palpite mais próximo do real; sem o veículo
-      // em cache, o km de abertura é o mínimo aceito pela API.
-      kmFinal: String(veiculoPorId.get(rota.codigoVeiculo)?.quilometragem ?? rota.kmInicial),
+      kmFinal: '',
       dataFim: agoraInputDataHora(),
     })
     setErrosEncerramento([])
@@ -614,6 +586,11 @@ export function RotasPage() {
     setParaEncerrar(null)
     setFormEncerramento(ENCERRAMENTO_VAZIO)
     setErrosEncerramento([])
+  }
+
+  function mudarAba(nova: Aba) {
+    setParams(nova === 'todas' ? {} : { aba: nova }, { replace: true })
+    paginacao.resetar()
   }
 
   useAcaoDeNavegacao((acao) => {
@@ -652,7 +629,6 @@ export function RotasPage() {
           editando={editando}
           form={form}
           onFormChange={setForm}
-          onAplicarVeiculo={aplicarVeiculo}
           onSubmit={handleSubmit}
           onCancelar={fecharForm}
           pending={salvarMutation.isPending}
@@ -662,44 +638,56 @@ export function RotasPage() {
         />
       )}
 
+      {aba !== 'semRota' && <FaixaDeKmSemRota intervalos={paraExplicar} onVer={() => mudarAba('semRota')} />}
+
       <Bloco
         titulo="Rotas da frota"
         acoes={
-          <FiltroPilulas<FiltroDeSituacao>
+          <FiltroPilulas<Aba>
             rotulo="Situação"
-            valor={situacao}
-            onMudar={(valor) => {
-              setSituacao(valor)
-              paginacao.resetar()
-            }}
+            valor={aba}
+            onMudar={mudarAba}
             opcoes={[
               { valor: 'todas', rotulo: 'Todas' },
               { valor: 'abertas', rotulo: 'Abertas' },
               { valor: 'encerradas', rotulo: 'Encerradas' },
+              { valor: 'semRota', rotulo: 'Km sem rota', quantidade: paraExplicar.length || undefined },
             ]}
           />
         }
       >
-        <TabelaRotas
-          rotas={rotas}
-          textoVazio={TEXTO_VAZIO[situacao]}
-          colunas={colunas}
-          mostrarAcoes={mostrarAcoes}
-          podeCadastrar={podeCadastrar}
-          podeExcluir={podeExcluir}
-          pending={rotasQuery.isPending}
-          error={rotasQuery.error}
-          isSuccess={rotasQuery.isSuccess}
-          onEncerrar={abrirEncerramento}
-          onEditar={abrirEdicao}
-          onExcluir={(rota) => {
-            setErrosExclusao([])
-            setParaExcluir(rota)
-          }}
-        />
+        {aba !== 'semRota' ? (
+          <TabelaRotas
+            rotas={rotas}
+            textoVazio={TEXTO_VAZIO[situacao]}
+            colunas={colunas}
+            mostrarAcoes={mostrarAcoes}
+            podeCadastrar={podeCadastrar}
+            podeExcluir={podeExcluir}
+            pending={rotasQuery.isPending}
+            error={rotasQuery.error}
+            isSuccess={rotasQuery.isSuccess}
+            onEncerrar={abrirEncerramento}
+            onEditar={abrirEdicao}
+            onExcluir={(rota) => {
+              setErrosExclusao([])
+              setParaExcluir(rota)
+            }}
+          />
+        ) : intervalosQuery.isSuccess ? (
+          <IntervalosSemRota paraExplicar={paraExplicar} explicados={intervalos.filter((i) => i.explicacao)} />
+        ) : (
+          <div className="card p-4">
+            {intervalosQuery.error ? (
+              <ErrorList mensagens={mensagensDeErro(intervalosQuery.error, 'Não foi possível carregar os km sem rota.')} />
+            ) : (
+              'Carregando…'
+            )}
+          </div>
+        )}
       </Bloco>
 
-      <Paginacao {...paginacao.props(dados)} pending={rotasQuery.isFetching} />
+      {aba !== 'semRota' && <Paginacao {...paginacao.props(dados)} pending={rotasQuery.isFetching} />}
 
       {paraEncerrar && (
         <EncerramentoRotaFormulario

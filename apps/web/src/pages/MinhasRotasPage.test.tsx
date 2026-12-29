@@ -196,12 +196,12 @@ describe('MinhasRotasPage — encerrar', () => {
     return screen.getByRole('dialog', { name: 'Encerrar rota' })
   }
 
-  it('abre com o odômetro do veículo e a data de hoje, e envia o km final', async () => {
+  it('abre com o km vazio e a data de hoje, e envia o km final', async () => {
     const encerrar = capturar('post', '/rota/:id/encerrar', responderJson({ ...ATIVA, ativo: false }))
     const { user, minhas } = montar()
     const dialogo = await abrirEncerramento(user)
 
-    expect(within(dialogo).getByLabelText('Quilometragem final')).toHaveValue(120_000)
+    expect(within(dialogo).getByLabelText('Quilometragem final')).toHaveValue(null)
     expect(within(dialogo).getByLabelText('Fim (opcional)')).toHaveValue(AGORA)
 
     await user.clear(within(dialogo).getByLabelText('Quilometragem final'))
@@ -220,6 +220,7 @@ describe('MinhasRotasPage — encerrar', () => {
     capturar('post', '/rota/:id/encerrar', responderErro(422, [mensagem]))
     const { user } = montar()
     const dialogo = await abrirEncerramento(user)
+    await user.type(within(dialogo).getByLabelText('Quilometragem final'), '120412')
     await user.click(within(dialogo).getByRole('button', { name: 'Encerrar' }))
 
     expect(await within(dialogo).findByText(mensagem)).toBeInTheDocument()
@@ -246,7 +247,7 @@ describe('MinhasRotasPage — abrir rota', () => {
     expect(within(dialogo).getByLabelText('Início')).toHaveValue(AGORA)
   })
 
-  it('o POST sai sem codigoMotorista, com o trajeto calculado e o km sugerido', async () => {
+  it('o POST sai sem codigoMotorista, com o trajeto calculado e o km digitado', async () => {
     const abrir = capturar('post', '/rota', responderJson(ATIVA))
     const { user, calculo } = montar({ rotaAtiva: null })
     const dialogo = await abrirFormulario(user)
@@ -254,8 +255,9 @@ describe('MinhasRotasPage — abrir rota', () => {
     await user.click(within(dialogo).getByRole('button', { name: 'Escolher sugestão para Partida' }))
     await user.click(within(dialogo).getByRole('button', { name: 'Escolher sugestão para Chegada' }))
     await waitFor(() => expect(calculo).toHaveLength(1))
-    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
-    expect(within(dialogo).getByLabelText('Quilometragem inicial')).toHaveValue(50_000)
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
+    expect(within(dialogo).getByLabelText('Quilometragem inicial')).toHaveValue(null)
+    await user.type(within(dialogo).getByLabelText('Quilometragem inicial'), '50080')
     await user.click(within(dialogo).getByRole('button', { name: 'Abrir rota' }))
 
     await waitFor(() => expect(abrir).toHaveLength(1))
@@ -271,7 +273,7 @@ describe('MinhasRotasPage — abrir rota', () => {
       polylineCodificada: 'poly',
       codigoVeiculo: 1,
       dataInicio: AGORA,
-      kmInicial: 50_000,
+      kmInicial: 50_080,
     })
     expect(abrir[0].corpo).not.toHaveProperty('codigoMotorista')
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
@@ -295,20 +297,19 @@ describe('MinhasRotasPage — abrir rota', () => {
     expect(within(dialogo).getByRole('option', { name: /ABC1D02/ })).toBeEnabled()
   })
 
-  it('a sugestão de km não sobrescreve um número digitado', async () => {
+  it('trocar de veículo não mexe no km digitado', async () => {
     const { user } = montar({ rotaAtiva: null })
     const dialogo = await abrirFormulario(user)
     const km = within(dialogo).getByLabelText('Quilometragem inicial')
-    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
-    await user.clear(km)
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
     await user.type(km, '50100')
-    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2 (120.000 km)')
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2')
     expect(km).toHaveValue(50_100)
   })
 
   it.each([
-    ['ABC1D02 — Caminhão 2 (120.000 km)', 'Este veículo tem manutenção atrasada.', ['Troca de óleo · prevista aos 118.680 km · atrasada', 'Revisão de freios · prevista aos 120.400 km · faltam 400 km']],
-    ['ABC1D01 — Caminhão 1 (50.000 km)', 'Este veículo tem manutenção prevista.', ['Alinhamento · prevista aos 52.000 km · faltam 2.000 km']],
+    ['ABC1D02 — Caminhão 2', 'Este veículo tem manutenção atrasada.', ['Troca de óleo · prevista aos 118.680 km · atrasada', 'Revisão de freios · prevista aos 120.400 km · faltam 400 km']],
+    ['ABC1D01 — Caminhão 1', 'Este veículo tem manutenção prevista.', ['Alinhamento · prevista aos 52.000 km · faltam 2.000 km']],
   ])('escolher %s mostra o aviso "%s", atrasadas primeiro, sem bloquear', async (veiculo, titulo, itens) => {
     const { user, manutencoes } = montar({ rotaAtiva: null })
     const dialogo = await abrirFormulario(user)
@@ -323,7 +324,7 @@ describe('MinhasRotasPage — abrir rota', () => {
   it('só vencendo no veículo escolhido avisa "vencendo"', async () => {
     const { user } = montar({ rotaAtiva: null, pendencias: { '1': [PENDENCIAS['2'][0]] } })
     const dialogo = await abrirFormulario(user)
-    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
     expect(await within(dialogo).findByText('Este veículo tem manutenção vencendo.')).toBeInTheDocument()
   })
 
@@ -331,7 +332,7 @@ describe('MinhasRotasPage — abrir rota', () => {
     const pelaData = fabricarManutencao({ tipoManutencaoNome: 'Alinhamento', quilometragemPrevista: 58_000, kmRestantes: 8_000, diasRestantes: 1 })
     const { user } = montar({ rotaAtiva: null, pendencias: { '1': [pelaData] } })
     const dialogo = await abrirFormulario(user)
-    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
     expect(await within(dialogo).findByText('Este veículo tem manutenção vencendo.')).toBeInTheDocument()
     expect(within(dialogo).getByRole('listitem')).toHaveTextContent('Alinhamento · prevista aos 58.000 km · vence amanhã')
   })
@@ -343,7 +344,8 @@ describe('MinhasRotasPage — abrir rota', () => {
     const dialogo = await abrirFormulario(user)
     await user.type(within(dialogo).getByLabelText('Partida'), 'Joinville')
     await user.type(within(dialogo).getByLabelText('Chegada'), 'Curitiba')
-    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
+    await user.type(within(dialogo).getByLabelText('Quilometragem inicial'), '50080')
     await user.click(within(dialogo).getByRole('button', { name: 'Abrir rota' }))
 
     expect(await within(dialogo).findByText(mensagem)).toBeInTheDocument()

@@ -13,6 +13,7 @@ namespace Frota360.Application.Services
                                    ITipoManutencaoRepository tipoManutencaoRepository,
                                    ITipoDespesaRepository tipoDespesaRepository,
                                    ITipoCombustivelRepository tipoCombustivelRepository,
+                                   ICategoriaVeiculoRepository categoriaVeiculoRepository,
                                    ILogger<BackofficeService> logger) : IBackofficeService
     {
         public async Task<EmpresaProvisionadaResponse> ProvisionarEmpresaAsync(ProvisionarEmpresaRequest request)
@@ -31,6 +32,7 @@ namespace Frota360.Application.Services
             await SemearTiposManutencaoAsync(empresa.Id);
             await SemearTiposDespesaAsync(empresa.Id);
             await SemearTiposCombustivelAsync(empresa.Id);
+            await SemearCategoriasVeiculoAsync(empresa.Id);
 
             var convite = await conviteService.CriarParaEmpresaAsync(
                 empresa.Id, criadoPorUsuarioId: null, request.EmailAdmin, Roles.Admin);
@@ -107,6 +109,20 @@ namespace Frota360.Application.Services
                 }));
 
             LogCatalogoPadraoDeCombustivelSemeadoParaA(logger, empresaId, TiposCombustivelPadrao.Itens.Count);
+        }
+
+        private async Task SemearCategoriasVeiculoAsync(int empresaId)
+        {
+            var agora = DateTime.Now;
+
+            await categoriaVeiculoRepository.AddRangeAsync(
+                CategoriasVeiculoPadrao.Itens.Select(nome => new CategoriaVeiculo
+                {
+                    EmpresaId = empresaId,
+                    Nome = nome,
+                    Ativo = true,
+                    DataInclusao = agora
+                }));
         }
 
         private static readonly Action<ILogger, int, string, string, Exception?> _logEmpresaProvisionada =

@@ -333,6 +333,8 @@ $avulsas = @(
 )
 $fatorIntervalo = @{ leve = 1.0; van = 1.0; medio = 1.5; pesado = 2.0 }
 
+$categoriaDaClasse = @{ leve = 'Picape e utilitário leve'; van = 'Van e furgão'; medio = 'Caminhão leve ou médio'; pesado = 'Caminhão pesado' }
+
 $multas = @(
     @{ Valor = 130.16; Obs = 'Excesso de velocidade em até 20%' }
     @{ Valor = 195.23; Obs = 'Estacionamento em local proibido' }
@@ -543,11 +545,15 @@ if ($Continuar) {
     }
 }
 
+$categorias = @{}
+if (-not $Continuar) { foreach ($c in @(Api 'Get' '/categoriaveiculo' | Where-Object { $_ -and -not $semApi })) { $categorias[$c.nome] = $c.id } }
+
 foreach ($v in @($frota | Where-Object { -not $Continuar })) {
     $v.Placa = Nova-Placa
     $v.Km = $v.KmIni + (SortearInt -3000 3000)
     $v.Id = (Api 'Post' '/veiculo' @{
         nomeVeiculo = $v.Nome; marcaVeiculo = $v.Marca; placa = $v.Placa; quilometragem = $v.Km; capacidadeTanque = $v.Tanque
+        categoriaVeiculoId = $categorias[$categoriaDaClasse[$v.Classe]]
     }).id
     $v.Livre = $inicio
     $v.Litros = $v.Tanque * (Sortear 0.4 0.9)
@@ -732,6 +738,8 @@ for ($dia = $inicio; $dia -le $ultimoDia; $dia = $dia.AddDays(1)) {
         $chegada = $saida.AddHours($horas)
         if ($chegada -gt $limiteFim) { continue }
 
+        # Km sem rota (RN31): o veículo rodou sem ninguém registrar.
+        if (Chance 0.015) { $v.Km += SortearInt 18 95 }
         $rotaId = Abrir-Rota $v $m $saida $destino
         Rodar $v $m $km $saida $horas
         $v.Km += $km

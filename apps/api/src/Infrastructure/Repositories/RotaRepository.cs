@@ -128,6 +128,16 @@ namespace Frota360.Infrastructure.Repositories
         private IQueryable<Rota> DoVeiculo(int empresaId, int veiculoId)
             => ComIncludes().Where(r => r.EmpresaId == empresaId && r.CodigoVeiculo == veiculoId);
 
+        public async Task<IReadOnlyList<PontoDeRota>> ListarPontosAsync(int empresaId, int? veiculoId = null)
+            => await context.Rotas.AsNoTracking()
+                .Where(r => r.EmpresaId == empresaId && (veiculoId == null || r.CodigoVeiculo == veiculoId))
+                .Select(r => new PontoDeRota(r.Id, r.CodigoVeiculo, r.DataInicio, r.DataFim, r.KmInicial, r.KmFinal,
+                    r.KmSemRotaExplicado, r.ExplicacaoKmSemRota))
+                .ToListAsync();
+
+        public async Task<IReadOnlyList<Rota>> ListarPorIdsAsync(int empresaId, IReadOnlyCollection<int> ids)
+            => await ComIncludes().Where(r => r.EmpresaId == empresaId && ids.Contains(r.Id)).ToListAsync();
+
         // Rastreado (sem AsNoTracking): serve tanto para leitura quanto para update.
         public async Task<Rota?> GetByIdAsync(int id, int empresaId)
             => await context.Rotas

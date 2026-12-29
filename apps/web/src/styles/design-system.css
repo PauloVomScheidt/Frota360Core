@@ -266,6 +266,12 @@ strong, b { font-weight: 600; }
 .ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .amostra { flex: none; width: 10px; height: 10px; border-radius: 3px; }
 
+/* — indicadores — */
+.indicadores-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-3); }
+.cartao-indicador { display: flex; flex-direction: column; padding: 20px 22px 22px; }
+.cartao-indicador > .resumo-itens { margin-block: auto 18px; padding-top: 14px; }
+.cartao-indicador > .btn { align-self: flex-start; }
+
 /* — barras — */
 .barra { height: 8px; border-radius: 4px; background: var(--color-trilho); overflow: hidden; }
 .barra-alta { height: 10px; border-radius: 5px; }

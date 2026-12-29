@@ -114,6 +114,13 @@ export const GridIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const IndicadorIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <path d="M4 17a8 8 0 0116 0" />
+    <path d="M12 17l4-5" />
+  </Icon>
+)
+
 export const MailIcon = (p: IconProps) => (
   <Icon {...p}>
     <rect x={2} y={4} width={20} height={16} />

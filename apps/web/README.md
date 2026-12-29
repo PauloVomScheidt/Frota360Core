@@ -57,6 +57,7 @@ A URL da API vem de `VITE_API_URL` (`.env.development` / `.env.production`).
 | `/documentos` | gestão (cadastro: Admin/Supervisor) | Vencimento de licenciamento, seguro, CNH e outros |
 | `/custos` | gestão | Abastecimentos, manutenções e despesas consolidados, com totais e R$/km |
 | `/minhas-rotas` | Motorista | Abrir e encerrar as próprias rotas |
+| `/categorias-veiculo` | Admin/Supervisor | Categorias para agrupar veículos parecidos |
 | `/tipos-manutencao` | Admin/Supervisor | Catálogo de tipos de manutenção |
 | `/tipos-despesa` | Admin/Supervisor | Catálogo de tipos de despesa |
 | `/tipos-combustivel` | Admin/Supervisor | Catálogo de combustíveis (a leitura na API é aberta a todos) |

@@ -14,6 +14,7 @@ erDiagram
     EMPRESA ||--o{ LOG_AUDITORIA : "registra"
     USUARIO ||--o{ ROTA : "dirige (motorista)"
     USUARIO ||--o{ ENVIO_RESUMO_SEMANAL : "recebe"
+    CATEGORIA_VEICULO |o--o{ VEICULO : "agrupa"
     VEICULO ||--o{ ROTA : "percorre"
     VEICULO ||--o{ MANUTENCAO : "recebe"
     TIPO_MANUTENCAO ||--o{ MANUTENCAO : "classifica"
@@ -71,6 +72,7 @@ erDiagram
         string Placa "única por empresa"
         int Quilometragem "odômetro, só avança"
         int CapacidadeTanque "litros, opcional"
+        int CategoriaVeiculoId FK "opcional"
         string UltimoMotorista
         datetime DataUltimaViagem
         bool Ativo
@@ -95,6 +97,8 @@ erDiagram
         int DuracaoEstimadaSegundos
         string PolylineCodificada
         datetime DataCalculoRota
+        string ExplicacaoKmSemRota "opcional"
+        int KmSemRotaExplicado "opcional"
     }
     TIPO_MANUTENCAO {
         int Id PK
@@ -187,10 +191,11 @@ erDiagram
 
 | Entidade | Papel no domínio |
 | :---- | :---- |
-| `Empresa` | O tenant. Tudo pertence a uma empresa. |
+| `Empresa` | O tenant. Tudo pertence a uma empresa. Guarda também as metas dos cinco indicadores (`MetaManutencaoNoPrazo`, `MetaKmSemRota`, `MetaPrecoDoCombustivel`, `MetaUsoDaFrota`, `MetaCustoPorKm`). |
 | `Usuario` | Quem entra no sistema. **O motorista é um usuário com papel `Motorista`** — não existe tabela de motoristas ([ADR-003](ADR-003-Motorista-e-um-Usuario)). |
 | `Convite` | Porta de entrada: e-mail, papel e o hash do token, com validade de 7 dias. |
 | `Veiculo` | A frota. `Quilometragem` é o odômetro, que só avança. |
+| `CategoriaVeiculo` | Catálogo que agrupa veículos parecidos. Semeado com seis. |
 | `Rota` | Uma viagem: motorista, veículo, odômetro inicial e final, endereços e, opcionalmente, o traçado calculado. |
 | `TipoManutencao` / `Manutencao` | Catálogo e agenda de manutenção preventiva. |
 | `Abastecimento` | Apontamento fiscal de combustível. Separa **o dono do gasto** (`MotoristaId`) de **quem lançou** (`UsuarioId`). |
@@ -211,6 +216,8 @@ Alguns dados aparecem na tela mas são calculados na leitura, de propósito: gua
 | Custo consolidado | União, na consulta, de `Abastecimento.Valor`, `Manutencao.Custo` (só realizadas) e `Despesa.Valor` — não há tabela de custos ([ADR-005](ADR-005-Custos-como-read-model)) |
 | Consumo (km/l) | Odômetro e litros dos abastecimentos do veículo, tanque a tanque |
 | Avisos do abastecimento | Litros, odômetro e data comparados à capacidade do tanque e aos outros abastecimentos do veículo |
+| Km sem rota registrada | Km inicial de cada rota comparado ao maior km final anterior do veículo; só a explicação é gravada, na rota seguinte |
+| Manutenção no prazo | Km e data em que foi feita comparados aos previstos; o odômetro de um mês passado é a maior leitura até o fim dele |
 
 O contrário também acontece: `Rota.KmPercorrido` **é** gravado, porque é fato histórico da viagem e não muda depois do encerramento. Já `Abastecimento.Valor` é gravado, mas sempre recalculado pelo servidor (litros × R$/l).
 
@@ -226,7 +233,7 @@ O contrário também acontece: `Rota.KmPercorrido` **é** gravado, porque é fat
 | `Rota` | Único em `(EmpresaId, CodigoVeiculo)` e em `(EmpresaId, CodigoMotorista)` enquanto a rota está aberta | RN22 |
 | `EnvioResumoSemanal` | Único em `(UsuarioId, Semana)` | RN25 |
 | `Documento` | Único por veículo no licenciamento e por motorista na CNH; exige exatamente um dono | RN27 |
-| Catálogos (`TipoManutencao`, `TipoDespesa`, `TipoCombustivel`, `Posto`) | Único em `(EmpresaId, Nome)` | — |
+| Catálogos (`CategoriaVeiculo`, `TipoManutencao`, `TipoDespesa`, `TipoCombustivel`, `Posto`) | Único em `(EmpresaId, Nome)` | — |
 | `Rota`, `Manutencao`, `Abastecimento`, `Despesa` | Chaves estrangeiras `Restrict` para veículo e usuário | RN08 — histórico não some em cascata |
 | `Abastecimento.RotaId` | Chave estrangeira `SetNull` | Excluir a rota não apaga o gasto |
 

@@ -74,6 +74,10 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// <summary>A primeira rota do veículo iniciada depois do momento.</summary>
         Task<Rota?> GetSeguinteAoMomentoAsync(int empresaId, int veiculoId, DateTime momento);
 
+        /// <summary>Todas as rotas, de um veículo ou da empresa, para calcular os km sem rota (RN31).</summary>
+        Task<IReadOnlyList<PontoDeRota>> ListarPontosAsync(int empresaId, int? veiculoId = null);
+        Task<IReadOnlyList<Rota>> ListarPorIdsAsync(int empresaId, IReadOnlyCollection<int> ids);
+
         Task<Rota> AddAsync(Rota rota);
         Task<Rota?> GetByIdAsync(int id, int empresaId);
         Task<Rota> UpdateAsync(Rota rota);

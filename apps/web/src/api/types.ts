@@ -197,6 +197,8 @@ export interface VeiculoRequest {
   dataUltimaViagem?: string | null
   /** Em litros. ⚠️ O PUT substitui o registro: omitir apaga. Sem ela, os litros não são conferidos (RN29). */
   capacidadeTanque?: number | null
+  /** Opcional. ⚠️ Como a capacidade, omitir no PUT apaga. */
+  categoriaVeiculoId?: number | null
 }
 
 /** O PUT leva também a situação: inativar é o caminho do veículo com histórico, que não pode ser excluído. */
@@ -206,6 +208,7 @@ export interface VeiculoUpdateRequest extends VeiculoRequest {
 
 export interface VeiculoResponse extends VeiculoRequest {
   id: number
+  categoriaNome?: string | null
   /** Inativo não recebe rota, abastecimento nem manutenção nova (422), mas segue nos filtros e no histórico. */
   ativo: boolean
   dataInclusao: string
@@ -490,10 +493,12 @@ export type EntidadeAuditada =
   | 'Despesa'
   | 'Documento'
   | 'TipoDespesa'
+  | 'CategoriaVeiculo'
   | 'TipoCombustivel'
   | 'Posto'
   | 'Usuario'
   | 'Convite'
+  | 'Empresa'
 
 export type AcaoAuditoria =
   | 'Criou'
@@ -674,6 +679,7 @@ export interface CustoFiltro {
   /** Teto de 100 no servidor; acima disso volta 400. */
   tamanhoPagina?: number
   veiculoId?: number
+  categoriaVeiculoId?: number
   /**
    * Preenchido, o resultado sai **só com abastecimentos**: manutenção não é atribuída a
    * motorista. A tela avisa o usuário disso.
@@ -768,6 +774,23 @@ export interface TipoCombustivelUpdateRequest extends TipoCombustivelRequest {
 }
 
 export interface TipoCombustivelResponse {
+  id: number
+  nome: string
+  ativo: boolean
+  dataInclusao: string
+}
+
+// ---------- Categoria de veículo ----------
+
+export interface CategoriaVeiculoRequest {
+  nome: string
+}
+
+export interface CategoriaVeiculoUpdateRequest extends CategoriaVeiculoRequest {
+  ativo: boolean
+}
+
+export interface CategoriaVeiculoResponse {
   id: number
   nome: string
   ativo: boolean
@@ -935,6 +958,135 @@ export interface CondutorNoMomento {
   /** As rotas vizinhas do veículo, só em `SemRegistro`. */
   anterior?: RotaResponse | null
   seguinte?: RotaResponse | null
+}
+
+/** `GET /rota/intervalos`: km que o veículo andou sem rota registrada (RN31). */
+export interface IntervaloSemRota {
+  veiculoId: number
+  veiculoPlaca: string
+  veiculoNome: string
+  kmDe: number
+  kmAte: number
+  km: number
+  anterior?: RotaResponse | null
+  /** Nula no trecho depois da última rota, que ainda não pode ser explicado. */
+  seguinte?: RotaResponse | null
+  abastecimentos: { data: string; odometro: number }[]
+  /** Nula enquanto está para conferir. */
+  explicacao?: string | null
+}
+
+/** Espelha o enum `SituacaoNoPrazo` da API (RN32). */
+export type SituacaoNoPrazo = 'Atrasada' | 'ForaDoPrazo' | 'NoPrazo'
+
+export interface ManutencaoMedida {
+  id: number
+  veiculoId: number
+  veiculoNome: string
+  veiculoPlaca: string
+  tipoManutencaoNome: string
+  situacao: SituacaoNoPrazo
+  quilometragemPrevista?: number | null
+  dataPrevista?: string | null
+  /** O km em que foi feita ou, na atrasada, o do veículo no fim do mês. */
+  quilometragem?: number | null
+  dataRealizacao?: string | null
+}
+
+export interface IndicadorResponse {
+  ano: number
+  mes: number
+  /** Em %, definida pela empresa. */
+  meta: number
+}
+
+export interface IndicadorPercentualResponse extends IndicadorResponse {
+  /** Nulo quando não há o que medir. */
+  percentual?: number | null
+  percentualMesAnterior?: number | null
+}
+
+/** `GET /indicador/manutencao` (RN32). */
+export interface ManutencaoNoPrazoResponse extends IndicadorPercentualResponse {
+  noPrazo: number
+  total: number
+  /** Atrasadas primeiro, depois as fora do prazo. */
+  manutencoes: ManutencaoMedida[]
+}
+
+/** `GET /indicador/km-sem-rota` (RN34). */
+export interface KmSemRotaResponse extends IndicadorPercentualResponse {
+  /** Só os que ainda não têm explicação. */
+  intervalos: number
+  kmSemExplicacao: number
+  kmTotal: number
+}
+
+export interface PrecoNoPosto {
+  tipoCombustivelId: number
+  tipoCombustivelNome: string
+  postoId: number
+  postoNome: string
+  litros: number
+  valor: number
+  precoMedio: number
+  /** Nulo quando o combustível só foi comprado neste posto. */
+  valorAMais?: number | null
+}
+
+/** `GET /indicador/combustivel` (RN35). */
+export interface PrecoDoCombustivelResponse extends IndicadorPercentualResponse {
+  valorAMais: number
+  postos: PrecoNoPosto[]
+}
+
+export interface UsoDoVeiculo {
+  veiculoId: number
+  veiculoNome: string
+  veiculoPlaca: string
+  diasComRota: number
+  diasUteis: number
+  percentual?: number | null
+}
+
+/** `GET /indicador/uso` (RN36). */
+export interface UsoDaFrotaResponse extends IndicadorPercentualResponse {
+  diasComRota: number
+  diasUteis: number
+  veiculos: UsoDoVeiculo[]
+}
+
+export interface CustoPorKmDoVeiculo {
+  veiculoId: number
+  veiculoNome: string
+  veiculoPlaca: string
+  categoriaNome: string
+  custo: number
+  km: number
+  custoPorKm: number
+  /** Nula quando é o único da categoria com custo e km no período. */
+  mediaDaCategoria?: number | null
+  diferenca?: number | null
+  acima: boolean
+}
+
+/** `GET /indicador/custo-por-km` (RN37). */
+export interface CustoPorKmResponse extends IndicadorResponse {
+  /** Nulo sem nenhum veículo comparado. */
+  acima?: number | null
+  acimaMesAnterior?: number | null
+  comparados: number
+  semCategoria: number
+  veiculos: CustoPorKmDoVeiculo[]
+}
+
+/** `PUT /indicador/metas`: as cinco, em %, de 1 a 100. */
+export interface AlterarMetasRequest {
+  manutencaoNoPrazo: number
+  kmSemRota: number
+  precoDoCombustivel: number
+  usoDaFrota: number
+  custoPorKm: number
 }
 
 /** Agregados de `/rota/resumo`: rotas encerradas no período e o km que somaram. */

@@ -20,6 +20,7 @@ namespace Frota360.Application.UseCases.Importacoes
                                                IVeiculoRepository veiculoRepository,
                                                IManutencaoRepository manutencaoRepository,
                                                ITipoManutencaoRepository tipoRepository,
+                                               ICategoriaVeiculoRepository categoriaRepository,
                                                IUsuarioRepository usuarioRepository,
                                                IConviteRepository conviteRepository,
                                                IValidator<CreateVeiculoRequest> veiculoValidator,
@@ -45,7 +46,7 @@ namespace Frota360.Application.UseCases.Importacoes
             var porPlaca = (await veiculoRepository.GetAllAsync(currentUser.EmpresaId)).ToDictionary(v => v.Placa);
 
             if (abas.TryGetValue(LayoutDaPlanilha.Veiculos, out var veiculos))
-                AnalisarVeiculos(veiculos, porPlaca, analise);
+                AnalisarVeiculos(veiculos, porPlaca, await CarregarCategoriasAsync(), analise);
 
             var feitas = abas.GetValueOrDefault(LayoutDaPlanilha.ManutencoesFeitas);
             var aFazer = abas.GetValueOrDefault(LayoutDaPlanilha.ManutencoesAFazer);
@@ -87,7 +88,8 @@ namespace Frota360.Application.UseCases.Importacoes
             return [.. aba.Linhas.Skip(1).Select(linha => new CamposDaLinha(linha, colunas, datasDesde1904))];
         }
 
-        private void AnalisarVeiculos(List<CamposDaLinha> linhas, Dictionary<string, Veiculo> porPlaca, AnaliseDaImportacao analise)
+        private void AnalisarVeiculos(List<CamposDaLinha> linhas, Dictionary<string, Veiculo> porPlaca,
+                                      Dictionary<string, CategoriaVeiculo> categorias, AnaliseDaImportacao analise)
         {
             var resultado = analise.Abas[LayoutDaPlanilha.Veiculos] = [];
             var linhaDaPlaca = new Dictionary<string, int>();
@@ -115,7 +117,8 @@ namespace Frota360.Application.UseCases.Importacoes
                     NomeVeiculo = campos.Texto(LayoutDaPlanilha.Nome) ?? string.Empty,
                     MarcaVeiculo = campos.Texto(LayoutDaPlanilha.Marca) ?? string.Empty,
                     Quilometragem = campos.Inteiro(LayoutDaPlanilha.Quilometragem) ?? 0,
-                    CapacidadeTanque = campos.Inteiro(LayoutDaPlanilha.CapacidadeDoTanque)
+                    CapacidadeTanque = campos.Inteiro(LayoutDaPlanilha.CapacidadeDoTanque),
+                    CategoriaVeiculoId = ResolverCategoria(campos, categorias)?.Id
                 };
                 campos.ExigirPreenchidos(LayoutDaPlanilha.Abas[LayoutDaPlanilha.Veiculos]);
                 ExigirQuilometragem(campos, request.Quilometragem, minimo: 0);
@@ -131,6 +134,7 @@ namespace Frota360.Application.UseCases.Importacoes
                     MarcaVeiculo = request.MarcaVeiculo,
                     Quilometragem = request.Quilometragem,
                     CapacidadeTanque = request.CapacidadeTanque,
+                    CategoriaVeiculoId = request.CategoriaVeiculoId,
                     DataInclusao = DateTime.Now
                 };
 
@@ -144,6 +148,25 @@ namespace Frota360.Application.UseCases.Importacoes
             }
         }
 
+        // Dois nomes que só diferem no acento viram uma chave só; o ativo tem preferência.
+        private async Task<Dictionary<string, CategoriaVeiculo>> CarregarCategoriasAsync()
+            => (await categoriaRepository.GetAllAsync(currentUser.EmpresaId))
+                .GroupBy(c => CamposDaLinha.Chave(c.Nome))
+                .ToDictionary(g => g.Key, g => g.OrderByDescending(c => c.Ativo).First());
+
+        private static CategoriaVeiculo? ResolverCategoria(CamposDaLinha campos, Dictionary<string, CategoriaVeiculo> categorias)
+        {
+            if (campos.Texto(LayoutDaPlanilha.Categoria) is not { } nome)
+                return null;
+
+            if (!categorias.TryGetValue(CamposDaLinha.Chave(nome), out var categoria))
+                campos.Erros.Add("Esta categoria de veículo não existe. Cadastre-a em \"Categorias de veículo\" ou corrija o nome.");
+            else if (!categoria.Ativo)
+                campos.Erros.Add($"A categoria \"{categoria.Nome}\" está inativa.");
+
+            return categoria;
+        }
+
         private async Task<Frota> CarregarFrotaAsync(Dictionary<string, Veiculo> porPlaca, List<CamposDaLinha> linhas)
         {
             var ids = linhas
@@ -152,7 +175,6 @@ namespace Frota360.Application.UseCases.Importacoes
                 .Distinct()
                 .ToList();
 
-            // Dois tipos que só diferem no acento viram uma chave só; o ativo tem preferência.
             var tipos = (await tipoRepository.GetAllAsync(currentUser.EmpresaId))
                 .GroupBy(t => CamposDaLinha.Chave(t.Nome))
                 .ToDictionary(g => g.Key, g => g.OrderByDescending(t => t.Ativo).First());

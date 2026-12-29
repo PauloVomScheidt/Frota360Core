@@ -17,9 +17,15 @@ import { ConvitesPage } from './pages/ConvitesPage'
 import { AuditoriaPage } from './pages/AuditoriaPage'
 import { AbastecimentosPage } from './pages/AbastecimentosPage'
 import { CustosPage } from './pages/CustosPage'
+import { CustoPorKmPage } from './pages/CustoPorKmPage'
+import { IndicadoresPage } from './pages/IndicadoresPage'
+import { ManutencaoNoPrazoPage } from './pages/ManutencaoNoPrazoPage'
+import { PrecoDoCombustivelPage } from './pages/PrecoDoCombustivelPage'
+import { UsoDaFrotaPage } from './pages/UsoDaFrotaPage'
 import { DespesasPage } from './pages/DespesasPage'
 import { DocumentosPage } from './pages/DocumentosPage'
 import { TiposDespesaPage } from './pages/TiposDespesaPage'
+import { CategoriasVeiculoPage } from './pages/CategoriasVeiculoPage'
 import { TiposCombustivelPage } from './pages/TiposCombustivelPage'
 import { PostosPage } from './pages/PostosPage'
 import { PerfilPage } from './pages/PerfilPage'
@@ -71,6 +77,13 @@ export default function App() {
           <Route element={<RequirePode permitido={pode.verCustos} />}>
             <Route path="/custos" element={<CustosPage />} />
           </Route>
+          <Route element={<RequirePode permitido={pode.verIndicadores} />}>
+            <Route path="/indicadores" element={<IndicadoresPage />} />
+            <Route path="/indicadores/manutencao" element={<ManutencaoNoPrazoPage />} />
+            <Route path="/indicadores/combustivel" element={<PrecoDoCombustivelPage />} />
+            <Route path="/indicadores/uso" element={<UsoDaFrotaPage />} />
+            <Route path="/indicadores/custo-por-km" element={<CustoPorKmPage />} />
+          </Route>
           <Route element={<RequirePode permitido={pode.verMinhasRotas} />}>
             <Route path="/minhas-rotas" element={<MinhasRotasPage />} />
           </Route>
@@ -79,6 +92,9 @@ export default function App() {
           </Route>
           <Route element={<RequirePode permitido={pode.editarTiposDespesa} />}>
             <Route path="/tipos-despesa" element={<TiposDespesaPage />} />
+          </Route>
+          <Route element={<RequirePode permitido={pode.editarCategoriasVeiculo} />}>
+            <Route path="/categorias-veiculo" element={<CategoriasVeiculoPage />} />
           </Route>
           <Route element={<RequirePode permitido={pode.editarTiposCombustivel} />}>
             <Route path="/tipos-combustivel" element={<TiposCombustivelPage />} />

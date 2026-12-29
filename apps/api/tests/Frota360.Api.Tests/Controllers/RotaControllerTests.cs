@@ -6,9 +6,11 @@ using Frota360.Application.UseCases.Rotas.Commands.CalcularRota;
 using Frota360.Application.UseCases.Rotas.Commands.CreateRota;
 using Frota360.Application.UseCases.Rotas.Commands.DeleteRota;
 using Frota360.Application.UseCases.Rotas.Commands.EncerrarRota;
+using Frota360.Application.UseCases.Rotas.Commands.ExplicarIntervalo;
 using Frota360.Application.UseCases.Rotas.Commands.UpdateRota;
 using Frota360.Application.UseCases.Rotas.Queries.GetAllRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetCondutor;
+using Frota360.Application.UseCases.Rotas.Queries.GetIntervalosSemRota;
 using Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetRotaById;
@@ -25,10 +27,10 @@ namespace Frota360.Api.Tests.Controllers
         private RotaController Controller(bool valido = true) => valido
             ? new(_dispatcher, Validacao.Aceita<CreateRotaRequest>(), Validacao.Aceita<UpdateRotaRequest>(),
                 Validacao.Aceita<EncerrarRotaRequest>(), Validacao.Aceita<ConsultarRotasRequest>(), Validacao.Aceita<CalcularRotaRequest>(),
-                Validacao.Aceita<ConsultarCondutorRequest>())
+                Validacao.Aceita<ConsultarCondutorRequest>(), Validacao.Aceita<ExplicarIntervaloRequest>())
             : new(_dispatcher, Validacao.Recusa<CreateRotaRequest>(), Validacao.Recusa<UpdateRotaRequest>(),
                 Validacao.Recusa<EncerrarRotaRequest>(), Validacao.Recusa<ConsultarRotasRequest>(), Validacao.Recusa<CalcularRotaRequest>(),
-                Validacao.Recusa<ConsultarCondutorRequest>());
+                Validacao.Recusa<ConsultarCondutorRequest>(), Validacao.Recusa<ExplicarIntervaloRequest>());
 
         [Fact]
         public async Task GetAll_DeveDevolverAsRotasDaEmpresa()
@@ -72,12 +74,28 @@ namespace Frota360.Api.Tests.Controllers
         }
 
         [Fact]
-        public void GetCondutor_DeveSerFechadoAoMotorista()
+        public async Task Intervalos_DevemListarEExplicarOu404()
         {
-            var autorizacao = typeof(RotaController).GetMethod(nameof(RotaController.GetCondutor))!
+            IReadOnlyList<IntervaloSemRotaResponse> lista = [new()];
+            var request = new ExplicarIntervaloRequest();
+            _dispatcher.SendAsync(Arg.Any<GetIntervalosSemRotaQuery>()).Returns(lista);
+            _dispatcher.SendAsync(Arg.Is<ExplicarIntervaloCommand>(c => c.RotaId == 7 && c.Data == request)).Returns(true);
+
+            Assert.Same(lista, Resposta.Ok<IReadOnlyList<IntervaloSemRotaResponse>>(await Controller().GetIntervalos()));
+            Resposta.OkSemDados(await Controller().ExplicarIntervalo(7, request), "Explicação gravada com sucesso.");
+            Resposta.NaoEncontrado(await Controller().ExplicarIntervalo(8, request), "Rota 8 não encontrada.");
+        }
+
+        [Theory]
+        [InlineData(nameof(RotaController.GetCondutor), Roles.Gestao)]
+        [InlineData(nameof(RotaController.GetIntervalos), Roles.Gestao)]
+        [InlineData(nameof(RotaController.ExplicarIntervalo), "Admin,Supervisor")]
+        public void AcoesDaGestao_DevemSerFechadasAoMotorista(string acao, string papeis)
+        {
+            var autorizacao = typeof(RotaController).GetMethod(acao)!
                 .GetCustomAttributes(typeof(AuthorizeAttribute), false).Cast<AuthorizeAttribute>().Single();
 
-            Assert.Equal(Roles.Gestao, autorizacao.Roles);
+            Assert.Equal(papeis, autorizacao.Roles);
         }
 
         [Fact]
@@ -128,6 +146,7 @@ namespace Frota360.Api.Tests.Controllers
             Resposta.Invalido(await controller.Calcular(new CalcularRotaRequest()));
             Resposta.Invalido(await controller.Update(7, new UpdateRotaRequest()));
             Resposta.Invalido(await controller.Encerrar(7, new EncerrarRotaRequest()));
+            Resposta.Invalido(await controller.ExplicarIntervalo(7, new ExplicarIntervaloRequest()));
             Assert.Empty(_dispatcher.ReceivedCalls());
         }
 

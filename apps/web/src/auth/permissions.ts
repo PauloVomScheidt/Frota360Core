@@ -53,6 +53,9 @@ export const pode = {
    * esconde dele o custo da manutenção).
    */
   verCustos: gestao,
+  /** Tela `/indicadores` (RN32, RN34 a RN37); as metas são da empresa, e só o Admin as muda. */
+  verIndicadores: gestao,
+  alterarMetas: (role?: Role) => role === 'Admin',
   /** Tela `/despesas`: custos avulsos (pedágio, multa, IPVA). Lançamento administrativo. */
   verDespesas: gestao,
   /** Tela `/documentos`. O motorista vê só a validade da própria CNH, em `/perfil`. */
@@ -66,6 +69,8 @@ export const pode = {
   receberResumoSemanal: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   /** Cadastrar, editar e encerrar rota na tela de gestão (`/rotas`). */
   editarRotas: gestao,
+  /** Explicar os km sem rota (RN31); o Operador só os vê. */
+  explicarKmSemRota: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   /** Criar, editar e concluir manutenções — mesma régua de veículos. */
   editarManutencoes: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   /** Manter o catálogo de tipos de manutenção (todos podem apenas visualizar). */
@@ -89,6 +94,8 @@ export const pode = {
    * precisa deles para preencher o formulário de abastecimento.
    */
   editarTiposCombustivel: (role?: Role) => role === 'Admin' || role === 'Supervisor',
+  /** Aqui a leitura também é só da gestão: o motorista recebe o nome pronto na lista de veículos. */
+  editarCategoriasVeiculo: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   editarPostos: (role?: Role) => role === 'Admin' || role === 'Supervisor',
 }
 

@@ -7,6 +7,8 @@ namespace Frota360.Application.DTOs.Custo.Request
     {
         public int? VeiculoId { get; set; }
 
+        public int? CategoriaVeiculoId { get; set; }
+
         public int? MotoristaId { get; set; }
 
         /// <summary>Um nome de <c>OrigemCusto</c>: <c>Abastecimento</c> ou <c>Manutencao</c>.</summary>

@@ -18,12 +18,14 @@ namespace Frota360.Application.UseCases.Importacoes
         /// <summary>Só orientam: a importação não as lê. O Excel não aceita ":" no nome da aba.</summary>
         public const string LeiaAntes = "Leia antes";
         public const string ConsultaDeTipos = "Consulta de tipos";
+        public const string ConsultaDeCategorias = "Consulta de categorias";
 
         public const string Placa = "Placa";
         public const string Nome = "Nome";
         public const string Marca = "Marca";
         public const string Quilometragem = "Quilometragem";
         public const string CapacidadeDoTanque = "Capacidade do tanque (L)";
+        public const string Categoria = "Categoria";
         public const string Tipo = "Tipo de manutenção";
         public const string Data = "Data";
         public const string Custo = "Custo";
@@ -49,7 +51,8 @@ namespace Frota360.Application.UseCases.Importacoes
                 new(Nome, FormatoDeCelula.Texto, true, "O modelo. Exemplo: Strada Freedom", 28),
                 new(Marca, FormatoDeCelula.Texto, true, "Exemplo: Fiat"),
                 new(Quilometragem, FormatoDeCelula.Inteiro, true, "O que o odômetro marca hoje. Exemplo: 52000"),
-                new(CapacidadeDoTanque, FormatoDeCelula.Inteiro, false, "De 1 a 2000. Some os tanques, se houver mais de um", 26)
+                new(CapacidadeDoTanque, FormatoDeCelula.Inteiro, false, "De 1 a 2000. Some os tanques, se houver mais de um", 26),
+                new(Categoria, FormatoDeCelula.Texto, false, "Igual à cadastrada no sistema. Copie da aba \"Consulta de categorias\"", 28)
             ],
             [ManutencoesFeitas] =
             [

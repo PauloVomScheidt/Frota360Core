@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
 {
     public sealed class CreateVeiculoHandler(IVeiculoRepository repository,
+                                             ICategoriaVeiculoRepository categoriaRepository,
                                              ICurrentUserService currentUser,
                                              IAuditoriaService auditoria,
                                              ILogger<CreateVeiculoHandler> logger)
@@ -30,6 +31,8 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
                 if (await repository.ExistePlacaAsync(currentUser.EmpresaId, placa))
                     throw new InvalidOperationException(VeiculoMappings.MensagemPlacaDuplicada(placa));
 
+                var categoria = await CategoriaDoVeiculo.ResolverAsync(categoriaRepository, currentUser.EmpresaId, request.CategoriaVeiculoId);
+
                 var veiculo = new Veiculo
                 {
                     EmpresaId = currentUser.EmpresaId,
@@ -40,6 +43,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
                     UltimoMotorista = request.UltimoMotorista,
                     DataUltimaViagem = request.DataUltimaViagem,
                     CapacidadeTanque = request.CapacidadeTanque,
+                    CategoriaVeiculoId = categoria?.Id,
                     DataInclusao = DateTime.Now
                 };
 
@@ -51,7 +55,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
                     $"Cadastrou o veículo {criado.Placa} ({criado.MarcaVeiculo} {criado.NomeVeiculo})");
 
                 // Veículo recém-cadastrado não tem rota: não há o que consultar.
-                return criado.ToResponse(emRota: false);
+                return criado.ToResponse(emRota: false, categoria?.Nome);
             }
             catch (Exception ex) when (ex is not InvalidOperationException)
             {

@@ -19,6 +19,7 @@ namespace Frota360.Tests.UseCases.Veiculos
         private static readonly int[] SoOVeiculo2EmRota = [2];
 
         private readonly IVeiculoRepository _repository = Substitute.For<IVeiculoRepository>();
+        private readonly ICategoriaVeiculoRepository _categoriaRepository = Substitute.For<ICategoriaVeiculoRepository>();
         private readonly IRotaRepository _rotaRepository = Substitute.For<IRotaRepository>();
         private readonly ICurrentUserService _currentUser = Substitute.For<ICurrentUserService>();
         private readonly IAuditoriaService _auditoria = Substitute.For<IAuditoriaService>();
@@ -57,7 +58,7 @@ namespace Frota360.Tests.UseCases.Veiculos
                     return v;
                 });
 
-            var handler = new CreateVeiculoHandler(_repository, _currentUser, _auditoria, NullLogger<CreateVeiculoHandler>.Instance);
+            var handler = new CreateVeiculoHandler(_repository, _categoriaRepository, _currentUser, _auditoria, NullLogger<CreateVeiculoHandler>.Instance);
             var request = new CreateVeiculoRequest
             {
                 NomeVeiculo = "Saveiro",
@@ -80,7 +81,7 @@ namespace Frota360.Tests.UseCases.Veiculos
             _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
             _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
 
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
             var request = new UpdateVeiculoRequest
             {
                 NomeVeiculo = "Strada Volcano",
@@ -102,7 +103,7 @@ namespace Frota360.Tests.UseCases.Veiculos
         {
             _repository.GetByIdAsync(99, 1).Returns((Veiculo?)null);
 
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             var resposta = await handler.HandleAsync(
                 new UpdateVeiculoCommand(99, new UpdateVeiculoRequest()));
@@ -117,7 +118,7 @@ namespace Frota360.Tests.UseCases.Veiculos
         {
             _repository.AddAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
 
-            var handler = new CreateVeiculoHandler(_repository, _currentUser, _auditoria, NullLogger<CreateVeiculoHandler>.Instance);
+            var handler = new CreateVeiculoHandler(_repository, _categoriaRepository, _currentUser, _auditoria, NullLogger<CreateVeiculoHandler>.Instance);
 
             var resposta = await handler.HandleAsync(new CreateVeiculoCommand(new CreateVeiculoRequest
             {
@@ -136,7 +137,7 @@ namespace Frota360.Tests.UseCases.Veiculos
         {
             _repository.ExistePlacaAsync(1, "ABC1D23").Returns(true);
 
-            var handler = new CreateVeiculoHandler(_repository, _currentUser, _auditoria, NullLogger<CreateVeiculoHandler>.Instance);
+            var handler = new CreateVeiculoHandler(_repository, _categoriaRepository, _currentUser, _auditoria, NullLogger<CreateVeiculoHandler>.Instance);
 
             var erro = await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 handler.HandleAsync(new CreateVeiculoCommand(new CreateVeiculoRequest
@@ -157,7 +158,7 @@ namespace Frota360.Tests.UseCases.Veiculos
             _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
             _repository.ExistePlacaAsync(1, "XYZ9K88", 7).Returns(true);
 
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 handler.HandleAsync(new UpdateVeiculoCommand(7, new UpdateVeiculoRequest
@@ -177,7 +178,7 @@ namespace Frota360.Tests.UseCases.Veiculos
             _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
             _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
 
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             var resposta = await handler.HandleAsync(new UpdateVeiculoCommand(7, new UpdateVeiculoRequest
             {
@@ -268,7 +269,7 @@ namespace Frota360.Tests.UseCases.Veiculos
         {
             _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
             _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             var resposta = await handler.HandleAsync(new UpdateVeiculoCommand(7, MudarSituacao(ativo: false)));
 
@@ -282,7 +283,7 @@ namespace Frota360.Tests.UseCases.Veiculos
         {
             _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
             _rotaRepository.ExisteRotaAtivaComVeiculoAsync(1, 7).Returns(true);
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             await Assert.ThrowsAsync<InvalidOperationException>(() =>
                 handler.HandleAsync(new UpdateVeiculoCommand(7, MudarSituacao(ativo: false))));
@@ -297,7 +298,7 @@ namespace Frota360.Tests.UseCases.Veiculos
             inativo.Ativo = false;
             _repository.GetByIdAsync(7, 1).Returns(inativo);
             _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             Assert.True((await handler.HandleAsync(new UpdateVeiculoCommand(7, MudarSituacao(ativo: true))))!.Ativo);
         }
@@ -356,7 +357,7 @@ namespace Frota360.Tests.UseCases.Veiculos
             _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
             _rotaRepository.ExisteRotaAtivaComVeiculoAsync(1, 7).Returns(true);
 
-            var handler = new GetVeiculoByIdHandler(_repository, _rotaRepository, _currentUser,
+            var handler = new GetVeiculoByIdHandler(_repository, _rotaRepository, _categoriaRepository, _currentUser,
                 NullLogger<GetVeiculoByIdHandler>.Instance);
 
             var resposta = await handler.HandleAsync(new GetVeiculoByIdQuery(7));
@@ -373,7 +374,7 @@ namespace Frota360.Tests.UseCases.Veiculos
             _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
             _rotaRepository.ExisteRotaAtivaComVeiculoAsync(1, 7).Returns(true);
 
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             var resposta = await handler.HandleAsync(new UpdateVeiculoCommand(7, new UpdateVeiculoRequest
             {
@@ -392,7 +393,7 @@ namespace Frota360.Tests.UseCases.Veiculos
             _repository.GetByIdAsync(7, 1).Returns(NovoVeiculo(7));
             _repository.UpdateAsync(Arg.Any<Veiculo>()).Returns(ci => ci.Arg<Veiculo>());
 
-            var handler = new UpdateVeiculoHandler(_repository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
+            var handler = new UpdateVeiculoHandler(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria, NullLogger<UpdateVeiculoHandler>.Instance);
 
             await handler.HandleAsync(new UpdateVeiculoCommand(7, new UpdateVeiculoRequest
             {
@@ -416,9 +417,72 @@ namespace Frota360.Tests.UseCases.Veiculos
         {
             _repository.GetByIdAsync(7, 1).Returns((Veiculo?)null);
 
-            var resultado = await new GetVeiculoByIdHandler(_repository, _rotaRepository, _currentUser, NullLogger<GetVeiculoByIdHandler>.Instance).HandleAsync(new GetVeiculoByIdQuery(7));
+            var resultado = await new GetVeiculoByIdHandler(_repository, _rotaRepository, _categoriaRepository, _currentUser, NullLogger<GetVeiculoByIdHandler>.Instance).HandleAsync(new GetVeiculoByIdQuery(7));
 
             Assert.Null(resultado);
+        }
+
+        private UpdateVeiculoHandler CriarUpdateHandler() => new(_repository, _categoriaRepository, _rotaRepository, _currentUser, _auditoria,
+            NullLogger<UpdateVeiculoHandler>.Instance);
+
+        private static UpdateVeiculoRequest ComCategoria(int? id) => new()
+        {
+            NomeVeiculo = "Strada", MarcaVeiculo = "Fiat", Placa = "ABC1D23", Quilometragem = 50_000, CategoriaVeiculoId = id
+        };
+
+        [Fact]
+        public async Task Create_ComCategoria_DeveGravarEDevolverONome()
+        {
+            _categoriaRepository.GetByIdAsync(3, 1).Returns(new CategoriaVeiculo { Id = 3, Nome = "Carro" });
+            _repository.AddAsync(Arg.Any<Veiculo>()).Returns(c => c.Arg<Veiculo>());
+            var handler = new CreateVeiculoHandler(_repository, _categoriaRepository, _currentUser, _auditoria, NullLogger<CreateVeiculoHandler>.Instance);
+
+            var resposta = await handler.HandleAsync(new CreateVeiculoCommand(new CreateVeiculoRequest { Placa = "ABC1D23", CategoriaVeiculoId = 3 }));
+
+            Assert.Equal((3, "Carro"), (resposta.CategoriaVeiculoId, resposta.CategoriaNome));
+        }
+
+        [Fact]
+        public async Task Update_TrocandoACategoria_DeveAuditarPelosNomes()
+        {
+            var veiculo = NovoVeiculo();
+            veiculo.CategoriaVeiculoId = 3;
+            _repository.GetByIdAsync(1, 1).Returns(veiculo);
+            _repository.UpdateAsync(veiculo).Returns(veiculo);
+            _categoriaRepository.GetByIdAsync(3, 1).Returns(new CategoriaVeiculo { Id = 3, Nome = "Carro" });
+            _categoriaRepository.GetByIdAsync(4, 1).Returns(new CategoriaVeiculo { Id = 4, Nome = "Moto" });
+
+            var resposta = await CriarUpdateHandler().HandleAsync(new UpdateVeiculoCommand(1, ComCategoria(4)));
+
+            Assert.Equal((4, "Moto"), (resposta!.CategoriaVeiculoId, resposta.CategoriaNome));
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Veiculo, AcoesAuditoria.Atualizou, 1, Arg.Any<string>(),
+                Arg.Is<IEnumerable<AlteracaoCampo>?>(a => a!.Single().Campo == "Categoria" && a!.Single().De == "Carro" && a!.Single().Para == "Moto"));
+        }
+
+        [Fact]
+        public async Task Update_CategoriaInativa_SoContinuaEmQuemJaATinha()
+        {
+            var veiculo = NovoVeiculo();
+            _repository.GetByIdAsync(1, 1).Returns(veiculo);
+            _repository.UpdateAsync(veiculo).Returns(veiculo);
+            _categoriaRepository.GetByIdAsync(3, 1).Returns(new CategoriaVeiculo { Id = 3, Nome = "Carro", Ativo = false });
+
+            var erro = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CriarUpdateHandler().HandleAsync(new UpdateVeiculoCommand(1, ComCategoria(3))));
+            Assert.Contains("está inativa", erro.Message);
+
+            veiculo.CategoriaVeiculoId = 3;
+            Assert.Equal("Carro", (await CriarUpdateHandler().HandleAsync(new UpdateVeiculoCommand(1, ComCategoria(3))))!.CategoriaNome);
+        }
+
+        [Fact]
+        public async Task Update_CategoriaDeOutraEmpresa_DeveRecusar()
+        {
+            _repository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                CriarUpdateHandler().HandleAsync(new UpdateVeiculoCommand(1, ComCategoria(99))));
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Veiculo>());
         }
     }
 }

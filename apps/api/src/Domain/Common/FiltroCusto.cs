@@ -21,5 +21,6 @@ namespace Frota360.Domain.Common
         int? MotoristaId = null,
         OrigemCusto? Origem = null,
         DateTime? De = null,
-        DateTime? Ate = null);
+        DateTime? Ate = null,
+        int? CategoriaVeiculoId = null);
 }

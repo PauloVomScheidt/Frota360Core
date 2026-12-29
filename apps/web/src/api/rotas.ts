@@ -7,6 +7,7 @@ import type {
   CondutorNoMomento,
   CriarRotaRequest,
   EncerrarRotaRequest,
+  IntervaloSemRota,
   ResultadoPaginado,
   ResumoRotas,
   RotaFiltro,
@@ -48,6 +49,15 @@ export const rotasApi = {
       params: { veiculoId, momento },
     })
     return unwrap(data)
+  },
+  /** Só gestão. Traz também os já explicados. */
+  async intervalos(): Promise<IntervaloSemRota[]> {
+    const { data } = await http.get<ApiResponse<IntervaloSemRota[]>>('/rota/intervalos')
+    return unwrap(data)
+  },
+  /** Admin e Supervisor. `rotaSeguinteId` é a rota que abriu depois do intervalo. */
+  async explicarIntervalo(rotaSeguinteId: number, explicacao: string): Promise<void> {
+    await http.put(`/rota/${rotaSeguinteId}/intervalo`, { explicacao })
   },
   async getById(id: number): Promise<RotaResponse> {
     const { data } = await http.get<ApiResponse<RotaResponse>>(`/rota/${id}`)

@@ -6,6 +6,7 @@ import {
   fabricarCustoPorVeiculo,
   fabricarLancamentoCusto,
   fabricarResumoCustos,
+  fabricarVeiculo,
   paginado,
 } from '../test/fabricas'
 import { renderizar } from '../test/renderizar'
@@ -206,5 +207,27 @@ describe('CustosPage — filtros e avisos', () => {
 
     await user.selectOptions(screen.getByLabelText('Origem'), 'Manutenção')
     await waitFor(() => expect(screen.queryByText(/sem abastecimento lançado/)).not.toBeInTheDocument())
+  })
+})
+
+describe('CustosPage — categoria', () => {
+  it('filtra o resumo, limpa o veículo escolhido e só oferece os da categoria', async () => {
+    capturar(
+      'get',
+      '/veiculo',
+      responderJson([
+        fabricarVeiculo({ id: 1, placa: 'ABC1D01', nomeVeiculo: 'Um', categoriaVeiculoId: 2 }),
+        fabricarVeiculo({ id: 2, placa: 'ABC1D02', nomeVeiculo: 'Dois' }),
+      ]),
+    )
+    const { user, resumos } = montar()
+    await escolher(user, 'Veículo', 'ABC1D02 — Dois')
+    await escolher(user, 'Categoria', 'Van e furgão')
+
+    await waitFor(() => expect(resumos.at(-1)!.params).toMatchObject({ categoriaVeiculoId: '2' }))
+    expect(resumos.at(-1)!.params).not.toHaveProperty('veiculoId')
+    expect(screen.getByLabelText('Veículo')).toHaveValue('')
+    expect(screen.queryByRole('option', { name: 'ABC1D02 — Dois' })).not.toBeInTheDocument()
+    expect(screen.getByRole('option', { name: 'Toda a categoria' })).toBeInTheDocument()
   })
 })

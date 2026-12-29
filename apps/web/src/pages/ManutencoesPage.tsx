@@ -706,6 +706,7 @@ function useManutencoesController() {
       // Concluir ou corrigir pode ter avançado o odômetro do veículo, o que muda `atrasada` e
       // `kmRestantes` das outras manutenções dele — e a quilometragem na tela de veículos.
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      queryClient.invalidateQueries({ queryKey: ['rotas', 'intervalos'] })
       // É aqui que o custo da manutenção entra no sistema.
       queryClient.invalidateQueries({ queryKey: ['custos'] })
     },

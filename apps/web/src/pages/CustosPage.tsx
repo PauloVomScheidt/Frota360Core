@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { categoriasVeiculoApi } from '../api/categoriasVeiculo'
 import { custosApi } from '../api/custos'
 import { motoristasApi } from '../api/motoristas'
 import { veiculosApi } from '../api/veiculos'
 import type {
+  CategoriaVeiculoResponse,
   CustoFiltro,
   CustoPorVeiculoResponse,
   LancamentoCustoResponse,
@@ -47,12 +49,15 @@ const mutedText = 'var(--color-text-muted)'
 
 function FiltrosCustos({
   veiculos,
+  categorias,
   motoristas,
+  filtroCategoria,
   filtroVeiculo,
   filtroMotorista,
   filtroOrigem,
   periodo,
   temFiltro,
+  onFiltroCategoriaChange,
   onFiltroVeiculoChange,
   onFiltroMotoristaChange,
   onFiltroOrigemChange,
@@ -60,12 +65,15 @@ function FiltrosCustos({
   onLimpar,
 }: {
   veiculos: VeiculoResponse[]
+  categorias: CategoriaVeiculoResponse[]
   motoristas: MotoristaResponse[]
+  filtroCategoria: string
   filtroVeiculo: string
   filtroMotorista: string
   filtroOrigem: string
   periodo: FiltroDePeriodo
   temFiltro: boolean
+  onFiltroCategoriaChange: (valor: string) => void
   onFiltroVeiculoChange: (valor: string) => void
   onFiltroMotoristaChange: (valor: string) => void
   onFiltroOrigemChange: (valor: string) => void
@@ -75,6 +83,23 @@ function FiltrosCustos({
   return (
     <div className="card card-solto card-filtros">
       <div className="field w-[230px]">
+        <label htmlFor="filtroCategoriaCusto">Categoria</label>
+        <select
+          id="filtroCategoriaCusto"
+          className="input"
+          value={filtroCategoria}
+          onChange={(e) => onFiltroCategoriaChange(e.target.value)}
+        >
+          <option value="">Todas as categorias</option>
+          {categorias.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.nome}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="field w-[230px]">
         <label htmlFor="filtroVeiculoCusto">Veículo</label>
         <select
           id="filtroVeiculoCusto"
@@ -82,7 +107,7 @@ function FiltrosCustos({
           value={filtroVeiculo}
           onChange={(e) => onFiltroVeiculoChange(e.target.value)}
         >
-          <option value="">Toda a frota</option>
+          <option value="">{filtroCategoria === '' ? 'Toda a frota' : 'Toda a categoria'}</option>
           <OpcoesDeVeiculo veiculos={veiculos} />
         </select>
       </div>
@@ -470,6 +495,7 @@ function LancamentosDoVeiculoDialog({
 export function CustosPage() {
   /** O veículo cujo detalhe está aberto. Nulo = tela de resumo, sem modal. */
   const [lancamentosDe, setLancamentosDe] = useState<CustoPorVeiculoResponse | null>(null)
+  const [filtroCategoria, setFiltroCategoria] = useState('')
   const [filtroVeiculo, setFiltroVeiculo] = useState('')
   const [filtroMotorista, setFiltroMotorista] = useState('')
   const [filtroOrigem, setFiltroOrigem] = useState('')
@@ -484,6 +510,7 @@ export function CustosPage() {
    * acrescenta o veículo e a paginação.
    */
   const recorte = {
+    categoriaVeiculoId: filtroCategoria === '' ? undefined : Number(filtroCategoria),
     veiculoId: filtroVeiculo === '' ? undefined : Number(filtroVeiculo),
     motoristaId: filtroMotorista === '' ? undefined : Number(filtroMotorista),
     origem: filtroOrigem === '' ? undefined : (filtroOrigem as OrigemCusto),
@@ -499,6 +526,7 @@ export function CustosPage() {
   // A tela é de gestão, então os dois endpoints estão sempre disponíveis aqui.
   const exportacao = useExportacao(() => custosApi.exportar(recorte))
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
+  const categoriasQuery = useQuery({ queryKey: ['categoriasVeiculo'], queryFn: () => categoriasVeiculoApi.getAll() })
   const motoristasQuery = useQuery({ queryKey: ['motoristas'], queryFn: motoristasApi.getAll })
 
   const intervaloAnterior = periodoAnterior(periodo)
@@ -518,12 +546,21 @@ export function CustosPage() {
 
   const { de, ate, ...filtroDoGrafico } = recorte
   const veiculoFiltrado = (veiculosQuery.data ?? []).find((v) => v.id === recorte.veiculoId)
+  const categoriaFiltrada = (categoriasQuery.data ?? []).find((c) => c.id === recorte.categoriaVeiculoId)
+  const veiculosDaCategoria = (veiculosQuery.data ?? []).filter(
+    (v) => filtroCategoria === '' || v.categoriaVeiculoId === recorte.categoriaVeiculoId,
+  )
   const descricaoDoPeriodo =
     periodo.periodo === 'personalizado' && de && ate
       ? `${formatDate(`${de}T00:00:00`)} a ${formatDate(`${ate}T00:00:00`)}`
       : (PERIODOS.find((p) => p.valor === periodo.periodo)?.rotulo ?? '')
 
-  const temFiltro = filtroVeiculo !== '' || filtroMotorista !== '' || filtroOrigem !== '' || periodo.periodo !== 'todos'
+  const temFiltro =
+    filtroCategoria !== '' ||
+    filtroVeiculo !== '' ||
+    filtroMotorista !== '' ||
+    filtroOrigem !== '' ||
+    periodo.periodo !== 'todos'
 
   /**
    * Mudar filtro fecha o detalhe aberto: o modal mostra o recorte da tela, e mantê-lo
@@ -534,6 +571,7 @@ export function CustosPage() {
   }
 
   function limparFiltros() {
+    setFiltroCategoria('')
     setFiltroVeiculo('')
     setFiltroMotorista('')
     setFiltroOrigem('')
@@ -554,13 +592,20 @@ export function CustosPage() {
       <ErrorList mensagens={exportacao.erros} />
 
       <FiltrosCustos
-        veiculos={veiculosQuery.data ?? []}
+        veiculos={veiculosDaCategoria}
+        categorias={categoriasQuery.data ?? []}
         motoristas={motoristasQuery.data ?? []}
+        filtroCategoria={filtroCategoria}
         filtroVeiculo={filtroVeiculo}
         filtroMotorista={filtroMotorista}
         filtroOrigem={filtroOrigem}
         periodo={periodo}
         temFiltro={temFiltro}
+        onFiltroCategoriaChange={(valor) => {
+          setFiltroCategoria(valor)
+          setFiltroVeiculo('')
+          fecharDetalhe()
+        }}
         onFiltroVeiculoChange={(valor) => {
           setFiltroVeiculo(valor)
           fecharDetalhe()
@@ -614,7 +659,7 @@ export function CustosPage() {
         </p>
       )}
 
-      <CustoPorMes filtro={filtroDoGrafico} descricao={veiculoFiltrado?.nomeVeiculo ?? 'Toda a frota'} />
+      <CustoPorMes filtro={filtroDoGrafico} descricao={veiculoFiltrado?.nomeVeiculo ?? categoriaFiltrada?.nome ?? 'Toda a frota'} />
 
       <TabelaPorVeiculo
         veiculos={resumo?.porVeiculo ?? []}

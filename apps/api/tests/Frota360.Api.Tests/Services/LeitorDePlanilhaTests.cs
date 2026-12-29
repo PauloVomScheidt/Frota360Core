@@ -181,7 +181,9 @@ namespace Frota360.Api.Tests.Services
         {
             var tipos = Substitute.For<ITipoManutencaoRepository>();
             var usuario = Substitute.For<ICurrentUserService>();
+            var categorias = Substitute.For<ICategoriaVeiculoRepository>();
             usuario.EmpresaId.Returns(1);
+            categorias.GetAllAsync(1, true).Returns([new CategoriaVeiculo { Nome = "Carro" }]);
             tipos.GetAllAsync(1, true).Returns([
                 new TipoManutencao { Nome = "Troca de óleo", IntervaloKm = 10_000, IntervaloMeses = 6 },
                 new TipoManutencao { Nome = "Revisão", IntervaloKm = 20_000 },
@@ -189,8 +191,8 @@ namespace Frota360.Api.Tests.Services
                 new TipoManutencao { Nome = "Bateria" }
             ]);
 
-            var arquivo = await new GetModeloDeImportacaoHandler(new GeradorDePlanilha(), tipos, usuario).HandleAsync(new());
-            var lida = new LeitorDePlanilha().Ler(arquivo.Conteudo, [.. LayoutDaPlanilha.Abas.Keys, LayoutDaPlanilha.LeiaAntes, LayoutDaPlanilha.ConsultaDeTipos], 100);
+            var arquivo = await new GetModeloDeImportacaoHandler(new GeradorDePlanilha(), tipos, categorias, usuario).HandleAsync(new());
+            var lida = new LeitorDePlanilha().Ler(arquivo.Conteudo, [.. LayoutDaPlanilha.Abas.Keys, LayoutDaPlanilha.LeiaAntes, LayoutDaPlanilha.ConsultaDeTipos, LayoutDaPlanilha.ConsultaDeCategorias], 100);
 
             foreach (var (nome, colunas) in LayoutDaPlanilha.Abas)
                 Assert.Equal(colunas.Select(c => c.Titulo),
@@ -201,11 +203,13 @@ namespace Frota360.Api.Tests.Services
                 [("Troca de óleo", "Quilometragem prevista e Prazo"), ("Revisão", "Quilometragem prevista"), ("Extintor", "Prazo"), ("Bateria", "Quilometragem prevista, Prazo ou os dois")],
                 consulta.Select(l => (l.Celulas[1].Texto, l.Celulas[4].Texto)));
 
+            Assert.Equal("Carro", lida.Abas.Single(a => a.Nome == LayoutDaPlanilha.ConsultaDeCategorias).Linhas[1].Celulas[1].Texto);
+
             using var documento = SpreadsheetDocument.Open(new MemoryStream(arquivo.Conteudo), false);
             Assert.Empty(new OpenXmlValidator().Validate(documento));
 
             var nomes = documento.WorkbookPart!.Workbook!.Descendants<Sheet>().Select(f => f.Name!.Value!).ToList();
-            Assert.Equal([LayoutDaPlanilha.LeiaAntes, .. LayoutDaPlanilha.Abas.Keys, LayoutDaPlanilha.ConsultaDeTipos], nomes);
+            Assert.Equal([LayoutDaPlanilha.LeiaAntes, .. LayoutDaPlanilha.Abas.Keys, LayoutDaPlanilha.ConsultaDeTipos, LayoutDaPlanilha.ConsultaDeCategorias], nomes);
             Assert.All(nomes, nome => Assert.True(nome.Length <= 31 && nome.IndexOfAny([':', '\\', '/', '?', '*', '[', ']']) < 0));
         }
     }

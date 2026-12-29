@@ -165,6 +165,11 @@ A rota tem `KmInicial` (obrigatório na abertura), `KmFinal` e `KmPercorrido` (n
 - **Encerrar é a única transição de estado.** `Ativo` e `DataFim` saíram de `CreateRotaRequest` e `UpdateRotaRequest`: sem isso dava para "encerrar" uma rota pelo PUT sem calcular km nem tocar no odômetro. A `RotaResponse` continua expondo os dois.
 - **Início e fim têm hora desde 23/12/2026 (MEL-07).** Antes as telas mandavam só o dia, gravado como 00:00. Por isso **00:00 significa "só o dia"**: fim à 00:00 vale até o fim daquele dia e não contradiz um início com hora na mesma data (`RegrasDeRota.ExigirFimDepoisDoInicio`, usado no encerramento e no `PUT` de rota encerrada).
 - **Quem estava com o veículo (RN26)**: `GET /rota/condutor?veiculoId=&momento=`, só gestão, para identificar o condutor de uma multa. `Confirmado` = uma única rota cobre o momento com certeza; `Possivel` = mais de uma, ou a hora falta justamente no dia consultado (`RegrasDeRota.CobreComCerteza`); `SemRegistro` = nenhuma, e a resposta traz a rota `anterior` e a `seguinte` do veículo. Viagem de vários dias sem hora confirma nos dias do meio. Rota ainda aberta cobre até agora. Rota inativa sem data de fim não entra. Momento no futuro → 400; veículo de outra empresa → 422.
+- **Km sem rota (RN31, 29/12/2026)**: `GET /rota/intervalos` compara o km inicial de cada rota com o maior km final anterior do mesmo veículo (`IntervalosSemRota.Calcular`) e devolve o que passa de `ToleranciaKm` (10). Nada é gravado: a lista sai na leitura, ordenada por km.
+  - O trecho **depois da última rota** (o odômetro avançou por abastecimento, manutenção ou edição, sem rota aberta) também entra, só de veículo ativo, com `Seguinte` nula.
+  - `PUT /rota/{id}/intervalo` (`{ explicacao }`, até 200) grava na rota **seguinte** ao intervalo: `ExplicacaoKmSemRota` e `KmSemRotaExplicado`. Se o km do intervalo mudar depois, os números deixam de bater e ele volta a conferir. Por isso o trecho final só pode ser explicado quando a próxima rota abrir.
+  - Os explicados continuam na resposta, com `Explicacao` preenchida. Rota sem intervalo → 422; de outra empresa → 404.
+  - **Limite conhecido:** quem abre a rota copiando o último km registrado esconde o uso. Foi o que tirou a sugestão de km das telas (`contexto-web.md` §5.4).
 - **Por que isso importa:** era o elo que faltava. Rodar rota é diário, concluir manutenção é eventual — sem o encerramento alimentando o odômetro, `atrasada` e `kmRestantes` das manutenções nunca acendiam.
 
 ### 6.1 Rota — traçado pela Google Routes API (08/09/2026)
@@ -524,6 +529,41 @@ Documento     Id, EmpresaId
 - **A lista vem inteira**, sem paginação: é limitada pela frota e pela equipe. `/documento/resumo` traz as contagens e os 5 mais urgentes para o dashboard.
 - **RN08**: veículo com documento cadastrado não é excluído (422). É a quinta guarda, depois da manutenção.
 
+### 8.5 Indicadores (RN32, RN34 a RN37, 29/12/2026)
+
+Cinco consultas, uma por indicador, todas com `?ano=&mes=` (sem parâmetros, o mês corrente), só para a gestão. Cada uma devolve o resultado do mês, o do anterior, a meta e **os registros da conta**. Não há endpoint de painel: a tela lê os cinco. Tudo é calculado na leitura; só as metas são gravadas. **Sem dado o resultado é nulo, nunca zero.**
+
+**Metas:** `Empresa.Metas` (`MetasDosIndicadores`, tipo complexo do EF em cinco colunas `Meta*` de `Empresa`), alteradas juntas por `PUT /indicador/metas` (só Admin, 1 a 100 cada). A auditoria registra só as que mudaram; sem mudança, nada é gravado.
+
+| Indicador | Conta | Meta inicial |
+|---|---|---|
+| Km sem rota (RN34), `KmSemRota` | km sem explicação ÷ (km das rotas encerradas no mês + todos os intervalos dele). Usa os intervalos da RN31; o intervalo é do mês em que a rota **seguinte** abriu, e o trecho depois da última rota é do mês corrente | até 5% |
+| Preço do combustível (RN35), `PrecoDoCombustivel` | valor pago acima do posto mais barato **usado no mês**, por combustível, ÷ o custo no mais barato. Preço médio ponderado pelos litros. Combustível de um posto só fica fora | até 3% |
+| Uso da frota (RN36), `UsoDaFrota` | dias com rota ÷ dias de segunda a sexta, por veículo ativo. Feriado não é descontado; o mês corrente vai até ontem; rota aberta conta só o dia da abertura; o veículo conta desde o cadastro ou a primeira rota, o que vier antes | mínimo 70% |
+| Custo por km (RN37), `CustoPorKm` | R$/km de três meses contra a média da categoria (custo somado ÷ km somado, com o próprio veículo dentro). Exige dois veículos com custo e km na categoria; o resultado é **quantos** passam do limite. Sem categoria fica fora, e `SemCategoria` diz quantos | até 20% acima |
+
+⚠️ Uso, km sem rota e custo por km olham os veículos ativos e as categorias **de hoje**: inativar ou recategorizar um veículo muda também os meses passados.
+
+#### Manutenção no prazo (RN32)
+
+- **Conta** (`ManutencaoNoPrazo.Medir`): feitas até o km **e** a data previstos, inclusive ÷ (feitas no mês + atrasadas no fim dele). Sem as atrasadas, deixar de fazer melhoraria o número. A regra de atraso é a mesma de `ManutencaoMappings.VenceuPor`, sem folga.
+- **Fora da conta:** feita sem previsão (lote ou planilha), cancelada e pendente de veículo inativo (RN23).
+- **Mês passado é reconstruído.** O odômetro não tem histórico, então `ListarOdometrosAteAsync` usa a maior leitura até o fim do mês entre rotas, abastecimentos e manutenções. Uma manutenção feita depois conta como atrasada no mês em que ainda estava vencida. No mês corrente vale o odômetro atual.
+- **Limites:** a atrasada pesa em todo mês até ser feita; replanejar ou excluir uma pendente melhora o número, mas fica na auditoria; pendente só existe para o indicador a partir da `DataInclusao`.
+- **Meta inicial:** 90%.
+
+### 8.6 Categoria de veículo (RN33, 29/12/2026)
+
+`CategoriaVeiculo` é um catálogo no molde de `TipoDespesa` (nome único por empresa, `Ativo`, 422 ao excluir em uso) e `Veiculo.CategoriaVeiculoId` é **opcional**. Existe para comparar veículos parecidos.
+
+- **Seed:** `CategoriasVeiculoPadrao` (6 itens) na empresa nova e `INSERT` no `Up` da migration `CategoriaDeVeiculo` nas que já existiam.
+- **Leitura só da gestão.** O motorista recebe o nome pronto em `VeiculoResponse.CategoriaNome`.
+- **`CategoriaDoVeiculo.ResolverAsync`** confere a empresa (RN07) e recusa a inativa, salvo se o veículo já a tem.
+- ⚠️ **`PUT /veiculo` sem `categoriaVeiculoId` a apaga**, como a capacidade do tanque.
+- `GetByIdAsync` **não** faz `Include` da categoria: o `UpdateAsync` marcaria as duas entidades como alteradas. O nome vai por parâmetro no `ToResponse`.
+- **Custos:** `categoriaVeiculoId` filtra a lista, o resumo e a exportação. Vale a categoria **atual** do veículo, também para o passado.
+- **Planilha:** coluna opcional "Categoria" na aba Veículos e aba "Consulta de categorias" no modelo; nome desconhecido ou inativo é erro da linha.
+
 ### 9. Auditoria — quem alterou o quê
 
 Tabela `LogAuditoria`, **append-only**: só insert e select. Não existe endpoint de update nem de delete, nem para o Admin, e o repositório também não os expõe.
@@ -554,7 +594,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 1. **Auditoria não derruba negócio.** `AuditoriaService` roda depois de o repositório já ter feito `SaveChangesAsync`, portanto fora daquela transação, e engole a exceção em log de erro. Perder uma linha de trilha é ruim; devolver 500 numa edição que já foi persistida é pior.
 2. **Nada de segredo no diff.** Ele é montado à mão, campo a campo, por `AlteracoesBuilder` — chamado **antes** de a entidade ser mutada, já que os handlers a alteram in-place. Hash de senha, refresh token, token de reset e de convite nunca entram.
 
-**Os 44 pontos de registro:**
+**Os 46 pontos de registro:**
 
 | Origem | Entidade · Ação | Diff |
 |---|---|---|
@@ -562,6 +602,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `CreateRotaHandler` | Rota · Criou | ✅ quando a abertura avança o odômetro |
 | `UpdateRotaHandler` | Rota · Atualizou | ✅ (motorista e veículo pelo nome, não pelo id) |
 | `EncerrarRotaHandler` | Rota · Encerrou | ✅ km final + avanço do odômetro |
+| `ExplicarIntervaloHandler` | Rota · Conferiu | — (a descrição leva km, placa e o texto) |
 | `DeleteRotaHandler` | Rota · Excluiu | — |
 | `Create/Update/DeleteManutencaoHandler` | Manutencao · Criou/Atualizou/Excluiu | ✅ no update |
 | `ConcluirManutencaoHandler` | Manutencao · Concluiu | ✅ status, km, custo, odômetro |
@@ -574,6 +615,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `Create/Update/DeleteDespesaHandler` | Despesa · Criou/Atualizou/Excluiu | ✅ no update (veículo, tipo e motorista pelo nome, não pelo id) |
 | `Create/Update/DeleteDocumentoHandler` | Documento · Criou/Atualizou/Excluiu | ✅ no update (vencimento e descrição) |
 | `Create/Update/DeleteTipoDespesaHandler` | TipoDespesa · Criou/Atualizou/Excluiu | ✅ no update |
+| `Create/Update/DeleteCategoriaVeiculoHandler` | CategoriaVeiculo · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeleteTipoCombustivelHandler` | TipoCombustivel · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeletePostoHandler` | Posto · Criou/Atualizou/Excluiu | ✅ no update (nome, CNPJ, cidade, ativo) |
 | `UsuarioService.AtualizarPerfilAsync` | Usuario · Atualizou | ✅ nome, CPF e nascimento — o ator é também o objeto |
@@ -583,6 +625,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `ConviteService.CriarParaEmpresaAsync` / `CancelarAsync` | Convite · Criou/Cancelou | — |
 | `ConviteService.AceitarAsync` | Convite · Aceitou | — |
 | `ImportarPlanilhaHandler` | Veiculo e Manutencao · Criou, uma por linha ("por planilha"); os convites registram pelo `ConviteService` | — |
+| `AlterarMetaHandler` | Empresa · Atualizou | ✅ meta (%) |
 
 Dois casos fogem do padrão:
 
@@ -625,7 +668,7 @@ Com uma página só na mão, o front não consegue mais somar o que exibe. Três
 **Importação (RN30, 29/12/2026).** O caminho inverso: baixar o modelo, preencher e enviar (`UseCases/Importacoes`). Só Admin e Supervisor.
 
 - `POST /importacao/conferir` só lê e responde linha a linha (`Nova`, `Ignorada` ou `Erro`); `POST /importacao` recebe **o mesmo arquivo** e refaz a análise do zero. Nada fica guardado entre as duas, e o resultado da conferência nunca é aceito do cliente.
-- `LayoutDaPlanilha` é a fonte das abas, das colunas e dos limites (2 MB, 1.000 linhas por aba, 50 convites); o modelo e a leitura saem dele. O modelo traz ainda "Leia antes" (primeira aba) e "Consulta de tipos", de guia cinza, que a importação ignora; as de preencher têm guia verde. ⚠️ O Excel não aceita `:` no nome da aba. `AnalisadorDaImportacao` reusa as regras de cada cadastro.
+- `LayoutDaPlanilha` é a fonte das abas, das colunas e dos limites (2 MB, 1.000 linhas por aba, 50 convites); o modelo e a leitura saem dele. O modelo traz ainda "Leia antes" (primeira aba) "Consulta de tipos" e "Consulta de categorias", de guia cinza, que a importação ignora; as de preencher têm guia verde. ⚠️ O Excel não aceita `:` no nome da aba. `AnalisadorDaImportacao` reusa as regras de cada cadastro.
 - **Uma linha com erro barra tudo.** Veículos e manutenções vão num único `SaveChanges` (`GravarImportacaoAsync`), com a auditoria por `RegistrarVariosAsync`. Placa, manutenção e e-mail que já existem são ignorados, então reimportar é seguro.
 - Tipo de manutenção desconhecido, veículo inativo (RN23) e fórmula são erro. Manutenção feita acima do odômetro o avança, e a conferência avisa.
 - **Motoristas viram convites depois da gravação**, um a um, com o resultado por linha. Para o Supervisor a aba é ignorada. Após 3 falhas seguidas de envio, os demais nem são tentados.
@@ -666,10 +709,15 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET | `/rota?pagina=&tamanhoPagina=&ativo=` · `/rota/minhas` — paginado | gestão / Motorista em `minhas` |
 | GET | `/rota/resumo?de=&ate=` | qualquer autenticado — o Motorista recebe só o km das rotas dele |
 | GET | `/rota/condutor?veiculoId=&momento=` — quem estava com o veículo (RN26) | Admin, Supervisor, Operador |
+| GET | `/rota/intervalos` — km sem rota registrada (RN31) | Admin, Supervisor, Operador |
+| PUT | `/rota/{id}/intervalo` — explica o intervalo anterior à rota | Admin, Supervisor |
 | GET | `/documento` · `/documento/{id}` · `/documento/resumo` — `{vencidos, vencendo, urgentes}` | Admin, Supervisor, Operador |
 | POST/PUT | `/documento` — cadastrar e renovar | Admin, Supervisor |
-| GET | `/custo?pagina=&tamanhoPagina=&veiculoId=&motoristaId=&origem=&de=&ate=` — paginado; read model das duas origens, sem tabela própria | Admin, Supervisor, Operador |
-| GET | `/custo/resumo?veiculoId=&motoristaId=&origem=&de=&ate=` — **a única agregação da API**: totais por origem, por veículo (com R$/km **e km/l**) e por mês | Admin, Supervisor, Operador |
+| GET | `/custo?pagina=&tamanhoPagina=&veiculoId=&categoriaVeiculoId=&motoristaId=&origem=&de=&ate=` — paginado; read model das duas origens, sem tabela própria | Admin, Supervisor, Operador |
+| GET | `/custo/resumo?veiculoId=&categoriaVeiculoId=&motoristaId=&origem=&de=&ate=` — **a única agregação da API**: totais por origem, por veículo (com R$/km **e km/l**) e por mês | Admin, Supervisor, Operador |
+| GET | `/indicador/manutencao?ano=&mes=` — manutenção no prazo no mês (RN32) | Admin, Supervisor, Operador |
+| GET | `/indicador/km-sem-rota`, `/combustivel`, `/uso`, `/custo-por-km`, com `?ano=&mes=` (RN34 a RN37) | Admin, Supervisor, Operador |
+| PUT | `/indicador/metas` — `{ manutencaoNoPrazo, kmSemRota, precoDoCombustivel, usoDaFrota, custoPorKm }`, de 1 a 100 | Admin |
 | GET | `/custo/exportar`, `/abastecimento/exportar`, `/despesa/exportar`, `/manutencao/exportar?…&situacao=` — `.xlsx` com o filtro inteiro (§ Exportação) | Admin, Supervisor, Operador |
 | GET | `/importacao/modelo` — o `.xlsx` em branco, com os tipos de manutenção da empresa | Admin, Supervisor |
 | POST | `/importacao/conferir`, `/importacao` — `{arquivo}` em base64; a primeira só confere, a segunda grava (§ Importação) | Admin, Supervisor (motoristas, só Admin) |
@@ -678,6 +726,7 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET/POST/PUT | `/abastecimento?veiculoId=&motoristaId=&de=&ate=&aConferir=` (+ `/{id}`) — apontamento fiscal; `valor` **não** entra no corpo, é derivado de litros × R$/l | qualquer autenticado — o Motorista só alcança o que é dele, e `motoristaId` é ignorado para ele |
 | GET/POST/PUT | `/despesa?veiculoId=&motoristaId=&tipoDespesaId=&de=&ate=` (+ `/{id}`) — custo avulso; DELETE Admin+Supervisor | Admin, Supervisor, Operador |
 | GET | `/tipodespesa?apenasAtivos=` (+ `/{id}`) — catálogo; POST/PUT/DELETE Admin+Supervisor | Admin, Supervisor, Operador |
+| GET | `/categoriaveiculo?apenasAtivos=` (+ `/{id}`) — catálogo (RN33); POST/PUT/DELETE Admin+Supervisor | Admin, Supervisor, Operador |
 | GET | `/tipocombustivel?apenasAtivos=` (+ `/{id}`) — catálogo; POST/PUT/DELETE Admin+Supervisor | **qualquer autenticado** (inclui Motorista): ele precisa do catálogo para lançar |
 | GET | `/posto?apenasAtivos=` (+ `/{id}`) — rede credenciada; POST/PUT/DELETE Admin+Supervisor | **qualquer autenticado** (inclui Motorista) |
 | GET | `/motorista` (+ `/{id}`) — **somente leitura**: os usuários com a role Motorista | Admin, Supervisor, Operador |

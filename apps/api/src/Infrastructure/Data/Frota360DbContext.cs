@@ -16,6 +16,7 @@ namespace Frota360.Infrastructure.Data
         public DbSet<TipoDespesa> TiposDespesa { get; set; }
         public DbSet<Despesa> Despesas { get; set; }
         public DbSet<Documento> Documentos { get; set; }
+        public DbSet<CategoriaVeiculo> CategoriasVeiculo { get; set; }
         public DbSet<TipoCombustivel> TiposCombustivel { get; set; }
         public DbSet<Posto> Postos { get; set; }
         public DbSet<LogAuditoria> LogsAuditoria { get; set; }
@@ -44,6 +45,15 @@ namespace Frota360.Infrastructure.Data
                 entity.Property(e => e.CNPJ).HasMaxLength(14);
                 entity.HasIndex(e => e.CNPJ).IsUnique().HasFilter("\"CNPJ\" IS NOT NULL");
                 entity.Property(e => e.Ativo).HasDefaultValue(true);
+                entity.ComplexProperty(e => e.Metas, metas =>
+                {
+                    var padrao = new MetasDosIndicadores();
+                    metas.Property(m => m.ManutencaoNoPrazo).HasColumnName("MetaManutencaoNoPrazo").HasDefaultValue(padrao.ManutencaoNoPrazo);
+                    metas.Property(m => m.KmSemRota).HasColumnName("MetaKmSemRota").HasDefaultValue(padrao.KmSemRota);
+                    metas.Property(m => m.PrecoDoCombustivel).HasColumnName("MetaPrecoDoCombustivel").HasDefaultValue(padrao.PrecoDoCombustivel);
+                    metas.Property(m => m.UsoDaFrota).HasColumnName("MetaUsoDaFrota").HasDefaultValue(padrao.UsoDaFrota);
+                    metas.Property(m => m.CustoPorKm).HasColumnName("MetaCustoPorKm").HasDefaultValue(padrao.CustoPorKm);
+                });
                 entity.Property(e => e.DataInclusao).HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
             });
 
@@ -88,6 +98,26 @@ namespace Frota360.Infrastructure.Data
                       .WithMany()
                       .HasForeignKey(v => v.EmpresaId)
                       .OnDelete(DeleteBehavior.Restrict);
+
+                entity.HasOne(v => v.Categoria)
+                      .WithMany()
+                      .HasForeignKey(v => v.CategoriaVeiculoId)
+                      .OnDelete(DeleteBehavior.Restrict);
+            });
+
+            modelBuilder.Entity<CategoriaVeiculo>(entity =>
+            {
+                entity.ToTable("CategoriaVeiculo");
+                entity.HasKey(c => c.Id);
+                entity.Property(c => c.Nome).HasMaxLength(100).IsRequired();
+                entity.Property(c => c.Ativo).HasDefaultValue(true);
+                entity.Property(c => c.DataInclusao).HasDefaultValueSql("CURRENT_TIMESTAMP AT TIME ZONE 'America/Sao_Paulo'");
+                entity.HasIndex(c => new { c.EmpresaId, c.Nome }).IsUnique();
+
+                entity.HasOne<Empresa>()
+                      .WithMany()
+                      .HasForeignKey(c => c.EmpresaId)
+                      .OnDelete(DeleteBehavior.Restrict);
             });
 
             modelBuilder.Entity<Usuario>(entity =>
@@ -131,6 +161,7 @@ namespace Frota360.Infrastructure.Data
                 // estes campos substituíram (100/150), daí os 250.
                 entity.Property(r => r.EnderecoPartida).HasMaxLength(250).IsRequired();
                 entity.Property(r => r.EnderecoChegada).HasMaxLength(250).IsRequired();
+                entity.Property(r => r.ExplicacaoKmSemRota).HasMaxLength(200);
 
                 // (9,6) cobre as duas faixas: 3 dígitos inteiros bastam para a longitude
                 // (-180..180) e sobram para a latitude, e 6 casas dão ~11 cm de resolução.

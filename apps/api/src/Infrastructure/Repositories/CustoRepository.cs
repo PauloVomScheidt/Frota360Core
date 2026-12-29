@@ -156,6 +156,9 @@ namespace Frota360.Infrastructure.Repositories
             if (filtro.VeiculoId is not null)
                 consulta = consulta.Where(m => m.VeiculoId == filtro.VeiculoId);
 
+            if (filtro.CategoriaVeiculoId is not null)
+                consulta = consulta.Where(m => m.Veiculo!.CategoriaVeiculoId == filtro.CategoriaVeiculoId);
+
             if (filtro.De is not null)
             {
                 var inicio = filtro.De.Value.Date;
@@ -188,6 +191,9 @@ namespace Frota360.Infrastructure.Repositories
 
             if (filtro.VeiculoId is not null)
                 consulta = consulta.Where(r => r.CodigoVeiculo == filtro.VeiculoId);
+
+            if (filtro.CategoriaVeiculoId is not null)
+                consulta = consulta.Where(r => r.Veiculo!.CategoriaVeiculoId == filtro.CategoriaVeiculoId);
 
             if (filtro.MotoristaId is not null)
                 consulta = consulta.Where(r => r.CodigoMotorista == filtro.MotoristaId);
@@ -304,6 +310,9 @@ namespace Frota360.Infrastructure.Repositories
             if (filtro.VeiculoId is not null)
                 consulta = consulta.Where(a => a.VeiculoId == filtro.VeiculoId);
 
+            if (filtro.CategoriaVeiculoId is not null)
+                consulta = consulta.Where(a => a.Veiculo!.CategoriaVeiculoId == filtro.CategoriaVeiculoId);
+
             if (filtro.MotoristaId is not null)
                 consulta = consulta.Where(a => a.MotoristaId == filtro.MotoristaId);
 
@@ -340,6 +349,9 @@ namespace Frota360.Infrastructure.Repositories
             if (filtro.VeiculoId is not null)
                 consulta = consulta.Where(m => m.VeiculoId == filtro.VeiculoId);
 
+            if (filtro.CategoriaVeiculoId is not null)
+                consulta = consulta.Where(m => m.Veiculo!.CategoriaVeiculoId == filtro.CategoriaVeiculoId);
+
             if (filtro.De is not null)
             {
                 var inicio = filtro.De.Value.Date;
@@ -367,6 +379,9 @@ namespace Frota360.Infrastructure.Repositories
 
             if (filtro.VeiculoId is not null)
                 consulta = consulta.Where(d => d.VeiculoId == filtro.VeiculoId);
+
+            if (filtro.CategoriaVeiculoId is not null)
+                consulta = consulta.Where(d => d.Veiculo!.CategoriaVeiculoId == filtro.CategoriaVeiculoId);
 
             if (filtro.MotoristaId is not null)
                 consulta = consulta.Where(d => d.MotoristaId == filtro.MotoristaId);

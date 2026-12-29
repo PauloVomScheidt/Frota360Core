@@ -26,7 +26,7 @@ namespace Frota360.Application.UseCases.Veiculos.Queries.GetAllVeiculos
 
                 LogForamEncontradosVeiculosEmRota(logger, veiculos.Count, emRota.Count);
 
-                return veiculos.Select(v => v.ToResponse(emRota.Contains(v.Id)));
+                return veiculos.Select(v => v.ToResponse(emRota.Contains(v.Id), v.Categoria?.Nome));
             }
             catch (Exception ex)
             {

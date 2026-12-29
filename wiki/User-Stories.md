@@ -154,6 +154,15 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 
 *Cobre:* RF41, RN23, RN30.
 
+### US21 — Conferir quilometragem sem rota
+**Como** Supervisor, **quero** ver quando um veículo andou sem rota registrada **para** descobrir rotas esquecidas e uso fora do combinado.
+
+* Vejo quantos intervalos há para conferir e quantos km somam.
+* Cada um traz o período, as rotas vizinhas e os abastecimentos do meio.
+* Escrevo o que explica o intervalo, e ele sai da lista.
+
+*Cobre:* RF42, RN31.
+
 ---
 
 ## Gestão (Admin, Supervisor, Operador)
@@ -199,6 +208,40 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * O menu mostra, ao lado de "Documentos", quantos estão vencidos ou vencendo.
 
 *Cobre:* RF38, RN27.
+
+---
+
+### US22 — Saber se a manutenção está sendo feita no prazo
+**Como** gestor, **quero** ver quantas manutenções foram feitas no prazo no mês **para** saber se a operação está melhorando.
+
+* Vejo o percentual, a conta por trás dele, a meta e o mês anterior.
+* Abro a lista das atrasadas e das feitas fora do prazo.
+* O Admin define a meta.
+
+*Cobre:* RF43, RN32.
+
+---
+
+### US23 — Comparar veículos parecidos
+**Como** gestor, **quero** agrupar os veículos por categoria **para** comparar o custo de uma van com o de outras vans, e não com o de um caminhão.
+
+* Já encontro seis categorias prontas; Admin e Supervisor criam, renomeiam e inativam.
+* A categoria é opcional, e a lista de veículos avisa quantos estão sem.
+* Filtro a frota e os custos por categoria.
+
+*Cobre:* RF44, RN33.
+
+---
+
+### US24 — Ver em um lugar só onde a frota perde dinheiro
+**Como** gestor, **quero** acompanhar poucos números do mês com meta **para** decidir onde agir primeiro.
+
+* Vejo km sem rota, preço do combustível, uso da frota e custo por km ao lado da manutenção no prazo.
+* Cada número mostra a meta e o mês anterior, e leva aos registros por trás dele.
+* Sem dado suficiente, vejo "—" e o motivo, nunca zero.
+* O Admin define as metas da empresa.
+
+*Cobre:* RF45, RN34, RN35, RN36, RN37.
 
 ---
 

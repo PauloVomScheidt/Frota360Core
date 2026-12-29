@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { abastecimentosApi } from '../api/abastecimentos'
@@ -73,7 +73,6 @@ type FormularioEncerramento = typeof ENCERRAMENTO_VAZIO
 function MinhaRotaFormulario({
   form,
   onFormChange,
-  onAplicarVeiculo,
   onSubmit,
   onCancelar,
   pending,
@@ -86,7 +85,6 @@ function MinhaRotaFormulario({
 }: {
   form: FormularioMinhaRota
   onFormChange: (form: FormularioMinhaRota) => void
-  onAplicarVeiculo: (codigoVeiculo: string) => void
   onSubmit: (e: FormEvent) => void
   onCancelar: () => void
   pending: boolean
@@ -135,12 +133,12 @@ function MinhaRotaFormulario({
             className="input"
             required
             value={form.codigoVeiculo}
-            onChange={(e) => onAplicarVeiculo(e.target.value)}
+            onChange={(e) => onFormChange({ ...form, codigoVeiculo: e.target.value })}
           >
             <option value="">Selecione…</option>
             {veiculos.map((v) => (
               <option key={v.id} value={v.id} disabled={v.emRota}>
-                {v.placa} — {v.nomeVeiculo} ({formatKm(v.quilometragem)}){v.emRota && ' — em rota'}
+                {v.placa} — {v.nomeVeiculo}{v.emRota && ' — em rota'}
               </option>
             ))}
           </select>
@@ -154,7 +152,7 @@ function MinhaRotaFormulario({
             min={0}
             max={2000000}
             required
-            placeholder="0"
+            placeholder="O que está no painel"
             value={form.kmInicial}
             onChange={(e) => onFormChange({ ...form, kmInicial: e.target.value })}
           />
@@ -190,9 +188,8 @@ function MinhaRotaFormulario({
           </div>
         )}
         <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
-          A quilometragem inicial já vem sugerida com o odômetro do veículo. Confira no painel
-          antes de sair: ela não pode ser menor que esse número e, se for maior, o odômetro é
-          corrigido para o valor informado.
+          Digite a quilometragem que está no painel agora, antes de sair. Ela não pode ser menor que
+          a última registrada no sistema.
         </p>
       </SecaoCampos>
     </FormDialog>
@@ -443,6 +440,7 @@ function EncerramentoMinhaRotaFormulario({
             max={2000000}
             required
             autoFocus
+            placeholder="O que está no painel"
             value={form.kmFinal}
             onChange={(e) => onFormChange({ ...form, kmFinal: e.target.value })}
           />
@@ -479,10 +477,6 @@ export function MinhasRotasPage() {
 
   const [aberto, setAberto] = useState(false)
   const [form, setForm] = useState(FORM_VAZIO)
-  // Guarda a última sugestão de km para não sobrescrever um valor digitado à mão.
-  // Nunca aparece na tela — só é lido/escrito dentro de handlers — então é ref, não
-  // state: mudar esse valor não precisa redesenhar o componente.
-  const kmSugeridoRef = useRef('')
   const [erros, setErros] = useState<string[]>([])
 
   const [paraEncerrar, setParaEncerrar] = useState<RotaResponse | null>(null)
@@ -581,24 +575,6 @@ export function MinhasRotasPage() {
     return veiculo ? `${veiculo.placa} — ${veiculo.nomeVeiculo}` : `#${codigoVeiculo}`
   }
 
-  /**
-   * Troca de veículo sugere o odômetro atual dele como quilometragem de abertura,
-   * exceto se o motorista já digitou um km próprio.
-   */
-  function aplicarVeiculo(codigoVeiculo: string) {
-    const veiculo = veiculoPorId.get(Number(codigoVeiculo))
-    const nova = veiculo ? String(veiculo.quilometragem) : ''
-    setForm((atual) => {
-      const podeSubstituir = atual.kmInicial === '' || atual.kmInicial === kmSugeridoRef.current
-      return {
-        ...atual,
-        codigoVeiculo,
-        kmInicial: nova !== '' && podeSubstituir ? nova : atual.kmInicial,
-      }
-    })
-    if (nova !== '') kmSugeridoRef.current = nova
-  }
-
   const abrirMutation = useMutation({
     mutationFn: (body: AbrirMinhaRotaRequest) => rotasApi.abrirMinha(body),
     onSuccess: () => {
@@ -664,7 +640,6 @@ export function MinhasRotasPage() {
 
   function abrirCadastro() {
     setForm({ ...FORM_VAZIO, dataInicio: agoraInputDataHora() })
-    kmSugeridoRef.current = ''
     setErros([])
     setAberto(true)
   }
@@ -672,16 +647,13 @@ export function MinhasRotasPage() {
   function fecharForm() {
     setAberto(false)
     setForm(FORM_VAZIO)
-    kmSugeridoRef.current = ''
     setErros([])
   }
 
   function abrirEncerramento(rota: RotaResponse) {
     setParaEncerrar(rota)
     setFormEncerramento({
-      // O odômetro atual do veículo é o palpite mais próximo do real; sem o veículo
-      // em cache, o km de abertura é o mínimo aceito pela API.
-      kmFinal: String(veiculoPorId.get(rota.codigoVeiculo)?.quilometragem ?? rota.kmInicial),
+      kmFinal: '',
       dataFim: agoraInputDataHora(),
     })
     setErrosEncerramento([])
@@ -723,7 +695,6 @@ export function MinhasRotasPage() {
         <MinhaRotaFormulario
           form={form}
           onFormChange={setForm}
-          onAplicarVeiculo={aplicarVeiculo}
           onSubmit={handleSubmit}
           onCancelar={fecharForm}
           pending={abrirMutation.isPending}

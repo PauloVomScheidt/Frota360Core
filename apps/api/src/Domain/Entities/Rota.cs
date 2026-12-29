@@ -30,6 +30,10 @@
         /// </summary>
         public int? KmPercorrido { get; set; }
 
+        /// <summary>Quantos km sem rota, antes desta, foram explicados (RN31). Só vale enquanto a conta der o mesmo número.</summary>
+        public int? KmSemRotaExplicado { get; set; }
+        public string? ExplicacaoKmSemRota { get; set; }
+
         // ----- Traçado calculado pela Google Routes API -----
         //
         // DataCalculoRota é o DISCRIMINADOR do bloco: enquanto for nula, nada aqui foi
