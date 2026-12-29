@@ -7,6 +7,7 @@ using Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo;
 using Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo;
 using Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo;
 using Frota360.Application.UseCases.Veiculos.Queries.GetAllVeiculos;
+using Frota360.Application.UseCases.Veiculos.Queries.GetDossieDoVeiculo;
 using Frota360.Application.UseCases.Veiculos.Queries.GetVeiculoById;
 using Frota360.Domain.Common;
 using Microsoft.AspNetCore.Authorization;
@@ -48,6 +49,26 @@ namespace Frota360.Api.Controllers
                 return NotFound(ApiResponse<object>.Fail($"Veículo {id} não encontrado."));
 
             return Ok(ApiResponse<VeiculoResponse>.Ok(veiculo));
+        }
+
+        /// <summary>Histórico do veículo para o dossiê (RN39). (Gestão)</summary>
+        /// <param name="interno">Inclui custo e observação das manutenções. Sem ele, a resposta pode ir para terceiros.</param>
+        /// <response code="200">Dossiê montado, também para veículo inativo</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="404">Veículo não encontrado</response>
+        [HttpGet("{id:int}/dossie")]
+        [Authorize(Roles = Roles.Gestao)]
+        [ProducesResponseType<ApiResponse<DossieDoVeiculoResponse>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> GetDossie(int id, [FromQuery] bool interno = false)
+        {
+            var dossie = await dispatcher.SendAsync(new GetDossieDoVeiculoQuery(id, interno));
+
+            if (dossie is null)
+                return NotFound(ApiResponse<object>.Fail($"Veículo {id} não encontrado."));
+
+            return Ok(ApiResponse<DossieDoVeiculoResponse>.Ok(dossie));
         }
 
         /// <summary>Cadastra um novo veículo. (Admin, Supervisor)</summary>

@@ -52,6 +52,12 @@ namespace Frota360.IntegrationTests
             Assert.Equal(6_000, (await veiculos.ListarOdometrosAteAsync(empresa.Id, fim.AddDays(2)))[carro.Id]);
             Assert.Empty(await veiculos.ListarOdometrosAteAsync(outra.Id, fim));
 
+            var porMes = await veiculos.ListarOdometroPorMesAsync(empresa.Id, carro.Id);
+            Assert.Equal(porMes.OrderBy(m => m.Ano).ThenBy(m => m.Mes), porMes);
+            Assert.Equal(6_000, porMes[^1].Quilometragem);
+            Assert.All(porMes, m => Assert.True(m.Primeira <= m.Ultima && m.Primeira.Month == m.Mes));
+            Assert.Empty(await veiculos.ListarOdometroPorMesAsync(outra.Id, carro.Id));
+
             var manutencoes = new ManutencaoRepository(contexto);
             var lista = await manutencoes.ListarParaIndicadorAsync(empresa.Id, new DateTime(2026, 11, 1));
             Assert.Equal(3, lista.Count);

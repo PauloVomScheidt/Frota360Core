@@ -6,7 +6,7 @@ import type {
   UsoDaFrotaResponse,
 } from '../api/types'
 
-const mes = { ano: 2026, mes: 12 }
+const mes = { ano: 2026, mes: 12, pontosAConferir: [] }
 
 export const MANUTENCAO: ManutencaoNoPrazoResponse = {
   ...mes, meta: 90, noPrazo: 1, total: 3, percentual: 33.3, percentualMesAnterior: 85.7, manutencoes: [],
@@ -27,6 +27,7 @@ export const COMBUSTIVEL: PrecoDoCombustivelResponse = {
     { tipoCombustivelId: 1, tipoCombustivelNome: 'Diesel S10', postoId: 2, postoNome: 'Posto Norte', litros: 100, valor: 660, precoMedio: 6.6, valorAMais: 60 },
     { tipoCombustivelId: 2, tipoCombustivelNome: 'Etanol', postoId: 1, postoNome: 'Posto Leste', litros: 10, valor: 41.25, precoMedio: 4.125, valorAMais: null },
   ],
+  rendimento: [],
 }
 
 export const USO: UsoDaFrotaResponse = {
@@ -50,7 +51,10 @@ export const CUSTO: CustoPorKmResponse = {
   acima: 1,
   acimaMesAnterior: 0,
   comparados: 2,
-  semCategoria: 3,
+  pontosAConferir: [
+    { tipo: 'VeiculoSemCategoria', quantidade: 3, texto: '3 veículos sem categoria ficam fora da comparação.' },
+    { tipo: 'ManutencaoSemCusto', quantidade: 1, texto: '1 manutenção concluída está sem custo. O custo real é maior.' },
+  ],
   veiculos: [
     { ...custo, veiculoId: 1, veiculoNome: 'Master', custoPorKm: 2, mediaDaCategoria: 1.5, diferenca: 33.3, acima: true },
     { ...custo, veiculoId: 2, veiculoNome: 'Ducato', custoPorKm: 1, mediaDaCategoria: 1.5, diferenca: -33.3 },

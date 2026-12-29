@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ResumoCustosResponse } from '../api/types'
+import type { PontoAConferir, ResumoCustosResponse } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
 import {
   fabricarCustoPorVeiculo,
@@ -38,9 +38,10 @@ const RESUMO = fabricarResumoCustos({
   ],
 })
 
-function montar(resumo: ResumoCustosResponse = RESUMO) {
+function montar(resumo: ResumoCustosResponse = RESUMO, pontos: PontoAConferir[] = []) {
+  const conferencias = capturar('get', '/custo/conferencia', responderJson(pontos))
   const resumos = capturar('get', '/custo/resumo', responderJson(resumo))
-  return { ...renderizar(<CustosPage />, { rota: '/custos', papel: 'Supervisor' }), resumos }
+  return { ...renderizar(<CustosPage />, { rota: '/custos', papel: 'Supervisor' }), resumos, conferencias }
 }
 
 /** Uma coluna do resumo, esperada até o servidor responder. */
@@ -175,12 +176,26 @@ describe('CustosPage — filtros e avisos', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it.each([
-    [1, '1 manutenção concluída sem custo informado não entra neste total.'],
-    [3, '3 manutenções concluídas sem custo informado não entram neste total.'],
-  ])('%s manutenção(ões) sem custo: avisa que o total não as inclui', async (quantidade, texto) => {
-    montar(fabricarResumoCustos({ manutencoesSemCustoInformado: quantidade }))
-    expect(await screen.findByText(texto)).toBeInTheDocument()
+  it('os pontos para conferir seguem o filtro e somem com motorista escolhido', async () => {
+    const { user, conferencias } = montar(RESUMO, [
+      { tipo: 'RotaAberta', quantidade: 1, texto: '1 rota de outro dia continua aberta.' },
+      { tipo: 'AbastecimentoNaoConferido', quantidade: 2, texto: '2 abastecimentos fora do padrão.' },
+    ])
+    await escolher(user, 'Veículo', 'ABC1D02 — Caminhão 2')
+    await waitFor(() => expect(conferencias.at(-1)?.params.veiculoId).toBe('2'))
+    const { de, ate } = conferencias.at(-1)!.params
+
+    await user.click(await screen.findByRole('button', { name: /^2 pontos para conferir/ }))
+    const dialogo = within(screen.getByRole('dialog'))
+    expect(dialogo.getByRole('link', { name: 'Ver rotas abertas' })).toHaveAttribute('href', '/rotas?aba=abertas')
+    expect(dialogo.getByRole('link', { name: 'Ver abastecimentos para conferir' })).toHaveAttribute(
+      'href',
+      `/abastecimentos?aConferir=1&veiculo=2&de=${de}&ate=${ate}`,
+    )
+    await user.click(dialogo.getByRole('button', { name: 'Fechar janela' }))
+
+    await user.selectOptions(screen.getByLabelText('Motorista'), screen.getAllByRole('option', { name: /João|Carla|Motorista|Ana/ })[0])
+    await waitFor(() => expect(screen.queryByRole('button', { name: /pontos para conferir/ })).not.toBeInTheDocument())
   })
 
   it('"Limpar filtros" e "Atualizar" refazem a soma', async () => {
@@ -195,18 +210,6 @@ describe('CustosPage — filtros e avisos', () => {
     const antes = doRecorte(resumos, undefined).length
     await user.click(await screen.findByRole('button', { name: 'Atualizar' }))
     await waitFor(() => expect(doRecorte(resumos, undefined)).toHaveLength(antes + 1))
-  })
-
-  it('aponta quem rodou sem abastecimento lançado, mas não quando o próprio filtro esconde os abastecimentos', async () => {
-    const { user } = montar(
-      fabricarResumoCustos({
-        porVeiculo: [fabricarCustoPorVeiculo({ veiculoPlaca: 'ABC1D03', totalAbastecimento: 0, km: 450 })],
-      }),
-    )
-    expect(await screen.findByText(/sem abastecimento lançado/)).toHaveTextContent('ABC1D03')
-
-    await user.selectOptions(screen.getByLabelText('Origem'), 'Manutenção')
-    await waitFor(() => expect(screen.queryByText(/sem abastecimento lançado/)).not.toBeInTheDocument())
   })
 })
 

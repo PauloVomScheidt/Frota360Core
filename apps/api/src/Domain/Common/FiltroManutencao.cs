@@ -17,5 +17,6 @@ namespace Frota360.Domain.Common
         int? VeiculoId = null,
         StatusManutencao? Status = null,
         DateTime? De = null,
-        DateTime? Ate = null);
+        DateTime? Ate = null,
+        bool SemCusto = false);
 }

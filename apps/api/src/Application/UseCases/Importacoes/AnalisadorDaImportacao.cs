@@ -116,6 +116,7 @@ namespace Frota360.Application.UseCases.Importacoes
                     Placa = placa,
                     NomeVeiculo = campos.Texto(LayoutDaPlanilha.Nome) ?? string.Empty,
                     MarcaVeiculo = campos.Texto(LayoutDaPlanilha.Marca) ?? string.Empty,
+                    Ano = campos.Inteiro(LayoutDaPlanilha.Ano),
                     Quilometragem = campos.Inteiro(LayoutDaPlanilha.Quilometragem) ?? 0,
                     CapacidadeTanque = campos.Inteiro(LayoutDaPlanilha.CapacidadeDoTanque),
                     CategoriaVeiculoId = ResolverCategoria(campos, categorias)?.Id
@@ -132,6 +133,7 @@ namespace Frota360.Application.UseCases.Importacoes
                     Placa = placa,
                     NomeVeiculo = request.NomeVeiculo,
                     MarcaVeiculo = request.MarcaVeiculo,
+                    Ano = request.Ano,
                     Quilometragem = request.Quilometragem,
                     CapacidadeTanque = request.CapacidadeTanque,
                     CategoriaVeiculoId = request.CategoriaVeiculoId,

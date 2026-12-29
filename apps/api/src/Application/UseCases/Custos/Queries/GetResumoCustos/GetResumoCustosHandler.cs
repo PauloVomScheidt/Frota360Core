@@ -34,7 +34,6 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
                 var porMes = await repository.SomarPorMesAsync(empresaId, filtro);
                 var kmPorVeiculo = await repository.SomarKmPorVeiculoAsync(empresaId, filtro);
                 var consumoPorVeiculo = await repository.SomarConsumoPorVeiculoAsync(empresaId, filtro);
-                var semCusto = await repository.ContarManutencoesSemCustoAsync(empresaId, filtro);
 
                 var veiculos = PivotarVeiculos(porVeiculo, kmPorVeiculo, consumoPorVeiculo);
                 var meses = PivotarMeses(porMes);
@@ -50,7 +49,7 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
                 var kmOdometroTotal = veiculos.Sum(v => v.KmOdometro);
                 var litrosTotal = veiculos.Sum(v => v.Litros);
 
-                LogCustosResumidos(logger, total, veiculos.Count, semCusto);
+                LogCustosResumidos(logger, total, veiculos.Count);
 
                 return new ResumoCustosResponse
                 {
@@ -61,7 +60,6 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
                     QuantidadeLancamentos = porVeiculo.Sum(v => v.Quantidade),
                     KmTotal = kmTotal,
                     CustoPorKm = PorKm(total, kmTotal),
-                    ManutencoesSemCustoInformado = semCusto,
                     LitrosTotal = litrosTotal,
                     KmOdometroTotal = kmOdometroTotal,
                     ConsumoMedio = PorLitro(kmOdometroTotal, litrosTotal),
@@ -180,9 +178,9 @@ namespace Frota360.Application.UseCases.Custos.Queries.GetResumoCustos
             LoggerMessage.Define<int?, int?, string?, DateTime?, DateTime?>(LogLevel.Information, default, "Resumindo custos | Veículo {VeiculoId} | Motorista {MotoristaId} | Origem {Origem} | De {De} | Até {Ate}");
         private static void LogResumindoCustos(ILogger logger, int? veiculoId, int? motoristaId, string? origem, DateTime? de, DateTime? ate) => _logResumindoCustos(logger, veiculoId, motoristaId, origem, de, ate, null);
 
-        private static readonly Action<ILogger, decimal, int, int, Exception?> _logCustosResumidos =
-            LoggerMessage.Define<decimal, int, int>(LogLevel.Information, default, "Custos resumidos. Total {Total} em {Veiculos} veículos, {SemCusto} manutenções sem custo informado");
-        private static void LogCustosResumidos(ILogger logger, decimal total, int veiculos, int semCusto) => _logCustosResumidos(logger, total, veiculos, semCusto, null);
+        private static readonly Action<ILogger, decimal, int, Exception?> _logCustosResumidos =
+            LoggerMessage.Define<decimal, int>(LogLevel.Information, default, "Custos resumidos. Total {Total} em {Veiculos} veículos");
+        private static void LogCustosResumidos(ILogger logger, decimal total, int veiculos) => _logCustosResumidos(logger, total, veiculos, null);
 
         private static readonly Action<ILogger, Exception?> _logErroAoResumirCustos =
             LoggerMessage.Define(LogLevel.Error, default, "Erro ao resumir custos");

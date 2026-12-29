@@ -1,5 +1,5 @@
 import { http, unwrap } from './http'
-import type { ApiResponse, VeiculoRequest, VeiculoResponse, VeiculoUpdateRequest } from './types'
+import type { ApiResponse, DossieDoVeiculoResponse, VeiculoRequest, VeiculoResponse, VeiculoUpdateRequest } from './types'
 
 export const veiculosApi = {
   async getAll(): Promise<VeiculoResponse[]> {
@@ -8,6 +8,10 @@ export const veiculosApi = {
   },
   async getById(id: number): Promise<VeiculoResponse> {
     const { data } = await http.get<ApiResponse<VeiculoResponse>>(`/veiculo/${id}`)
+    return unwrap(data)
+  },
+  async dossie(id: number, interno: boolean): Promise<DossieDoVeiculoResponse> {
+    const { data } = await http.get<ApiResponse<DossieDoVeiculoResponse>>(`/veiculo/${id}/dossie`, { params: { interno } })
     return unwrap(data)
   },
   async create(body: VeiculoRequest): Promise<VeiculoResponse> {

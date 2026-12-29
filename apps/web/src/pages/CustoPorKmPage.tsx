@@ -1,5 +1,4 @@
 import type { UseQueryResult } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
 import type { CustoPorKmDoVeiculo, CustoPorKmResponse } from '../api/types'
 import { Bloco, IdentidadeDoVeiculo } from '../components/Blocos'
 import { PaginaDoIndicador } from '../components/Indicadores'
@@ -16,26 +15,10 @@ function Comparacao({ diferenca, acima }: Pick<CustoPorKmDoVeiculo, 'diferenca' 
   return acima ? <span className="tag tag-warning">{texto}</span> : texto
 }
 
-function AvisoSemCategoria({ quantidade }: { quantidade: number }) {
-  if (quantidade === 0) return null
-  return (
-    <div className="aviso">
-      <strong>
-        {quantidade === 1 ? '1 veículo sem categoria ficou' : `${quantidade} veículos sem categoria ficaram`} fora da
-        comparação
-      </strong>
-      <div>
-        A categoria é escolhida no cadastro do veículo. <Link to="/veiculos">Ver veículos</Link>
-      </div>
-    </div>
-  )
-}
-
 function VeiculosComparados({ query }: { query: UseQueryResult<CustoPorKmResponse> }) {
   const paginacao = usePaginacao(query.data?.veiculos ?? [])
   return (
     <>
-      <AvisoSemCategoria quantidade={query.data?.semCategoria ?? 0} />
       <Bloco titulo="Veículos comparados">
         <div className="card card-rolavel">
           <table className="table">

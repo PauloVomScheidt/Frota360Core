@@ -101,72 +101,75 @@
   --shadow-lg: 0 12px 32px rgb(8 9 11 / 0.18);
 }
 
-:root[data-tema='escuro'] {
-  color-scheme: dark;
+/* Papel é sempre claro. */
+@media screen {
+  :root[data-tema='escuro'] {
+    color-scheme: dark;
 
-  --color-fundo: #0e0f11;
-  --color-bg: #16171a;
-  --color-surface: #1e1f23;
-  --color-card: #26272c;
-  --color-detalhe: #1e1f23;
-  --color-selecao: #373940;
-  --color-trilho: #3b3d44;
-  --color-bloco-forte: #1b1c20;
+    --color-fundo: #0e0f11;
+    --color-bg: #16171a;
+    --color-surface: #1e1f23;
+    --color-card: #26272c;
+    --color-detalhe: #1e1f23;
+    --color-selecao: #373940;
+    --color-trilho: #3b3d44;
+    --color-bloco-forte: #1b1c20;
 
-  --color-divider: #36383e;
-  --color-linha: #34363c;
-  --color-contorno: #5b5e67;
-  --color-contorno-suave: #4a4d55;
+    --color-divider: #36383e;
+    --color-linha: #34363c;
+    --color-contorno: #5b5e67;
+    --color-contorno-suave: #4a4d55;
 
-  --color-text: #f3f3f1;
-  --color-text-2: #c6c8ce;
-  --color-text-muted: #abadb5;
-  --color-link: #a3c5f2;
+    --color-text: #f3f3f1;
+    --color-text-2: #c6c8ce;
+    --color-text-muted: #abadb5;
+    --color-link: #a3c5f2;
 
-  --color-acao: #f3f3f1;
-  --color-acao-texto: #17181a;
-  --color-marca-bloco: #2b2d33;
+    --color-acao: #f3f3f1;
+    --color-acao-texto: #17181a;
+    --color-marca-bloco: #2b2d33;
 
-  /* a rampa inverte: 100 continua sendo fundo e 700 continua sendo texto */
-  --color-accent: #6fa3e3;
-  --color-accent-2: #6fa3e3;
-  --color-accent-100: #22364f;
-  --color-accent-200: #4d6789;
-  --color-accent-300: #d3e2f4;
-  --color-accent-400: #8bb3e3;
-  --color-accent-500: #6fa3e3;
-  --color-accent-600: #a3c5f2;
-  --color-accent-700: #bad3f1;
-  --color-accent-800: #d3e2f4;
-  --color-accent-900: #e6eefa;
+    /* a rampa inverte: 100 continua sendo fundo e 700 continua sendo texto */
+    --color-accent: #6fa3e3;
+    --color-accent-2: #6fa3e3;
+    --color-accent-100: #22364f;
+    --color-accent-200: #4d6789;
+    --color-accent-300: #d3e2f4;
+    --color-accent-400: #8bb3e3;
+    --color-accent-500: #6fa3e3;
+    --color-accent-600: #a3c5f2;
+    --color-accent-700: #bad3f1;
+    --color-accent-800: #d3e2f4;
+    --color-accent-900: #e6eefa;
 
-  --grafico-1: #4c80c2;
-  --grafico-2: #8bb3e3;
-  --grafico-3: #d3e2f4;
+    --grafico-1: #4c80c2;
+    --grafico-2: #8bb3e3;
+    --grafico-3: #d3e2f4;
 
-  --color-success: #97e2b5;
-  --color-success-bg: #1c3e2b;
-  --color-success-texto: #6bd797;
-  --color-warning: #f5bd68;
-  --color-warning-bg: #3d2f17;
-  --color-warning-aviso: #f8dcab;
-  --color-danger: #ff938a;
-  --color-danger-bg: #432320;
-  --color-danger-barra: #f0584c;
-  --color-emdia: #4d6789;
+    --color-success: #97e2b5;
+    --color-success-bg: #1c3e2b;
+    --color-success-texto: #6bd797;
+    --color-warning: #f5bd68;
+    --color-warning-bg: #3d2f17;
+    --color-warning-aviso: #f8dcab;
+    --color-danger: #ff938a;
+    --color-danger-bg: #432320;
+    --color-danger-barra: #f0584c;
+    --color-emdia: #4d6789;
 
-  --color-neutral-100: #1e1f23;
-  --color-neutral-200: #373940;
-  --color-neutral-300: #4a4d55;
-  --color-neutral-400: #5b5e67;
-  --color-neutral-500: #8b8d93;
-  --color-neutral-600: #abadb5;
-  --color-neutral-700: #c6c8ce;
-  --color-neutral-800: #dededc;
-  --color-neutral-900: #f3f3f1;
+    --color-neutral-100: #1e1f23;
+    --color-neutral-200: #373940;
+    --color-neutral-300: #4a4d55;
+    --color-neutral-400: #5b5e67;
+    --color-neutral-500: #8b8d93;
+    --color-neutral-600: #abadb5;
+    --color-neutral-700: #c6c8ce;
+    --color-neutral-800: #dededc;
+    --color-neutral-900: #f3f3f1;
 
-  --color-hero: #152f54;
-  --color-hero-texto-2: #cbd9eb;
+    --color-hero: #152f54;
+    --color-hero-texto-2: #cbd9eb;
+  }
 }
 
 body {
@@ -270,7 +273,6 @@ strong, b { font-weight: 600; }
 .indicadores-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: var(--space-3); }
 .cartao-indicador { display: flex; flex-direction: column; padding: 20px 22px 22px; }
 .cartao-indicador > .resumo-itens { margin-block: auto 18px; padding-top: 14px; }
-.cartao-indicador > .btn { align-self: flex-start; }
 
 /* — barras — */
 .barra { height: 8px; border-radius: 4px; background: var(--color-trilho); overflow: hidden; }
@@ -592,4 +594,44 @@ strong, b { font-weight: 600; }
   .acesso-frase, .acesso-arte { display: none; }
   .acesso-area { flex: 1; padding: 8px 14px 24px; }
   .acesso-formulario { justify-content: flex-start; padding: 18px 0 28px; }
+}
+
+/* — dossiê do veículo — documento de tela que vira PDF pela impressão do navegador */
+.dossie {
+  width: 100%; max-width: 900px; margin: 0 auto; padding: 32px;
+  background: var(--color-card); border: 1px solid var(--color-divider); border-radius: var(--radius-lg);
+}
+.dossie-topo { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
+.dossie-topo h2 { margin: 0; font-size: 24px; }
+.dossie-emissao { color: var(--color-text-2); }
+.dossie-emissao .tag { margin-top: 6px; }
+.dossie-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 20px; margin: 0; }
+.dossie-dados dt { color: var(--color-text-muted); font-size: 14px; }
+.dossie-dados dd { margin: 0; font-weight: 600; }
+.dossie-secao { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--color-divider); }
+.dossie-secao p, .dossie-secao ul { margin: 0; }
+.dossie-secao > ul:not(.dossie-odometro) { padding-left: 20px; }
+.dossie-odometro {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(125px, 1fr)); gap: 12px 20px;
+  padding: 12px 0 0; list-style: none;
+}
+.dossie-odometro span { display: block; color: var(--color-text-muted); font-size: 14px; }
+.dossie-rodape { margin-top: 26px; padding-top: 14px; border-top: 1px solid var(--color-divider); color: var(--color-text-2); font-size: 14px; }
+@media (max-width: 600px) { .dossie { padding: 18px; } }
+
+@media print {
+  @page { size: A4; margin: 15mm; }
+  body { background: none; font-size: 13px; }
+  .casca-menu, .casca-topo, .casca-veu, .nao-imprimir, .tsqd-parent-container { display: none !important; }
+  .casca, .casca-conteudo, .casca-painel { display: block; min-height: 0; padding: 0; background: none; border-radius: 0; }
+  .dossie { max-width: none; padding: 0; border: 0; border-radius: 0; }
+  .dossie .card-rolavel { overflow: visible; }
+  .dossie-secao { margin-top: 14px; padding-top: 10px; }
+  .dossie-dados { gap: 8px 16px; grid-template-columns: repeat(5, 1fr); }
+  .dossie-odometro { gap: 6px 16px; padding-top: 6px; grid-template-columns: repeat(6, 1fr); }
+  .dossie :is(dt, .dossie-odometro span, .dossie-rodape) { font-size: 12px; }
+  .dossie .table :is(th, td) { padding: 5px 8px; }
+  .dossie .table :is(th, td):first-child { padding-left: 0; }
+  .dossie h3 { break-after: avoid; }
+  .dossie :is(tr, li, .dossie-dados > div, .dossie-rodape) { break-inside: avoid; }
 }

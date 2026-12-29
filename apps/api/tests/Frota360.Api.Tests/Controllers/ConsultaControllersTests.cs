@@ -6,6 +6,8 @@ using Frota360.Application.DTOs.Custo.Request;
 using Frota360.Application.DTOs.Custo.Response;
 using Frota360.Application.DTOs.Motorista.Response;
 using Frota360.Application.UseCases.Auditoria.Queries.GetLogsAuditoria;
+using Frota360.Application.DTOs.Conferencia;
+using Frota360.Application.UseCases.Custos.Queries.GetConferenciaDoCusto;
 using Frota360.Application.UseCases.Custos.Queries.GetCustos;
 using Frota360.Application.UseCases.Custos.Queries.GetResumoCustos;
 using Frota360.Application.UseCases.Motoristas.Queries.GetAllMotoristas;
@@ -43,12 +45,24 @@ namespace Frota360.Api.Tests.Controllers
         }
 
         [Fact]
+        public async Task Custo_Conferir_DeveDevolverOsPontosDoFiltro()
+        {
+            var filtro = new ResumoCustosRequest();
+            IReadOnlyList<PontoAConferirResponse> pontos = [new()];
+            _dispatcher.SendAsync(Arg.Is<GetConferenciaDoCustoQuery>(q => q.Data == filtro)).Returns(pontos);
+            var controller = new CustoController(_dispatcher, Validacao.Aceita<ConsultarCustosRequest>(), Validacao.Aceita<ResumoCustosRequest>());
+
+            Assert.Same(pontos, Resposta.Ok<IReadOnlyList<PontoAConferirResponse>>(await controller.Conferir(filtro)));
+        }
+
+        [Fact]
         public async Task Custo_ComFiltroInvalido_DeveResponder400SemDespachar()
         {
             var controller = new CustoController(_dispatcher, Validacao.Recusa<ConsultarCustosRequest>(), Validacao.Recusa<ResumoCustosRequest>());
 
             Resposta.Invalido(await controller.Consultar(new ConsultarCustosRequest()), "Filtro inválido.");
             Resposta.Invalido(await controller.Resumir(new ResumoCustosRequest()), "Filtro inválido.");
+            Resposta.Invalido(await controller.Conferir(new ResumoCustosRequest()), "Filtro inválido.");
             Assert.Empty(_dispatcher.ReceivedCalls());
         }
 

@@ -42,6 +42,7 @@ const MATRIZ: Record<Entrada, Sujeito[]> = {
   verRotas: GESTAO,
   editarRotas: GESTAO,
   verCustos: GESTAO,
+  verDossie: GESTAO,
   verIndicadores: GESTAO,
   verDespesas: GESTAO,
   verDocumentos: GESTAO,

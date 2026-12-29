@@ -45,14 +45,14 @@ const CONCLUIDA = fabricarManutencao({
   custo: 3200,
 })
 
-function montar(papel: Role = 'Admin') {
+function montar(papel: Role = 'Admin', rota = '/manutencoes') {
   // Como o servidor: por km previsto, sem nenhuma ordem de urgência.
   const lista = capturar('get', '/manutencao', ({ params }) =>
     responderJson(paginado(params.status === 'Realizada' ? [CONCLUIDA] : [PENDENTE, VENCENDO, ATRASADA]))(),
   )
   capturar('get', '/custo/resumo', responderJson(fabricarResumoCustos({ totalAbastecimento: 0, totalManutencao: 3200, totalDespesa: 0 })))
   capturar('get', '/manutencao/resumo', responderJson({ atrasadas: 1, vencendo: 1, urgentes: [] }))
-  const tela = renderizar(<ManutencoesPage />, { rota: '/manutencoes', papel })
+  const tela = renderizar(<ManutencoesPage />, { rota, papel })
   return { ...tela, lista }
 }
 
@@ -612,5 +612,27 @@ describe('ManutencoesPage — próxima manutenção ao concluir', () => {
     await user.selectOptions(within(dialogo).getByLabelText('Tipo'), 'Pneus (a cada 40.000 km)')
     await waitFor(() => expect(within(dialogo).getByLabelText('Quilometragem prevista')).toHaveValue(80_000))
     expect(within(dialogo).getByLabelText('Prazo (opcional)')).toHaveValue('')
+  })
+})
+
+describe('ManutencoesPage — link da conferência', () => {
+  const LINK = '/manutencoes?semCusto=1&veiculo=2&de=2026-11-01&ate=2026-11-30'
+  const semCusto = (lista: { params: Record<string, string> }[]) => lista.filter((c) => c.params.semCusto === 'true')
+
+  it('abre no histórico, já filtrado no que falta corrigir, e limpar volta a mostrar tudo', async () => {
+    const { user, lista } = montar('Supervisor', LINK)
+    await waitFor(() => expect(semCusto(lista)).toHaveLength(1))
+    expect(semCusto(lista)[0].params).toMatchObject({ status: 'Realizada', veiculoId: '2', de: '2026-11-01', ate: '2026-11-30' })
+    expect(screen.getByLabelText('Custo')).toHaveDisplayValue('Sem custo')
+
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.getByLabelText('Custo')).toHaveDisplayValue('Todos')
+  })
+
+  it('o motorista não vê custo, então o link não filtra por ele', async () => {
+    const { lista } = montar('Motorista', LINK)
+    await waitFor(() => expect(lista.length).toBeGreaterThan(0))
+    expect(semCusto(lista)).toHaveLength(0)
+    expect(screen.queryByLabelText('Custo')).not.toBeInTheDocument()
   })
 })

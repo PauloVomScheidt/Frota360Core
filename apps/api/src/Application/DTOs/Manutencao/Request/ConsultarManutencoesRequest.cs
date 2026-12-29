@@ -23,5 +23,8 @@ namespace Frota360.Application.DTOs.Manutencao.Request
 
         /// <summary>Inclusivo — o repositório estende até o fim do dia informado.</summary>
         public DateTime? Ate { get; set; }
+
+        /// <summary>Só as concluídas sem custo informado. Ignorado para o motorista, que não vê custo.</summary>
+        public bool SemCusto { get; set; }
     }
 }

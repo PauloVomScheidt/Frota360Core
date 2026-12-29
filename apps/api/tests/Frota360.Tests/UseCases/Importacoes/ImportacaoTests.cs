@@ -113,7 +113,7 @@ namespace Frota360.Tests.UseCases.Importacoes
             var rastreado = new Veiculo { Id = 7, EmpresaId = 1, Placa = "ABC1D23", Quilometragem = 50_000 };
             _veiculos.ListarPorIdsAsync(1, Arg.Is<IReadOnlyCollection<int>>(ids => ids.Single() == 7)).Returns([rastreado]);
             Aba(LayoutDaPlanilha.Veiculos,
-                ["xyz-9k87", "Strada", "Fiat", 52_000, 55, "PICAPE E UTILITARIO LEVE"],
+                ["xyz-9k87", "Strada", "Fiat", 52_000, 55, "PICAPE E UTILITARIO LEVE", 2022],
                 ["ABC1D23", "Já existe", "X", 1, null]);
             Aba(LayoutDaPlanilha.ManutencoesFeitas,
                 ["XYZ9K87", "TROCA DE OLEO", "51.000", 46_000, "R$ 1.350,50", "nota 12"],
@@ -128,6 +128,7 @@ namespace Frota360.Tests.UseCases.Importacoes
 
             Assert.Equal((1, 3), (resultado.Veiculos, resultado.Manutencoes));
             var novo = Assert.Single(veiculos!);
+            Assert.Equal(2022, novo.Ano);
             Assert.Equal((1, "XYZ9K87", 52_000, 55, 2), (novo.EmpresaId, novo.Placa, novo.Quilometragem, novo.CapacidadeTanque, novo.CategoriaVeiculoId));
 
             var lista = manutencoes!.ToList();

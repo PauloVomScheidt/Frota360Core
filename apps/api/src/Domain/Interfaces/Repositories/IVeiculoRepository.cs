@@ -1,4 +1,5 @@
 ﻿using Frota360.Domain.Entities;
+using Frota360.Domain.ReadModels;
 
 namespace Frota360.Domain.Interfaces.Repositories
 {
@@ -17,6 +18,9 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// manutenções. Veículo sem leitura até lá fica de fora: o odômetro não tem histórico próprio.
         /// </summary>
         Task<IReadOnlyDictionary<int, int>> ListarOdometrosAteAsync(int empresaId, DateTime ate);
+
+        /// <summary>As leituras de rotas, abastecimentos e manutenções do veículo, mês a mês, do mais antigo ao mais recente.</summary>
+        Task<IReadOnlyList<OdometroDoMes>> ListarOdometroPorMesAsync(int empresaId, int veiculoId);
 
         Task<bool> ExisteComCategoriaAsync(int empresaId, int categoriaId);
         Task<bool> ExistePlacaAsync(int empresaId, string placa, int? ignorarId = null);

@@ -6,6 +6,7 @@ using Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo;
 using Frota360.Application.UseCases.Veiculos.Commands.DeleteVeiculo;
 using Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo;
 using Frota360.Application.UseCases.Veiculos.Queries.GetAllVeiculos;
+using Frota360.Application.UseCases.Veiculos.Queries.GetDossieDoVeiculo;
 using Frota360.Application.UseCases.Veiculos.Queries.GetVeiculoById;
 using NSubstitute;
 
@@ -35,6 +36,17 @@ namespace Frota360.Api.Tests.Controllers
 
             Assert.Equal(3, Resposta.Ok<VeiculoResponse>(await Controller().GetById(3)).Id);
             Resposta.NaoEncontrado(await Controller().GetById(4), "Veículo 4 não encontrado.");
+        }
+
+        [Fact]
+        public async Task GetDossie_DeveRepassarAVersaoOu404()
+        {
+            _dispatcher.SendAsync(new GetDossieDoVeiculoQuery(3, true)).Returns(new DossieDoVeiculoResponse { Placa = "INTERNA" });
+            _dispatcher.SendAsync(new GetDossieDoVeiculoQuery(3, false)).Returns(new DossieDoVeiculoResponse { Placa = "TERCEIROS" });
+
+            Assert.Equal("INTERNA", Resposta.Ok<DossieDoVeiculoResponse>(await Controller().GetDossie(3, interno: true)).Placa);
+            Assert.Equal("TERCEIROS", Resposta.Ok<DossieDoVeiculoResponse>(await Controller().GetDossie(3)).Placa);
+            Resposta.NaoEncontrado(await Controller().GetDossie(4), "Veículo 4 não encontrado.");
         }
 
         [Fact]

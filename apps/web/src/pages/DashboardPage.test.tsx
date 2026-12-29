@@ -29,7 +29,6 @@ const CUSTO_DO_MES = fabricarResumoCustos({
   custoPorKm: 0.4567,
   kmOdometroTotal: 3100,
   consumoMedio: 8.46,
-  manutencoesSemCustoInformado: 2,
   porVeiculo: [
     fabricarCustoPorVeiculo({ veiculoId: 1, veiculoPlaca: 'ABC1D01', total: 8000, custoPorKm: 0.5 }),
     fabricarCustoPorVeiculo({ veiculoId: 2, veiculoPlaca: 'ABC1D02', total: 4000 }),

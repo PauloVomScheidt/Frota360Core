@@ -8,5 +8,7 @@ namespace Frota360.Domain.Common
         int Odometro,
         decimal Litros,
         int? CapacidadeTanque,
-        bool Conferido);
+        bool Conferido,
+        int TipoCombustivelId = 0,
+        int PostoId = 0);
 }

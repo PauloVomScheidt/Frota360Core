@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { categoriasVeiculoApi } from '../api/categoriasVeiculo'
 import { veiculosApi } from '../api/veiculos'
@@ -25,7 +26,7 @@ const mutedText = 'var(--color-text-muted)'
 /** Valor do filtro de categoria que não é um id. */
 const SEM_CATEGORIA = 'sem'
 
-const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', quilometragem: '', capacidadeTanque: '', categoria: '' }
+const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', ano: '', quilometragem: '', capacidadeTanque: '', categoria: '' }
 
 type FiltroDeSituacao = 'ativos' | 'emRota' | 'disponiveis' | 'inativos'
 
@@ -94,6 +95,7 @@ export function VeiculosPage() {
         quilometragem: v.quilometragem,
         ultimoMotorista: v.ultimoMotorista ?? null,
         dataUltimaViagem: v.dataUltimaViagem ?? null,
+        ano: v.ano ?? null,
         capacidadeTanque: v.capacidadeTanque ?? null,
         categoriaVeiculoId: v.categoriaVeiculoId ?? null,
         ativo: !v.ativo,
@@ -138,6 +140,7 @@ export function VeiculosPage() {
         // motorista e a última viagem (preenchidos pelas rotas) seriam apagados.
         ultimoMotorista: editando?.ultimoMotorista ?? null,
         dataUltimaViagem: editando?.dataUltimaViagem ?? null,
+        ano: form.ano === '' ? null : Number(form.ano),
         capacidadeTanque: form.capacidadeTanque === '' ? null : Number(form.capacidadeTanque),
         categoriaVeiculoId: form.categoria === '' ? null : Number(form.categoria),
       },
@@ -157,6 +160,7 @@ export function VeiculosPage() {
       nomeVeiculo: veiculo.nomeVeiculo,
       marcaVeiculo: veiculo.marcaVeiculo,
       placa: veiculo.placa,
+      ano: veiculo.ano ? String(veiculo.ano) : '',
       quilometragem: String(veiculo.quilometragem),
       capacidadeTanque: veiculo.capacidadeTanque ? String(veiculo.capacidadeTanque) : '',
       categoria: veiculo.categoriaVeiculoId ? String(veiculo.categoriaVeiculoId) : '',
@@ -197,7 +201,8 @@ export function VeiculosPage() {
   // A fila já vem da mais urgente para a menos: a primeira de cada veículo é a próxima dele.
   const proximaPorVeiculo = new Map(fila.itens.toReversed().map((m) => [m.veiculoId, m]))
   const contagem = (filtro: FiltroDeSituacao) => (veiculosQuery.isSuccess ? porSituacao[filtro].length : undefined)
-  const mostrarAcoes = podeCadastrar || podeExcluir
+  const podeVerDossie = pode.verDossie(user?.role)
+  const mostrarAcoes = podeCadastrar || podeExcluir || podeVerDossie
   const colunas = mostrarAcoes ? 8 : 7
 
   return (
@@ -265,6 +270,19 @@ export function VeiculosPage() {
                 required
                 value={form.placa}
                 onChange={(e) => setForm({ ...form, placa: e.target.value.toUpperCase() })}
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="ano">Ano do modelo</label>
+              <input
+                id="ano"
+                className="input"
+                type="number"
+                min={1950}
+                max={new Date().getFullYear() + 1}
+                placeholder="Opcional"
+                value={form.ano}
+                onChange={(e) => setForm({ ...form, ano: e.target.value })}
               />
             </div>
             <div className="field">
@@ -421,7 +439,7 @@ export function VeiculosPage() {
                   <tr key={v.id} style={{ opacity: v.ativo ? 1 : 0.6 }}>
                     <td className="min-w-[165px]">
                       <div className="font-semibold">{v.nomeVeiculo}</div>
-                      <div style={{ color: mutedText }}>{v.marcaVeiculo}</div>
+                      <div style={{ color: mutedText }}>{v.ano ? `${v.marcaVeiculo}, ${v.ano}` : v.marcaVeiculo}</div>
                       {v.categoriaNome && <div style={{ color: mutedText }}>{v.categoriaNome}</div>}
                     </td>
                     <td className="placa whitespace-nowrap">{v.placa}</td>
@@ -445,6 +463,15 @@ export function VeiculosPage() {
                     {mostrarAcoes && (
                       <td className="coluna-fixa">
                         <div className="flex items-center justify-end gap-1">
+                          {podeVerDossie && (
+                            <Link
+                              to={`/veiculos/${v.id}/dossie`}
+                              className="btn btn-secondary btn-p"
+                              aria-label={`Dossiê do veículo ${v.placa}`}
+                            >
+                              Dossiê
+                            </Link>
+                          )}
                           {podeCadastrar && (
                             <button
                               type="button"

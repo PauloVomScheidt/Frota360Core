@@ -17,7 +17,7 @@ export const SITUACAO_DO_DOCUMENTO: Record<SituacaoDoDocumento, { rotulo: string
   SemAviso: { rotulo: 'Sem aviso', classe: 'tag tag-neutral' },
 }
 
-export function nomeDoDocumento(d: DocumentoResponse): string {
+export function nomeDoDocumento(d: Pick<DocumentoResponse, 'tipo' | 'descricao'>): string {
   return d.tipo === 'Outro' && d.descricao ? d.descricao : ROTULO_DO_TIPO[d.tipo]
 }
 

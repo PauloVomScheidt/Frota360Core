@@ -28,6 +28,7 @@ export const manutencoesApi = {
         status: filtro.status,
         de: filtro.de,
         ate: filtro.ate,
+        semCusto: filtro.semCusto,
         pagina: filtro.pagina,
         tamanhoPagina: filtro.tamanhoPagina,
       },

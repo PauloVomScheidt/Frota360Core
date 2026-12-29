@@ -7,6 +7,7 @@ import { ResetPasswordPage } from './pages/ResetPasswordPage'
 import { AcceptInvitePage } from './pages/AcceptInvitePage'
 import { DashboardPage } from './pages/DashboardPage'
 import { MotoristasPage } from './pages/MotoristasPage'
+import { DossieDoVeiculoPage } from './pages/DossieDoVeiculoPage'
 import { VeiculosPage } from './pages/VeiculosPage'
 import { RotasPage } from './pages/RotasPage'
 import { MinhasRotasPage } from './pages/MinhasRotasPage'
@@ -58,6 +59,9 @@ export default function App() {
           </Route>
           <Route element={<RequirePode permitido={pode.verVeiculos} />}>
             <Route path="/veiculos" element={<VeiculosPage />} />
+          </Route>
+          <Route element={<RequirePode permitido={pode.verDossie} />}>
+            <Route path="/veiculos/:id/dossie" element={<DossieDoVeiculoPage />} />
           </Route>
           <Route element={<RequirePode permitido={pode.verRotas} />}>
             <Route path="/rotas" element={<RotasPage />} />

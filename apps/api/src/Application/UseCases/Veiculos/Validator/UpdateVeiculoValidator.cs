@@ -25,6 +25,10 @@ namespace Frota360.Application.UseCases.Veiculos.Validator
                 .Matches(@"^[A-Z]{3}\d{4}$|^[A-Z]{3}\d[A-Z]\d{2}$", RegexOptions.IgnoreCase)
                 .WithMessage("Placa inválida. Use o formato ABC1234 ou ABC1D23.");
 
+            RuleFor(x => x.Ano)
+                .InclusiveBetween(RegrasDeVeiculo.AnoMinimo, DateTime.Now.Year + 1)
+                .WithMessage("Ano do modelo deve ficar entre {From} e {To}.");
+
             RuleFor(x => x.Quilometragem)
                 .GreaterThanOrEqualTo(0).WithMessage("Quilometragem não pode ser negativa.");
 

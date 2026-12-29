@@ -72,6 +72,7 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | Método | Rota | Acesso |
 | :---- | :---- | :---- |
 | GET | `/veiculo`, `/veiculo/{id}` | Todos (resposta traz `emRota` e `ativo`) |
+| GET | `/veiculo/{id}/dossie?interno=` | Gestão — histórico do veículo; custo e observação só com `interno=true` |
 | POST · PUT | `/veiculo` | Admin, Supervisor |
 | GET | `/motorista`, `/motorista/{id}` | Gestão (somente leitura) |
 | GET | `/rota?ativo=`, `/rota/{id}` | Gestão |
@@ -90,10 +91,10 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 
 | Método | Rota | Acesso |
 | :---- | :---- | :---- |
-| GET | `/manutencao?veiculoId=&status=&de=&ate=`, `/manutencao/{id}` | Todos (o motorista não vê o custo) |
+| GET | `/manutencao?veiculoId=&status=&de=&ate=&semCusto=`, `/manutencao/{id}` | Todos (o motorista não vê o custo) |
 | GET | `/manutencao/resumo` | Gestão — atrasadas, vencendo e as mais urgentes |
 | GET | `/manutencao/ultima?veiculoId=&tipoManutencaoId=` | Gestão — km e data da última execução, ou nulo |
-| GET | `/manutencao/exportar?veiculoId=&status=&situacao=&de=&ate=` | Gestão — planilha `.xlsx` |
+| GET | `/manutencao/exportar?veiculoId=&status=&situacao=&de=&ate=&semCusto=` | Gestão — planilha `.xlsx` |
 | POST · PUT | `/manutencao`, `/manutencao/{id}/concluir`, `/manutencao/{id}/conclusao` | Admin, Supervisor |
 | GET | `/manutencao/lote/previa?tipoManutencaoId=` | Admin, Supervisor — última execução e pendentes de cada veículo ativo |
 | POST | `/manutencao/lote`, `/manutencao/lote/realizadas` | Admin, Supervisor |
@@ -118,9 +119,10 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | POST · PUT | `/tipodespesa` | Admin, Supervisor |
 | GET | `/custo?veiculoId=&categoriaVeiculoId=&motoristaId=&origem=&de=&ate=` | Gestão |
 | GET | `/custo/resumo` | Gestão — totais por origem, por veículo (R$/km, km/l) e por mês |
+| GET | `/custo/conferencia` | Gestão — o que falta nos números do resumo, com o mesmo filtro |
 | GET | `/indicador/manutencao?ano=&mes=` | Gestão — percentual de manutenções no prazo, meta, mês anterior e registros da conta |
 | GET | `/indicador/km-sem-rota?ano=&mes=` | Gestão — percentual do km rodado sem rota e sem explicação |
-| GET | `/indicador/combustivel?ano=&mes=` | Gestão — quanto foi pago acima do posto mais barato, por combustível e posto |
+| GET | `/indicador/combustivel?ano=&mes=` | Gestão — quanto foi pago acima do posto mais barato, por combustível e posto, e o rendimento de cada posto em seis meses |
 | GET | `/indicador/uso?ano=&mes=` | Gestão — dias com rota sobre dias úteis, por veículo |
 | GET | `/indicador/custo-por-km?ano=&mes=` | Gestão — R$/km de três meses contra a média da categoria |
 | PUT | `/indicador/metas` | Admin — altera as cinco metas da empresa |

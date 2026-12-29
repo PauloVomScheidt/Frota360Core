@@ -4,6 +4,7 @@ import type {
   ApiResponse,
   CustoFiltro,
   LancamentoCustoResponse,
+  PontoAConferir,
   ResultadoPaginado,
   ResumoCustosResponse,
 } from './types'
@@ -44,6 +45,12 @@ export const custosApi = {
         ate: filtro.ate,
       },
     })
+    return unwrap(data)
+  },
+
+  /** O que falta nos números do resumo, com o mesmo filtro. Vazia com motorista no filtro. */
+  async conferencia(filtro: CustoFiltro = {}): Promise<PontoAConferir[]> {
+    const { data } = await http.get<ApiResponse<PontoAConferir[]>>('/custo/conferencia', { params: filtro })
     return unwrap(data)
   },
 

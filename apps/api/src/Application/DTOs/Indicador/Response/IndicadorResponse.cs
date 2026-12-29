@@ -1,3 +1,5 @@
+using Frota360.Application.DTOs.Conferencia;
+
 namespace Frota360.Application.DTOs.Indicador.Response
 {
     public abstract class IndicadorResponse
@@ -7,6 +9,9 @@ namespace Frota360.Application.DTOs.Indicador.Response
 
         /// <summary>Em %, definida pela empresa.</summary>
         public int Meta { get; set; }
+
+        /// <summary>O que pode deixar o resultado incompleto (RN38).</summary>
+        public IReadOnlyList<PontoAConferirResponse> PontosAConferir { get; set; } = [];
     }
 
     public abstract class IndicadorPercentualResponse : IndicadorResponse

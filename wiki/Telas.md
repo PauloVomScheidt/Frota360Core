@@ -16,12 +16,13 @@ Todas as telas têm modo claro e escuro, escolhido no topo da página. No painel
 | `/dashboard` | Visão geral da frota | Gestão |
 | `/motoristas` | Motoristas | Gestão |
 | `/veiculos` | Veículos | Todos — o motorista só consulta |
+| `/veiculos/:id/dossie` | Dossiê do veículo, para salvar em PDF | Gestão |
 | `/rotas` | Rotas | Gestão |
 | `/manutencoes` | Manutenções | Todos — o motorista só consulta, sem custo |
 | `/abastecimentos` | Abastecimentos | Todos — o motorista vê só os dele |
 | `/despesas` | Despesas | Gestão |
 | `/documentos` | Documentos | Gestão — cadastro só Admin e Supervisor |
-| `/custos` | Custos | Gestão |
+| `/custos` | Custos, com os pontos para conferir | Gestão |
 | `/indicadores` | Indicadores: painel com cinco cartões | Gestão (as metas são só do Admin) |
 | `/indicadores/manutencao`, `/combustivel`, `/uso` e `/custo-por-km` | Detalhe de cada indicador | Gestão |
 | `/minhas-rotas` | Minhas rotas | Motorista |

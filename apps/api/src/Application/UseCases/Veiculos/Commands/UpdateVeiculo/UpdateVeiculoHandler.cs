@@ -56,6 +56,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                     .Comparar("Nome", veiculo.NomeVeiculo, request.NomeVeiculo)
                     .Comparar("Marca", veiculo.MarcaVeiculo, request.MarcaVeiculo)
                     .Comparar("Placa", veiculo.Placa, placa)
+                    .Comparar("Ano", veiculo.Ano, request.Ano)
                     .Comparar("Quilometragem", veiculo.Quilometragem, request.Quilometragem)
                     .Comparar("Último motorista", veiculo.UltimoMotorista, request.UltimoMotorista)
                     .Comparar("Data da última viagem", veiculo.DataUltimaViagem, request.DataUltimaViagem)
@@ -67,6 +68,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                 veiculo.NomeVeiculo = request.NomeVeiculo;
                 veiculo.MarcaVeiculo = request.MarcaVeiculo;
                 veiculo.Placa = placa;
+                veiculo.Ano = request.Ano;
                 veiculo.Quilometragem = request.Quilometragem;
                 veiculo.UltimoMotorista = request.UltimoMotorista;
                 veiculo.DataUltimaViagem = request.DataUltimaViagem;

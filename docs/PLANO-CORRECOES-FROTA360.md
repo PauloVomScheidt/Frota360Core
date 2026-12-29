@@ -7,7 +7,7 @@
 |---|---|---|---|
 | 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | ✅ Feitos em 23/12/2026; falta o merge |
 | 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-07 feitas em 23/12/2026 e MEL-08 e MEL-09 em 29/12/2026; as demais, detalhar antes de codar |
-| 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | ✅ DIF-01 e IND-01 a IND-05 feitas em 29/12/2026; as demais, detalhar antes de codar |
+| 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | ✅ DIF-01 a DIF-04 e IND-01 a IND-05 feitas em 29/12/2026; as demais, detalhar antes de codar |
 
 **Marcar como feito:** depois que uma melhoria, um diferencial ou um indicador for feito e testado, marque-o como ✅ Feito neste documento: na tabela da parte e no título do item, com a data.
 
@@ -471,9 +471,9 @@ Ideias que não apareceram nas páginas públicas dos concorrentes consultadas e
 | ID | Item | Tipo | Tamanho | Depende de | Situação |
 |---|---|---|---|---|---|
 | DIF-01 | Km sem explicação | Diferencial | P/M | COR-02 | ✅ Feito |
-| DIF-02 | Dossiê do veículo | Diferencial | M | | |
-| DIF-03 | Confiança dos dados | Diferencial | M | | |
-| DIF-04 | Km/l por posto | Diferencial | M | | |
+| DIF-02 | Dossiê do veículo | Diferencial | M | | ✅ Feito |
+| DIF-03 | Confiança dos dados | Diferencial | M | | ✅ Feito |
+| DIF-04 | Km/l por posto | Diferencial | M | | ✅ Feito |
 | DIF-05 | Melhor dia para parar | Diferencial | M/G | COR-02 | |
 | DIF-06 | Pergunte à frota | Diferencial | G | | |
 | IND-01 | Manutenção no prazo | Indicador | P/M | | ✅ Feito |
@@ -498,6 +498,8 @@ Compara o km final de uma rota com o km inicial da próxima do mesmo veículo. S
 
 ### DIF-02: dossiê do veículo
 
+> ✅ **Feita em 29/12/2026** e testada. Falta o commit e o merge. É a RN39: `/veiculos/:id/dossie`, em versão para terceiros e interna, com o PDF pela impressão do navegador. O veículo ganhou o ano do modelo, opcional.
+
 Gera um PDF com km, manutenções e custos do carro. Serve para valorizar a revenda e prestar contas.
 
 - **Já existe:** o histórico por veículo.
@@ -505,12 +507,16 @@ Gera um PDF com km, manutenções e custos do carro. Serve para valorizar a reve
 
 ### DIF-03: confiança dos dados
 
+> ✅ **Feita em 29/12/2026** e testada. Falta o commit e o merge. É a RN38: "N pontos para conferir" em `/custos` e nos cinco indicadores, com o texto do que falta e o link para corrigir. Sem nota de confiança.
+
 Mostra ao lado do número se ele está completo. Exemplo: "este R$/km ignora 3 manutenções sem custo".
 
 - **Já existe:** a contagem de manutenções sem custo e o alerta de veículo sem abastecimento.
 - **Falta:** reunir os sinais em uma regra única e exibi-la junto de cada indicador.
 
 ### DIF-04: km/l por posto
+
+> ✅ **Feita em 29/12/2026** e testada. Falta o commit e o merge. É a RN40: bloco "Rendimento por posto" em `/indicadores/combustivel`, nos últimos seis meses, com cada veículo comparado a ele mesmo. Mínimo de 10 trechos e diferença de 5%.
 
 Mostra em qual posto o combustível rende mais, não só onde é mais barato.
 

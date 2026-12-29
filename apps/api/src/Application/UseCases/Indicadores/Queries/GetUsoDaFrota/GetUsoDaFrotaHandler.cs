@@ -1,6 +1,7 @@
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Indicador.Response;
 using Frota360.Application.Interfaces;
+using Frota360.Application.UseCases.Conferencia;
 using Frota360.Domain.Interfaces.Repositories;
 
 namespace Frota360.Application.UseCases.Indicadores.Queries.GetUsoDaFrota
@@ -32,6 +33,8 @@ namespace Frota360.Application.UseCases.Indicadores.Queries.GetUsoDaFrota
                 DiasUteis = usos.Sum(u => u.DiasUteis),
                 Percentual = UsoDaFrota.Percentual(usos),
                 PercentualMesAnterior = UsoDaFrota.Percentual(UsoDaFrota.Medir(rotas, veiculos, mes.Anterior, hoje)),
+                PontosAConferir = PontosAConferir.Reunir(PontosAConferir.RotaAberta(
+                    rotas, new(usos.Select(u => u.Veiculo.Id).ToHashSet(), mes.Inicio, mes.Fim, hoje))),
                 Veiculos =
                 [
                     .. usos.OrderBy(u => u.Percentual).ThenBy(u => u.Veiculo.NomeVeiculo).ThenBy(u => u.Veiculo.Id)

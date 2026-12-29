@@ -8,9 +8,6 @@ namespace Frota360.Application.DTOs.Indicador.Response
         public int? AcimaMesAnterior { get; set; }
         public int Comparados { get; set; }
 
-        /// <summary>Veículos ativos sem categoria: ficam fora da comparação.</summary>
-        public int SemCategoria { get; set; }
-
         /// <summary>Do mais acima da média para o mais abaixo; os sem comparação no fim.</summary>
         public IReadOnlyList<CustoPorKmDoVeiculoResponse> Veiculos { get; set; } = [];
     }

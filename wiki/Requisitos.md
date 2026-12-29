@@ -92,6 +92,9 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RF43 | Indicador de manutenção no prazo por mês, com meta da empresa, comparação com o mês anterior e os registros da conta | ✅ |
 | RF44 | Catálogo de categorias de veículo por empresa, com seis já cadastradas, para agrupar veículos parecidos e filtrar a frota e os custos | ✅ |
 | RF45 | Painel com cinco indicadores do mês (manutenção no prazo, km sem rota, preço do combustível, uso da frota e custo por km), cada um com meta da empresa, mês anterior e acesso aos registros | ✅ |
+| RF46 | Ao lado dos custos e de cada indicador, o que falta para o número estar certo, com o caminho para corrigir | ✅ |
+| RF47 | Dossiê do veículo em PDF, em versão para terceiros e versão interna | ✅ |
+| RF48 | Rendimento do combustível por posto, comparando cada veículo com ele mesmo | ✅ |
 | RF31 | Trilha de auditoria de toda escrita, com autor, data, IP e alterações | ✅ |
 | RF32 | Admin consulta a trilha por entidade, ação, usuário e período | ✅ |
 
@@ -172,6 +175,9 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN35 | O preço do combustível é comparado ao posto mais barato que a empresa usou no mês, combustível por combustível, ponderado pelos litros. Combustível comprado em um posto só fica fora | `PrecoDoCombustivel` |
 | RN36 | O uso da frota divide os dias com rota pelos dias de segunda a sexta de cada veículo ativo, sem descontar feriados. Rota aberta conta só o dia da abertura, e o mês corrente vai até ontem | `UsoDaFrota` |
 | RN37 | O custo por km de três meses é comparado à média da categoria do veículo, que precisa de pelo menos dois veículos com custo e km. Veículo sem categoria ou inativo fica fora | `CustoPorKm` |
+| RN38 | Cada número lista os pontos a conferir que o sistema conhece (manutenção sem custo, veículo sem abastecimento, rota de outro dia aberta, km sem explicação, abastecimento não conferido e o que ficou fora da conta). Não há nota de confiança, e lista vazia não garante que tudo foi lançado | `PontosAConferir` |
+| RN39 | O dossiê para terceiros não traz custo, observação nem pontos a conferir, e mostra as manutenções atrasadas e os documentos vencidos. Nenhuma versão traz nome de motorista. O documento informa o período coberto e que não é laudo | `GetDossieDoVeiculo` |
+| RN40 | O rendimento de um posto compara cada veículo com ele mesmo nos outros postos, por combustível, em seis meses. Precisa de 10 trechos dos dois lados, e diferença abaixo de 5% não é apontada. Troca de combustível, abastecimento fora do padrão e menos de meio tanque ficam fora | `RendimentoPorPosto` |
 
 ## Fora do escopo
 

@@ -35,7 +35,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.ExportarManutencoes
         public async Task<ArquivoExportado> HandleAsync(ExportarManutencoesQuery query, CancellationToken cancellationToken = default)
         {
             var f = query.Filtro;
-            var filtro = new FiltroManutencao(1, RegrasDeExportacao.LimiteDeLinhas, f.VeiculoId, f.Status, f.De, f.Ate);
+            var filtro = new FiltroManutencao(1, RegrasDeExportacao.LimiteDeLinhas, f.VeiculoId, f.Status, f.De, f.Ate, f.SemCusto);
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 

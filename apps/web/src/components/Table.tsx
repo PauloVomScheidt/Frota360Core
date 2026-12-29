@@ -515,7 +515,7 @@ export function FiltroPeriodo({
   }
 
   return (
-    <div className="flex flex-wrap items-end gap-3">
+    <div className="flex max-w-full flex-wrap items-end gap-3">
       <div className="field w-[190px]">
         <label htmlFor={id}>{rotulo}</label>
         <select
@@ -533,7 +533,7 @@ export function FiltroPeriodo({
       </div>
 
       {personalizado && (
-        <div className="relative flex items-end gap-3">
+        <div className="relative flex max-w-full flex-wrap items-end gap-3">
           <div className="field w-[160px]">
             <label htmlFor={`${id}De`}>De</label>
             <input

@@ -27,6 +27,9 @@ namespace Frota360.Infrastructure.Repositories
             if (status is not null)
                 consulta = consulta.Where(m => m.Status == status);
 
+            if (filtro.SemCusto)
+                consulta = consulta.Where(m => m.Status == StatusManutencao.Realizada && m.Custo == null);
+
             // A data que importa depende do status: uma pendência é situada pelo prazo,
             // uma manutenção feita pela execução. As duas pernas do OR ficam explícitas
             // (em vez de um ternário) porque `Status` tem conversão para texto e a
@@ -142,6 +145,8 @@ namespace Frota360.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<Manutencao>> ListarDosVeiculosAsync(int empresaId, IReadOnlyCollection<int> veiculoIds)
             => await context.Manutencoes.AsNoTracking()
+                .Include(m => m.Veiculo)
+                .Include(m => m.Tipo)
                 .Where(m => m.EmpresaId == empresaId && veiculoIds.Contains(m.VeiculoId))
                 .ToListAsync();
 

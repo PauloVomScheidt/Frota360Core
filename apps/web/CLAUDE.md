@@ -156,6 +156,7 @@ Adotado em 22/12/2026 ([ADR-013](../../wiki/ADR-013-Novo-design-system.md)); tok
 - **Nenhum hex em `.tsx`.** Todo token tem valor nos dois modos: cor crua quebra no escuro sem quebrar teste nenhum.
 - **Modo escuro** = `data-tema='escuro'` no `<html>` (`lib/tema.ts`, chave `frota360.tema`; um script no `<head>` do `index.html` aplica antes da primeira pintura). Padrão claro. ⚠️ **Não use `prefers-color-scheme`**: quem decide é a escolha no app, não o sistema. Cor fora do CSS (Google Maps) sai de `getComputedStyle` + `useTema()`.
 - **Tabela larga rola dentro de `.card-rolavel`**, nunca a página. Mudou tela, confira nos dois modos, em 1440 e em 390.
+- **Impressão** só existe no dossiê do veículo: `.nao-imprimir` some no papel, e os tokens do escuro ficam em `@media screen` para o PDF sair sempre claro.
 
 O diálogo tem quatro classes próprias além de `.dialog`/`.dialog-title`/`.dialog-body`/`.dialog-actions`: `.dialog-corpo` é o **único trecho rolável** (o `.dialog` para em `85vh`, e título e ações ficam fixos); `.dialog-secao-titulo` é o cabeçalho de cada `SecaoCampos`; `.dialog-grid` é o grid `auto-fit`/`minmax(190px, 1fr)` que decide a largura dos campos — três colunas no modal de 760px, uma no celular, sem media query; e `.campo-largo` é o `grid-column: 1 / -1` de quem precisa da linha inteira.
 

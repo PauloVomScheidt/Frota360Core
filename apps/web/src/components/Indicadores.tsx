@@ -3,10 +3,11 @@ import type { UseQueryResult } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import type { IndicadorResponse } from '../api/types'
 import { nomeDoMes } from '../lib/custo'
-import { chaveDoMes, corDoIndicador, formatPercentual, mesAnterior, type DefinicaoDoIndicador, type Mes } from '../lib/indicador'
+import { chaveDoMes, corDoIndicador, formatPercentual, mesAnterior, periodoDoIndicador, type DefinicaoDoIndicador, type Mes } from '../lib/indicador'
 import { useIndicador, useMesDoIndicador } from '../lib/useIndicador'
 import { AppLayout, PageHeader } from './AppLayout'
 import { Bloco, ColunaDoResumo } from './Blocos'
+import { PontosAConferir } from './PontosAConferir'
 
 export function SeletorDeMes({ meses, mes, onMudar }: { meses: Mes[]; mes: Mes; onMudar: (chave: string) => void }) {
   return (
@@ -62,9 +63,18 @@ export function CartaoDoIndicador<T extends IndicadorResponse>({
           <dd>{leitura?.anterior ?? '—'}</dd>
         </div>
       </dl>
-      <Link to={para} className="btn btn-secondary btn-p" aria-label={`${textoDoLink}: ${definicao.titulo}`}>
-        {textoDoLink}
-      </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link to={para} className="btn btn-secondary btn-p" aria-label={`${textoDoLink}: ${definicao.titulo}`}>
+          {textoDoLink}
+        </Link>
+        {query.data && (
+          <PontosAConferir
+            pontos={query.data.pontosAConferir}
+            numero={definicao.titulo}
+            recorte={periodoDoIndicador(definicao, mes)}
+          />
+        )}
+      </div>
     </div>
   )
 }
@@ -99,7 +109,21 @@ export function PaginaDoIndicador<T extends IndicadorResponse>({
         }
       />
 
-      <Bloco titulo="Resultado do mês" nota={definicao.nota}>
+      <Bloco
+        titulo="Resultado do mês"
+        nota={definicao.nota}
+        acoes={
+          query.data && (
+            <span className="pr-2">
+              <PontosAConferir
+                pontos={query.data.pontosAConferir}
+                numero={definicao.titulo}
+                recorte={periodoDoIndicador(definicao, mes)}
+              />
+            </span>
+          )
+        }
+      >
         <div className="card resumo">
           <div className="resumo-grade resumo-grade-estreita">
             <ColunaDoResumo

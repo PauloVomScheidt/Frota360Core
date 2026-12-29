@@ -18,6 +18,7 @@ namespace Frota360.Application.UseCases.Veiculos
             NomeVeiculo = v.NomeVeiculo,
             MarcaVeiculo = v.MarcaVeiculo,
             Placa = v.Placa,
+            Ano = v.Ano,
             Quilometragem = v.Quilometragem,
             UltimoMotorista = v.UltimoMotorista,
             DataUltimaViagem = v.DataUltimaViagem,
