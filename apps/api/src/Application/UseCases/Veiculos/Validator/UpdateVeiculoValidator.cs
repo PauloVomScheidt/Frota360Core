@@ -28,6 +28,9 @@ namespace Frota360.Application.UseCases.Veiculos.Validator
             RuleFor(x => x.Quilometragem)
                 .GreaterThanOrEqualTo(0).WithMessage("Quilometragem não pode ser negativa.");
 
+            RuleFor(x => x.CapacidadeTanque)
+                .InclusiveBetween(1, 2_000).WithMessage("Capacidade do tanque deve ficar entre 1 e 2.000 litros.");
+
             RuleFor(x => x.UltimoMotorista)
                 .MaximumLength(100).WithMessage("Nome do motorista deve ter no máximo 100 caracteres.")
                 .When(x => x.UltimoMotorista is not null);

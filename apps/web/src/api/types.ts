@@ -49,6 +49,8 @@ export interface SessaoResponse {
 export interface ConviteConsultadoResponse {
   nomeEmpresa: string
   email: string
+  /** Preenchido quando o convite veio de uma planilha. */
+  nome?: string | null
   role: Role
   expiraEm: string
 }
@@ -88,12 +90,38 @@ export interface AceitarConviteRequest {
 export interface ConviteResponse {
   id: number
   email: string
+  nome?: string | null
   role: Role
   expiraEm: string
   utilizadoEm?: string | null
   dataInclusao: string
   /** Vem em claro apenas na resposta de criação, para encaminhamento manual. */
   linkConvite?: string | null
+}
+
+// ---------- Importação por planilha ----------
+
+/** Espelha `SituacaoDaLinha` da API. */
+export type SituacaoDaLinhaImportada = 'Nova' | 'Ignorada' | 'Erro'
+
+export interface AbaConferidaResponse {
+  nome: string
+  novas: number
+  ignoradas: number
+  comErro: number
+  linhas: { numero: number; identificacao: string; situacao: SituacaoDaLinhaImportada; mensagens: string[] }[]
+}
+
+export interface ImportacaoConferidaResponse {
+  podeImportar: boolean
+  abas: AbaConferidaResponse[]
+}
+
+export interface ImportacaoConcluidaResponse {
+  veiculos: number
+  manutencoes: number
+  convitesEnviados: number
+  convitesNaoEnviados: { linha: number; email: string; motivo: string }[]
 }
 
 // ---------- Usuários ----------
@@ -167,6 +195,8 @@ export interface VeiculoRequest {
   quilometragem: number
   ultimoMotorista?: string | null
   dataUltimaViagem?: string | null
+  /** Em litros. ⚠️ O PUT substitui o registro: omitir apaga. Sem ela, os litros não são conferidos (RN29). */
+  capacidadeTanque?: number | null
 }
 
 /** O PUT leva também a situação: inativar é o caminho do veículo com histórico, que não pode ser excluído. */
@@ -477,6 +507,7 @@ export type AcaoAuditoria =
   | 'Cancelou'
   | 'Aceitou'
   | 'Calculou'
+  | 'Conferiu'
 
 /** Um campo que mudou. Valores já vêm como texto — o log é histórico legível. */
 export interface AlteracaoCampo {
@@ -569,6 +600,8 @@ export interface AbastecimentoFiltro {
   /** `yyyy-MM-dd`; `ate` é inclusivo. Intervalo invertido volta 422. */
   de?: string
   ate?: string
+  /** Só os que têm aviso ainda não conferido (RN29). O servidor ignora para o motorista. */
+  aConferir?: boolean
 }
 
 /**
@@ -601,6 +634,10 @@ export interface AbastecimentoResponse {
   dataAbastecimento: string
   observacao?: string | null
   dataInclusao: string
+  /** O que conferir no lançamento (RN29), em frases prontas. Só na listagem, e vazio para o motorista. */
+  avisos: string[]
+  /** Quando a gestão deu os avisos por conferidos; corrigir o lançamento desfaz. */
+  conferidoEm?: string | null
 }
 
 // ---------- Custo ----------

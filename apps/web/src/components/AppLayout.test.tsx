@@ -28,6 +28,7 @@ const TELAS: Record<string, Role[]> = {
   '/tipos-despesa': ['Admin', 'Supervisor'],
   '/tipos-combustivel': ['Admin', 'Supervisor'],
   '/postos': ['Admin', 'Supervisor'],
+  '/importar': ['Admin', 'Supervisor'],
   '/usuarios': ['Admin'],
   '/convites': ['Admin'],
   '/auditoria': ['Admin'],

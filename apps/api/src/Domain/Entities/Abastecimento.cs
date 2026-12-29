@@ -67,6 +67,9 @@ namespace Frota360.Domain.Entities
         public string? Observacao { get; set; }
         public DateTime DataInclusao { get; set; }
 
+        /// <summary>Quando a gestão conferiu os avisos (RN29). Corrigir o lançamento o anula.</summary>
+        public DateTime? ConferidoEm { get; set; }
+
         // Navegação
         public Veiculo? Veiculo { get; set; }
         public Rota? Rota { get; set; }

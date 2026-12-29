@@ -2,12 +2,14 @@ using Frota360.Api.Controllers;
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Abastecimento.Request;
 using Frota360.Application.DTOs.Abastecimento.Response;
+using Frota360.Application.UseCases.Abastecimentos.Commands.ConferirAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoAnterior;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoById;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimentos;
+using Frota360.Application.UseCases.Abastecimentos.Queries.GetConferencia;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbastecimentos;
 using Frota360.Domain.Common;
 using NSubstitute;
@@ -60,6 +62,25 @@ namespace Frota360.Api.Tests.Controllers
                 .Returns(anterior);
 
             Assert.Same(anterior, Resposta.Ok<AbastecimentoAnteriorResponse?>(await Controller().GetAnterior(5, 120_000, 9)));
+        }
+
+        [Fact]
+        public async Task GetConferencia_DeveRepassarORascunho()
+        {
+            IReadOnlyList<string> avisos = ["Confira os litros."];
+            _dispatcher.SendAsync(new GetConferenciaQuery(5, 120_000, 48.5m, new DateTime(2026, 12, 29), 9)).Returns(avisos);
+
+            Assert.Same(avisos, Resposta.Ok<IReadOnlyList<string>>(
+                await Controller().GetConferencia(5, 120_000, 48.5m, new DateTime(2026, 12, 29), 9)));
+        }
+
+        [Fact]
+        public async Task Conferir_DeveConfirmarOu404()
+        {
+            _dispatcher.SendAsync(new ConferirAbastecimentoCommand(7)).Returns(true);
+
+            Resposta.OkSemDados(await Controller().Conferir(7), "Abastecimento marcado como conferido.");
+            Resposta.NaoEncontrado(await Controller().Conferir(8), "Abastecimento 8 não encontrado.");
         }
 
         [Fact]

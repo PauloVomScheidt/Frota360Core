@@ -6,7 +6,7 @@ namespace Frota360.Application.UseCases.Abastecimentos
     /// <summary>Mapeamento centralizado de <see cref="Abastecimento"/> para <see cref="AbastecimentoResponse"/>.</summary>
     public static class AbastecimentoMappings
     {
-        public static AbastecimentoResponse ToResponse(this Abastecimento a) => new()
+        public static AbastecimentoResponse ToResponse(this Abastecimento a, IReadOnlyList<string>? avisos = null) => new()
         {
             Id = a.Id,
             VeiculoId = a.VeiculoId,
@@ -30,7 +30,9 @@ namespace Frota360.Application.UseCases.Abastecimentos
             Frentista = a.Frentista,
             DataAbastecimento = a.DataAbastecimento,
             Observacao = a.Observacao,
-            DataInclusao = a.DataInclusao
+            DataInclusao = a.DataInclusao,
+            Avisos = avisos ?? [],
+            ConferidoEm = a.ConferidoEm
         };
 
         /// <summary>

@@ -191,6 +191,46 @@ namespace Frota360.IntegrationTests
         }
 
         [Fact]
+        public async Task Pontos_DevemTrazerACapacidadeEAConferenciaSoDaEmpresaEDosVeiculosPedidos()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var c = await MontarAsync(contexto);
+            var outra = await MontarAsync(contexto);
+            var dia = new DateTime(2026, 8, 30);
+
+            (await contexto.Veiculos.SingleAsync(v => v.EmpresaId == c.EmpresaId)).CapacidadeTanque = 300;
+            var conferido = NovoAbastecimento(c, dia, 100m);
+            conferido.ConferidoEm = dia;
+            contexto.Abastecimentos.AddRange(conferido, NovoAbastecimento(outra, dia, 200m));
+            await contexto.SaveChangesAsync();
+
+            var repositorio = new AbastecimentoRepository(contexto);
+
+            var ponto = Assert.Single(await repositorio.ListarPontosAsync(c.EmpresaId));
+            Assert.Equal(300, ponto.CapacidadeTanque);
+            Assert.True(ponto.Conferido);
+            Assert.Single(await repositorio.ListarPontosAsync(c.EmpresaId, [ponto.VeiculoId]));
+            Assert.Empty(await repositorio.ListarPontosAsync(outra.EmpresaId, [ponto.VeiculoId]));
+        }
+
+        [Fact]
+        public async Task FiltroPorIds_DeveValerParaAPaginaEParaOResumo()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var c = await MontarAsync(contexto);
+            var pedido = NovoAbastecimento(c, new DateTime(2026, 8, 30), 100m);
+            contexto.Abastecimentos.AddRange(pedido, NovoAbastecimento(c, new DateTime(2026, 8, 31), 200m));
+            await contexto.SaveChangesAsync();
+
+            var repositorio = new AbastecimentoRepository(contexto);
+            var filtro = Filtro(c) with { Ids = [pedido.Id] };
+
+            Assert.Equal(pedido.Id, Assert.Single((await repositorio.ConsultarAsync(c.EmpresaId, filtro)).Itens).Id);
+            Assert.Equal(100m, (await repositorio.ResumirAsync(c.EmpresaId, filtro)).ValorTotal);
+            Assert.Equal(0, (await repositorio.ConsultarAsync(c.EmpresaId, filtro with { Ids = [] })).Total);
+        }
+
+        [Fact]
         public async Task FiltroDePeriodo_DeveAbrangerOIntervaloInteiro()
         {
             await using var contexto = fixture.CriarContexto();

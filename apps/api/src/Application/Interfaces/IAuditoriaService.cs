@@ -3,6 +3,9 @@ using Frota360.Domain.Entities;
 
 namespace Frota360.Application.Interfaces
 {
+    public sealed record RegistroDeAuditoria(string Entidade, string Acao, int? EntidadeId, string Descricao,
+                                             IEnumerable<AlteracaoCampo>? Alteracoes = null);
+
     /// <summary>
     /// Escrita da trilha de auditoria. A leitura é uma query CQRS (<c>GetLogsAuditoriaQuery</c>),
     /// não passa por aqui.
@@ -22,6 +25,9 @@ namespace Frota360.Application.Interfaces
         /// <param name="alteracoes">Diff de <c>AlteracoesBuilder</c>; nulo em criação e exclusão.</param>
         Task RegistrarAsync(string entidade, string acao, int? entidadeId, string descricao,
                             IEnumerable<AlteracaoCampo>? alteracoes = null);
+
+        /// <summary>Vários registros do usuário autenticado numa gravação só, para operações em massa.</summary>
+        Task RegistrarVariosAsync(IReadOnlyCollection<RegistroDeAuditoria> registros);
 
         /// <summary>
         /// Versão para fluxo sem sessão, com o ator passado à mão. Existe por causa do aceite

@@ -21,7 +21,7 @@ export function AcceptInvitePage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
 
-  const [nome, setNome] = useState('')
+  const [nomeDigitado, setNome] = useState<string | null>(null)
   // Opcionais: hoje é o único lugar onde CPF e nascimento entram (não há tela de perfil).
   const [cpf, setCpf] = useState('')
   const [dataNascimento, setDataNascimento] = useState('')
@@ -40,6 +40,7 @@ export function AcceptInvitePage() {
     staleTime: Infinity,
   })
   const convite = conviteQuery.data
+  const nome = nomeDigitado ?? convite?.nome ?? ''
   const conviteInvalido = isAxiosError(conviteQuery.error) && conviteQuery.error.response?.status === 404
 
   const aceitarMutation = useMutation({

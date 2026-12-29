@@ -29,6 +29,7 @@ import {
   MenuIcon,
   MotoristaIcon,
   PinIcon,
+  PlanilhaIcon,
   PlusIcon,
   RouteIcon,
   TruckIcon,
@@ -90,7 +91,7 @@ const CATEGORIAS_DA_GESTAO: CategoriaNav[] = [
   },
 ]
 
-/** Os quatro catálogos têm hoje o mesmo predicado; se um divergir, ele precisa de guarda própria. */
+/** Os quatro catálogos e a importação têm hoje o mesmo predicado; se um divergir, ele precisa de guarda própria. */
 const PARAMETRIZACAO: CategoriaNav = {
   titulo: 'Parametrização',
   itens: [
@@ -98,6 +99,7 @@ const PARAMETRIZACAO: CategoriaNav = {
     { to: '/tipos-despesa', rotulo: 'Tipos de despesa', icone: <ClipboardIcon size={20} /> },
     { to: '/tipos-combustivel', rotulo: 'Tipos de combustível', icone: <ClipboardIcon size={20} /> },
     { to: '/postos', rotulo: 'Postos', icone: <PinIcon size={20} /> },
+    { to: '/importar', rotulo: 'Importar planilha', icone: <PlanilhaIcon size={20} /> },
   ],
 }
 

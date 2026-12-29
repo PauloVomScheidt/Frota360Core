@@ -1,4 +1,5 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { ImportarPage } from './pages/ImportarPage'
 import { LandingPage } from './pages/LandingPage'
 import { LoginPage } from './pages/LoginPage'
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage'
@@ -84,6 +85,9 @@ export default function App() {
           </Route>
           <Route element={<RequirePode permitido={pode.editarPostos} />}>
             <Route path="/postos" element={<PostosPage />} />
+          </Route>
+          <Route element={<RequirePode permitido={pode.importarPlanilha} />}>
+            <Route path="/importar" element={<ImportarPage />} />
           </Route>
           <Route element={<RequirePode permitido={pode.gerenciarUsuarios} />}>
             <Route path="/usuarios" element={<UsuariosPage />} />

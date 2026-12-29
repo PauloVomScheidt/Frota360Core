@@ -65,7 +65,11 @@ Rota, manutenção, abastecimento e despesa resolvem toda FK do corpo com `curre
 ### 2. Convite → conta
 Admin cria convite (token aleatório de 64 bytes, **só o hash SHA vai ao banco**, validade 7 dias, convites pendentes anteriores do mesmo e-mail são apagados) → e-mail com link `{Frontend}/convite?token=` → `POST /convite/aceitar` (anônimo) cria o `Usuario` já com role do convite e devolve sessão autenticada — token e refresh token via cookie (ver §3), sem exigir login.
 
-**`POST /convite/consultar`** (anônimo, 28/09/2026) lê o convite pelo token **sem consumi-lo** e devolve `ConviteConsultadoResponse` — `NomeEmpresa`, `Email`, `Role`, `ExpiraEm` — para a tela de aceite dizer de que empresa é o convite antes de a conta existir. A validade é a mesma do aceite (`BuscarConviteValidoAsync`: existe, não utilizado, não expirado); fora disso, **404** "Este convite é inválido, já foi utilizado ou expirou.". É POST, e não GET com query string, para o token — a credencial de quem ainda não tem senha — ficar fora da URL e, com ela, dos logs. Está na mesma política de rate limit `auth` (10/min por IP) das outras rotas anônimas. A resposta não carrega id de empresa, quem convidou nem hash: só o que o dono do link precisa ver.
+**`POST /convite/consultar`** (anônimo, 28/09/2026) lê o convite pelo token **sem consumi-lo** e devolve `ConviteConsultadoResponse` — `NomeEmpresa`, `Email`, `Nome`, `Role`, `ExpiraEm` — para a tela de aceite dizer de que empresa é o convite antes de a conta existir. A validade é a mesma do aceite (`BuscarConviteValidoAsync`: existe, não utilizado, não expirado); fora disso, **404** "Este convite é inválido, já foi utilizado ou expirou.". É POST, e não GET com query string, para o token — a credencial de quem ainda não tem senha — ficar fora da URL e, com ela, dos logs. Está na mesma política de rate limit `auth` (10/min por IP) das outras rotas anônimas. A resposta não carrega id de empresa, quem convidou nem hash: só o que o dono do link precisa ver.
+
+**Se o envio do e-mail falhar, o convite é removido** (29/12/2026), em qualquer origem: sem isso sobrava um convite pendente cujo link ninguém recebeu.
+
+**`Convite.Nome`** (`varchar(100)`, opcional) só é preenchido pela importação de planilha (§ Importação). Serve para a lista de convites e para pré-preencher o aceite; o nome da conta é o que a pessoa confirmar.
 
 **Convite de motorista não tem nada de especial:** é e-mail + `Role = Motorista`, como qualquer outra role. O aceite (`POST /convite/aceitar`) aceita ainda `CPF` e `DataNascimento` **opcionais**, que a própria pessoa informa. Em branco viram nulo, e não string vazia: o índice único filtrado `(EmpresaId, CPF)` depende disso para não colidir entre quem não informou. Depois do aceite, esses mesmos campos se corrigem em `PUT /usuario/perfil` (§4.2).
 
@@ -125,6 +129,7 @@ A sessão **não** é revogada (diferente da troca de papel): mudar o próprio n
   - **Despesa é aceita**, de propósito: multa e IPVA costumam chegar depois da venda.
   - As pendências de manutenção dele somem da listagem, do resumo e do dashboard, mas não são apagadas: aparecem ao filtrar por aquele veículo e voltam se ele for reativado. O filtro fica em `ManutencaoRepository`.
   - `GET /veiculo` devolve todos, com `ativo`; quem separa é o front, porque os filtros de histórico precisam dos inativos.
+- **Capacidade do tanque (29/12/2026).** `Veiculo.CapacidadeTanque` (`int?`, 1 a 2.000 L) é opcional e só serve ao aviso da RN29. ⚠️ O `PUT` substitui o registro: corpo sem `capacidadeTanque` a apaga.
 
 ### 5. Manutenção — a parte mais interessante do domínio
 - Nasce **Pendente** com `QuilometragemPrevista`, `DataPrevista` ou as duas; vence no que vier primeiro. **O que é obrigatório sai do intervalo do tipo (RN24, 23/12/2026)**, em `VencimentoDaManutencao.Exigir`, aplicado no cadastro, na edição e na próxima ao concluir (422): só meses exige a data; só km exige o km; os dois exigem os dois; sem intervalo, ao menos um. Pendência antiga fora da regra continua válida e só é cobrada quando editada. ⚠️ Sem km, `KmRestantes` é nulo **mesmo pendente**: use o `Status` para saber se está pendente.
@@ -328,6 +333,22 @@ A gestão escolhe o motorista, e ele é **obrigatório**: sem ele o handler recu
 `RotaId` **saiu do contrato de entrada**: é sempre derivado no servidor. A FK continua `SetNull` — excluir a rota não pode levar junto o gasto, que aconteceu de verdade.
 
 Escrita é aberta a **todos os papéis** (quem abastece na estrada é o motorista, no pátio é o operador); exclusão é de Admin e Supervisor, como no resto. Veículo, motorista e rota não entram no `PUT` — todo o resto do apontamento entra: trocar qualquer um dos três reatribuiria o gasto. Nesse caso, exclua e lance de novo.
+
+**Avisos de abastecimento fora do padrão (RN29, 29/12/2026).** `RegrasDeConsumo.Avaliar` recebe os abastecimentos de um ou mais veículos e devolve os avisos de cada um. **Nunca bloqueia**: o lançamento é aceito e a gestão confere depois. Os limites são constantes, iguais para todas as empresas:
+
+| Aviso | Quando |
+|---|---|
+| Não cabe no tanque | litros acima da capacidade + 5%; sem capacidade cadastrada, não avisa |
+| Odômetro fora de ordem | menor que o de um dia anterior ou maior que o de um dia seguinte |
+| Salto de odômetro | mais de 1.500 km por dia desde o abastecimento anterior |
+| Consumo fora do habitual | km/l mais de 30% distante da mediana dos últimos 10 trechos do veículo, com no mínimo 5 |
+
+- O odômetro fora de ordem suprime o salto e o consumo do mesmo lançamento: sai só o aviso da causa.
+- **Calculados na leitura, sem coluna.** Lançamento retroativo, correção de um vizinho ou mudança da capacidade reavaliam tudo sozinhos. Só `Abastecimento.ConferidoEm` é gravado.
+- `GET /abastecimento/conferencia` avalia o que está sendo digitado, para **todos os papéis**, sobre o histórico inteiro do veículo; devolve só os textos. `ignorarId` tira da conta o lançamento em correção.
+- Na listagem, `avisos` e o filtro `aConferir` são só da gestão: para o motorista vêm vazios e o filtro é ignorado. `aConferir` traz os que têm aviso e não foram conferidos, e vale também para o `/resumo` e a exportação.
+- `POST /abastecimento/{id}/conferir` (Admin, Supervisor) grava `ConferidoEm`. **Corrigir o lançamento zera a marca**, porque o que foi conferido mudou.
+- ⚠️ Falsos avisos conhecidos: tanque enchido pela metade, veículo flex que troca de combustível, e item que não é combustível (Arla). É por isso que o texto diz "confira", e não "erro".
 
 **RN08 estendida:** veículo com abastecimento lançado não pode ser excluído (a FK é `Restrict`, então sem a guarda o usuário veria 500 em vez da explicação). A mesma guarda vale para os catálogos: `IAbastecimentoRepository.ExisteComTipoCombustivelAsync`/`ExisteComPostoAsync` sustentam o 422 dos dois `Delete*Handler`.
 
@@ -533,7 +554,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 1. **Auditoria não derruba negócio.** `AuditoriaService` roda depois de o repositório já ter feito `SaveChangesAsync`, portanto fora daquela transação, e engole a exceção em log de erro. Perder uma linha de trilha é ruim; devolver 500 numa edição que já foi persistida é pior.
 2. **Nada de segredo no diff.** Ele é montado à mão, campo a campo, por `AlteracoesBuilder` — chamado **antes** de a entidade ser mutada, já que os handlers a alteram in-place. Hash de senha, refresh token, token de reset e de convite nunca entram.
 
-**Os 42 pontos de registro:**
+**Os 44 pontos de registro:**
 
 | Origem | Entidade · Ação | Diff |
 |---|---|---|
@@ -548,6 +569,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `RegistrarLoteRealizadoHandler` | Manutencao · Concluiu ou Criou, uma por veículo, mais Criou da próxima | ✅ status, km, custo, odômetro |
 | `CorrigirConclusaoHandler` | Manutencao · Atualizou | ✅ km, data, custo, observação, odômetro — só o que mudou |
 | `Create/Update/DeleteAbastecimentoHandler` | Abastecimento · Criou/Atualizou/Excluiu | ✅ no create (avanço do odômetro) e no update (combustível, posto, litros, R$/l, valor, odômetro, NF, frentista, data, observação) |
+| `ConferirAbastecimentoHandler` | Abastecimento · Conferiu | — |
 | `Create/Update/DeleteTipoManutencaoHandler` | TipoManutencao · Criou/Atualizou/Excluiu | ✅ no update |
 | `Create/Update/DeleteDespesaHandler` | Despesa · Criou/Atualizou/Excluiu | ✅ no update (veículo, tipo e motorista pelo nome, não pelo id) |
 | `Create/Update/DeleteDocumentoHandler` | Documento · Criou/Atualizou/Excluiu | ✅ no update (vencimento e descrição) |
@@ -560,6 +582,7 @@ Nome, e-mail e papel de quem agiu ficam **desnormalizados** na linha — o log �
 | `UsuarioService.DefinirAtivoAsync` | Usuario · Ativou/Desativou | — |
 | `ConviteService.CriarParaEmpresaAsync` / `CancelarAsync` | Convite · Criou/Cancelou | — |
 | `ConviteService.AceitarAsync` | Convite · Aceitou | — |
+| `ImportarPlanilhaHandler` | Veiculo e Manutencao · Criou, uma por linha ("por planilha"); os convites registram pelo `ConviteService` | — |
 
 Dois casos fogem do padrão:
 
@@ -599,6 +622,21 @@ Com uma página só na mão, o front não consegue mais somar o que exibe. Três
 - Teto de 10.000 linhas (`RegrasDeExportacao.LimiteDeLinhas`): acima dele, 422 pedindo um período menor, em vez de planilha cortada em silêncio.
 - `IGeradorDePlanilha` recebe as colunas (`ColunaPlanilha<T>`) e as linhas; `GeradorDePlanilha` escreve com `DocumentFormat.OpenXml`, em fluxo. Número e data saem com tipo de verdade; texto que começa com `=` continua texto. O porquê da biblioteca está no ADR-015.
 
+**Importação (RN30, 29/12/2026).** O caminho inverso: baixar o modelo, preencher e enviar (`UseCases/Importacoes`). Só Admin e Supervisor.
+
+- `POST /importacao/conferir` só lê e responde linha a linha (`Nova`, `Ignorada` ou `Erro`); `POST /importacao` recebe **o mesmo arquivo** e refaz a análise do zero. Nada fica guardado entre as duas, e o resultado da conferência nunca é aceito do cliente.
+- `LayoutDaPlanilha` é a fonte das abas, das colunas e dos limites (2 MB, 1.000 linhas por aba, 50 convites); o modelo e a leitura saem dele. O modelo traz ainda "Leia antes" (primeira aba) e "Consulta de tipos", de guia cinza, que a importação ignora; as de preencher têm guia verde. ⚠️ O Excel não aceita `:` no nome da aba. `AnalisadorDaImportacao` reusa as regras de cada cadastro.
+- **Uma linha com erro barra tudo.** Veículos e manutenções vão num único `SaveChanges` (`GravarImportacaoAsync`), com a auditoria por `RegistrarVariosAsync`. Placa, manutenção e e-mail que já existem são ignorados, então reimportar é seguro.
+- Tipo de manutenção desconhecido, veículo inativo (RN23) e fórmula são erro. Manutenção feita acima do odômetro o avança, e a conferência avisa.
+- **Motoristas viram convites depois da gravação**, um a um, com o resultado por linha. Para o Supervisor a aba é ignorada. Após 3 falhas seguidas de envio, os demais nem são tentados.
+
+**Leitura do arquivo.** `LeitorDePlanilha` trata o `.xlsx` como hostil. ⚠️ Ele usa `ZipArchive` + `XmlReader` em fluxo, **não** o Open XML SDK: o SDK monta a árvore por recursão, e XML aninhado aos milhares estoura a pilha e derruba o processo. Não troque sem rodar `LeitorDePlanilhaTests`.
+
+- Corpo de até 3 MB (`RequestSizeLimit`, 413) e arquivo de até 2 MB, com a assinatura de ZIP conferida; macro é recusada.
+- Teto de 10 MB descompactados, contados **durante** a leitura, e não pelo tamanho que o arquivo declara. Só as partes necessárias são abertas.
+- DTD proibido e `XmlResolver` nulo (XXE e expansão de entidades). Até 30 colunas, e 1.000 caracteres por célula.
+- `importacao`, 10/min por IP. O arquivo fica só em memória.
+
 Há ainda um quarto endpoint, que não é agregado mas nasceu do mesmo problema: **`GET /abastecimento/anterior?veiculoId=&odometro=&ignorarId=`** devolve o abastecimento de maior odômetro **abaixo** do informado — a referência da estimativa de km/l, que antes o front achava baixando o histórico inteiro do veículo. Ele enxerga o histórico **do veículo**, sem recorte por motorista (o consumo é do caminhão, não de quem dirigiu), e por isso a resposta carrega **só data e odômetro**: devolver valor ou nome transformaria a correção num vazamento de gasto alheio. É o que consertou o km/l inflado que o motorista via quando o abastecimento anterior daquele caminhão tinha sido lançado por outra pessoa.
 
 ## Endpoints
@@ -619,6 +657,8 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET/PUT | `/usuario/perfil` — o próprio cadastro (nome, CPF, nascimento, resumo semanal); alvo pelo `sub` do token | **qualquer autenticado** (inclui Motorista) |
 | GET | `/auditoria?pagina=&tamanhoPagina=&entidade=&acao=&usuarioId=&de=&ate=` — paginado; somente leitura | Admin |
 | GET | `/abastecimento?pagina=&tamanhoPagina=&…` · `/abastecimento/resumo` · `/abastecimento/anterior` — paginado | autenticado (recorte por motorista) |
+| GET | `/abastecimento/conferencia?veiculoId=&odometro=&litros=&data=&ignorarId=` — avisos do que está sendo digitado (RN29) | autenticado |
+| POST | `/abastecimento/{id}/conferir` — marca os avisos como conferidos | Admin, Supervisor |
 | GET | `/despesa?pagina=&tamanhoPagina=&…` · `/despesa/resumo` — paginado | Admin, Supervisor, Operador |
 | GET | `/manutencao?pagina=&tamanhoPagina=&…` — paginado | autenticado |
 | GET | `/manutencao/resumo` — `{atrasadas, vencendo, urgentes}` para o bloco "Precisa de atenção" do dashboard | Admin, Supervisor, Operador |
@@ -631,9 +671,11 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET | `/custo?pagina=&tamanhoPagina=&veiculoId=&motoristaId=&origem=&de=&ate=` — paginado; read model das duas origens, sem tabela própria | Admin, Supervisor, Operador |
 | GET | `/custo/resumo?veiculoId=&motoristaId=&origem=&de=&ate=` — **a única agregação da API**: totais por origem, por veículo (com R$/km **e km/l**) e por mês | Admin, Supervisor, Operador |
 | GET | `/custo/exportar`, `/abastecimento/exportar`, `/despesa/exportar`, `/manutencao/exportar?…&situacao=` — `.xlsx` com o filtro inteiro (§ Exportação) | Admin, Supervisor, Operador |
+| GET | `/importacao/modelo` — o `.xlsx` em branco, com os tipos de manutenção da empresa | Admin, Supervisor |
+| POST | `/importacao/conferir`, `/importacao` — `{arquivo}` em base64; a primeira só confere, a segunda grava (§ Importação) | Admin, Supervisor (motoristas, só Admin) |
 | GET | `/veiculo` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**) — a resposta traz `emRota` derivado e `ativo` |
 | GET | `/manutencao?veiculoId=&status=&de=&ate=` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**, sem `custo`) |
-| GET/POST/PUT | `/abastecimento?veiculoId=&motoristaId=&de=&ate=` (+ `/{id}`) — apontamento fiscal; `valor` **não** entra no corpo, é derivado de litros × R$/l | qualquer autenticado — o Motorista só alcança o que é dele, e `motoristaId` é ignorado para ele |
+| GET/POST/PUT | `/abastecimento?veiculoId=&motoristaId=&de=&ate=&aConferir=` (+ `/{id}`) — apontamento fiscal; `valor` **não** entra no corpo, é derivado de litros × R$/l | qualquer autenticado — o Motorista só alcança o que é dele, e `motoristaId` é ignorado para ele |
 | GET/POST/PUT | `/despesa?veiculoId=&motoristaId=&tipoDespesaId=&de=&ate=` (+ `/{id}`) — custo avulso; DELETE Admin+Supervisor | Admin, Supervisor, Operador |
 | GET | `/tipodespesa?apenasAtivos=` (+ `/{id}`) — catálogo; POST/PUT/DELETE Admin+Supervisor | Admin, Supervisor, Operador |
 | GET | `/tipocombustivel?apenasAtivos=` (+ `/{id}`) — catálogo; POST/PUT/DELETE Admin+Supervisor | **qualquer autenticado** (inclui Motorista): ele precisa do catálogo para lançar |
@@ -652,7 +694,7 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 
 ## Infra e config
 
-Serilog (console + arquivo diário, 7 dias), rate limit em `LimiteDeRequisicoes.cs`, sempre particionado por IP (global 200/min, política `auth` 10/min, `refresh` 30/min) — `AddFixedWindowLimiter` cria um contador único para o sistema inteiro, não use —, CORS por `Cors:AllowedOrigins`, health check do DbContext, Scalar em `/scalar/v1` com Bearer declarado. `AddInfrastructure` **derruba a inicialização** se `Jwt:Key` faltar ou tiver menos de 32 caracteres. Sem `Resend:ApiKey`, o e-mail cai no `LogEmailService` (imprime no console) — prático em dev.
+Serilog (console + arquivo diário, 7 dias), rate limit em `LimiteDeRequisicoes.cs`, sempre particionado por IP (global 200/min, política `auth` 10/min, `refresh` 30/min, `importacao` 10/min) — `AddFixedWindowLimiter` cria um contador único para o sistema inteiro, não use —, CORS por `Cors:AllowedOrigins`, health check do DbContext, Scalar em `/scalar/v1` com Bearer declarado. `AddInfrastructure` **derruba a inicialização** se `Jwt:Key` faltar ou tiver menos de 32 caracteres. Sem `Resend:ApiKey`, o e-mail cai no `LogEmailService` (imprime no console) — prático em dev.
 
 ### Observabilidade (OpenTelemetry)
 
@@ -844,6 +886,7 @@ do `Program.cs` exigiria Jwt, banco e as demais configurações de boot.
 | `Controllers/<X>ControllerTests` e `ConsultaControllersTests` (os outros 15 controllers; o segundo junta os três só de leitura — custo, auditoria e motorista) | o contrato HTTP de cada action: validator recusando dá 400 com os erros **sem despachar nada**, `null`/`false` do handler vira 404 com a mensagem, create devolve 201 apontando para `GetById`, e o que o controller repassa ao dispatcher (id, filtro, corpo) chega intacto. `AuthControllerTests` e `ConviteControllerTests` provam também os cookies: login, refresh e aceite emitem os dois, logout os expira, e falha não emite nenhum |
 | `Services/CurrentUserServiceTests` | as claims do ASP.NET e as curtas do JWT (`sub`, `name`, `email`) são lidas; token sem `empresaId` ou com id não numérico vira 401; nome e e-mail ausentes não derrubam a requisição |
 | `Services/SessaoCookiesTests` | os dois cookies saem `HttpOnly`, `Secure`, `SameSite=None`, `Path=/`, com 1 h e 7 dias; a limpeza usa os mesmos atributos, senão o navegador não os reconhece |
+| `Services/LeitorDePlanilhaTests` | arquivos hostis de verdade são recusados com mensagem e sem derrubar o processo: XXE, expansão de entidades, bomba de compactação, XML aninhado, macro, arquivo que não é planilha; e o modelo gerado é lido de volta |
 | `Services/ResumoSemanalWorkerTests` | só age na segunda a partir das 7h; erro do serviço não escapa; ligado por padrão só em Production |
 | `Composicao/InjecaoDeDependenciaTests` | a DI de `AddApplication` + `AddInfrastructure` montada como no `Program.cs` (configuração em memória, `ValidateOnBuild`) resolve **todo** serviço `Frota360.*`; sem connection string ou com `Jwt:Key` curta o boot cai dizendo o quê; em Production, o que falta é listado de uma vez; com chave do Resend o e-mail sai por ele, sem ela só é logado; `OnMessageReceived` lê o token do cookie sem sobrepor o header; `OnChallenge`/`OnForbidden` respondem 401/403 no envelope |
 | `Composicao/TokenServiceTests` | o token emitido passa na validação do **mesmo** JwtBearer que o `AddInfrastructure` configura, com as claims da sessão e validade de 1 h em UTC; assinado com outra chave é recusado; o refresh token tem 64 bytes aleatórios |

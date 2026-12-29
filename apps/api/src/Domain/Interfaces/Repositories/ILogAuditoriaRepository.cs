@@ -10,6 +10,7 @@ namespace Frota360.Domain.Interfaces.Repositories
     public interface ILogAuditoriaRepository
     {
         Task<LogAuditoria> AddAsync(LogAuditoria log);
+        Task AddRangeAsync(IReadOnlyCollection<LogAuditoria> logs);
 
         /// <summary>
         /// Página da trilha da empresa, mais recente primeiro, com o total que satisfaz o

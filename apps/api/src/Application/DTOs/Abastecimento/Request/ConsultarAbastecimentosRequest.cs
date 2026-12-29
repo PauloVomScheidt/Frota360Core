@@ -29,5 +29,8 @@ namespace Frota360.Application.DTOs.Abastecimento.Request
 
         /// <summary>Inclusivo — o repositório estende até o fim do dia informado.</summary>
         public DateTime? Ate { get; set; }
+
+        /// <summary>Só os lançamentos com aviso ainda não conferido (RN29). Ignorado para o motorista.</summary>
+        public bool AConferir { get; set; }
     }
 }

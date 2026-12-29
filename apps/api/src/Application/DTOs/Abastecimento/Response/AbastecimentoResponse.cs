@@ -40,5 +40,9 @@ namespace Frota360.Application.DTOs.Abastecimento.Response
         public DateTime DataAbastecimento { get; set; }
         public string? Observacao { get; set; }
         public DateTime DataInclusao { get; set; }
+
+        /// <summary>O que conferir no lançamento (RN29). Preenchido só na listagem, e só para a gestão.</summary>
+        public IReadOnlyList<string> Avisos { get; set; } = [];
+        public DateTime? ConferidoEm { get; set; }
     }
 }

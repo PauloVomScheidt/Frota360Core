@@ -37,18 +37,22 @@ interface Cenario {
   papel?: Role
   rotaAtiva?: RotaResponse | null
   totalNoServidor?: number
+  aConferir?: number
 }
 
-function montar({ papel = 'Admin', rotaAtiva = null, totalNoServidor = LANCAMENTOS.length }: Cenario = {}) {
+function montar({ papel = 'Admin', rotaAtiva = null, totalNoServidor = LANCAMENTOS.length, aConferir = 0 }: Cenario = {}) {
   const lista = capturar('get', '/abastecimento', ({ params }) =>
     responderJson(paginado(LANCAMENTOS, Number(params.pagina), Number(params.tamanhoPagina), totalNoServidor))(),
   )
-  const resumo = capturar('get', '/abastecimento/resumo', responderJson(fabricarResumo({ quantidade: 37, valorTotal: 9876.5 })))
+  const resumo = capturar('get', '/abastecimento/resumo', ({ params }) =>
+    responderJson(fabricarResumo({ quantidade: params.aConferir ? aConferir : 37, valorTotal: 9876.5 }))(),
+  )
   const anterior = capturar('get', '/abastecimento/anterior', responderJson(null))
+  const conferencia = capturar('get', '/abastecimento/conferencia', responderJson([]))
   const minhasRotas = capturar('get', '/rota/minhas', responderJson(paginado(rotaAtiva ? [rotaAtiva] : [])))
 
   const tela = renderizar(<AbastecimentosPage />, { rota: '/abastecimentos', papel })
-  return { ...tela, lista, resumo, anterior, minhasRotas }
+  return { ...tela, lista, resumo, anterior, conferencia, minhasRotas }
 }
 
 async function abrirNovo(user: UserEvent) {
@@ -105,7 +109,7 @@ describe('AbastecimentosPage — listagem', () => {
     await user.click(screen.getByRole('button', { name: 'Próxima' }))
 
     await waitFor(() => expect(lista.at(-1)?.params.pagina).toBe('2'))
-    expect(resumo).toHaveLength(1)
+    expect(resumo.filter((r) => !r.params.aConferir)).toHaveLength(1)
     expect(screen.getByText(porTextoCompleto('37 lançamentos'))).toBeInTheDocument()
   })
 
@@ -232,6 +236,23 @@ describe('AbastecimentosPage — lançar pela gestão', () => {
     )
   })
 
+  it('mostra o que conferir antes de salvar, sem bloquear e sem uma requisição por tecla', async () => {
+    const { user } = montar()
+    const conferencia = capturar('get', '/abastecimento/conferencia', responderJson(['400 L não cabem no tanque de 300 L.']))
+    const dialogo = await abrirNovo(user)
+    await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1')
+    await user.type(within(dialogo).getByLabelText('Odômetro (km)'), '50500')
+    await user.type(within(dialogo).getByLabelText('Litros'), '400')
+
+    expect(await within(dialogo).findByText(/400 L não cabem no tanque/)).toBeInTheDocument()
+    expect(conferencia).toHaveLength(1)
+    expect(conferencia[0].params).toMatchObject({ veiculoId: '1', odometro: '50500', litros: '400' })
+    expect(within(dialogo).getByRole('button', { name: 'Lançar' })).toBeEnabled()
+
+    await user.type(within(dialogo).getByLabelText('Litros'), '{Backspace}')
+    expect(within(dialogo).queryByText(/400 L não cabem no tanque/)).not.toBeInTheDocument()
+  })
+
   it('sem abastecimento anterior não há estimativa — e o formulário segue normal', async () => {
     const { user, anterior } = montar()
     const dialogo = await abrirNovo(user)
@@ -347,5 +368,90 @@ describe('AbastecimentosPage — correção e exclusão', () => {
     montar({ papel: 'Operador' })
     expect(await screen.findAllByRole('button', { name: /Editar o abastecimento/ })).toHaveLength(2)
     expect(screen.queryByRole('button', { name: /Excluir o abastecimento/ })).not.toBeInTheDocument()
+  })
+})
+
+describe('AbastecimentosPage — conferência (RN29)', () => {
+  const AVISO = 'O odômetro avançou 9.000 km. Confira se o número foi digitado certo.'
+  const montarComAviso = (papel: Role = 'Supervisor', conferidoEm: string | null = null) => {
+    const tela = montar({ papel })
+    const lista = capturar(
+      'get',
+      '/abastecimento',
+      responderJson(paginado([fabricarAbastecimento({ id: 501, avisos: [AVISO], conferidoEm }), fabricarAbastecimento({ id: 502 })])),
+    )
+    return { ...tela, lista }
+  }
+  const etiqueta = () => screen.findByRole('button', { name: /^Ver o que conferir/ })
+
+  it('só a linha com aviso ganha a etiqueta, e o Supervisor a dá por conferida', async () => {
+    const conferir = capturar('post', '/abastecimento/:id/conferir', responderJson(null))
+    const { user, lista } = montarComAviso()
+
+    expect(await etiqueta()).toHaveTextContent('Confira')
+    await user.click(await etiqueta())
+    const dialogo = screen.getByRole('alertdialog')
+    expect(dialogo).toHaveTextContent(AVISO)
+    const antes = lista.length
+    await user.click(within(dialogo).getByRole('button', { name: 'Marcar como conferido' }))
+
+    await waitFor(() => expect(conferir).toHaveLength(1))
+    expect(conferir[0].url.pathname).toMatch(/\/abastecimento\/501\/conferir$/)
+    await waitFor(() => expect(lista.length).toBeGreaterThan(antes))
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it.each<[string, Role, string | null]>([
+    ['o Operador', 'Operador', null],
+    ['no já conferido, o Admin', 'Admin', '2026-11-12T10:00:00'],
+  ])('%s vê o aviso, mas não tem o que marcar', async (_, papel, conferidoEm) => {
+    const { user } = montarComAviso(papel, conferidoEm)
+
+    expect(await etiqueta()).toHaveTextContent(conferidoEm ? 'Conferido' : 'Confira')
+    await user.click(await etiqueta())
+
+    expect(screen.getByRole('alertdialog')).toHaveTextContent(AVISO)
+    expect(screen.queryByRole('button', { name: 'Marcar como conferido' })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fechar' })).toBeInTheDocument()
+  })
+
+  it('a faixa conta os que faltam conferir, recorta a lista e volta', async () => {
+    const { user, lista } = montar({ aConferir: 3 })
+    expect(await screen.findByText('3 abastecimentos para conferir.')).toBeInTheDocument()
+    expect(lista[0].params.aConferir).toBeUndefined()
+
+    await user.click(screen.getByRole('button', { name: 'Ver quais' }))
+    await waitFor(() => expect(lista.at(-1)?.params).toMatchObject({ aConferir: 'true', pagina: '1' }))
+    expect(screen.getByText('Mostrando só 3 abastecimentos para conferir.')).toBeInTheDocument()
+    expect(await screen.findByText(porTextoCompleto('3 lançamentos'))).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Ver todos' }))
+    expect(screen.getByText('3 abastecimentos para conferir.')).toBeInTheDocument()
+    expect(await screen.findByText(porTextoCompleto('37 lançamentos'))).toBeInTheDocument()
+  })
+
+  it('a contagem da faixa acompanha os filtros da tela', async () => {
+    const { user, resumo } = montar({ aConferir: 1 })
+    expect(await screen.findByText('1 abastecimento para conferir.')).toBeInTheDocument()
+
+    await screen.findByRole('option', { name: 'ABC1D01 — Caminhão 1' })
+    await user.selectOptions(screen.getByLabelText('Filtrar por veículo'), '1')
+    await waitFor(() =>
+      expect(resumo.some((r) => r.params.aConferir === 'true' && r.params.veiculoId === '1')).toBe(true),
+    )
+  })
+
+  it('sem nada a conferir a faixa não aparece', async () => {
+    const { resumo } = montar()
+    await screen.findByText('NF 000123')
+    await waitFor(() => expect(resumo.some((r) => r.params.aConferir)).toBe(true))
+    expect(screen.queryByText(/para conferir/)).not.toBeInTheDocument()
+  })
+
+  it('o motorista não vê a faixa nem pede a contagem', async () => {
+    const { resumo } = montar({ papel: 'Motorista', aConferir: 3 })
+    await screen.findByText('NF 000123')
+    expect(screen.queryByText(/para conferir/)).not.toBeInTheDocument()
+    expect(resumo.some((r) => r.params.aConferir)).toBe(false)
   })
 })

@@ -10,7 +10,7 @@ namespace Frota360.Application.Interfaces
         Task<ConviteCriadoResponse> CriarAsync(CriarConviteRequest request);
 
         /// <summary>Núcleo da criação, usado também pelo backoffice (sem usuário logado).</summary>
-        Task<ConviteCriadoResponse> CriarParaEmpresaAsync(int empresaId, int? criadoPorUsuarioId, string email, string role);
+        Task<ConviteCriadoResponse> CriarParaEmpresaAsync(int empresaId, int? criadoPorUsuarioId, string email, string role, string? nome = null);
 
         /// <summary>Aceita um convite: cria o usuário na empresa/role do convite e já autentica. Null se inválido/expirado.</summary>
         Task<AuthResponse?> AceitarAsync(AceitarConviteRequest request);

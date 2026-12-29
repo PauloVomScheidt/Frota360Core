@@ -67,6 +67,16 @@ describe('AcceptInvitePage — consulta do convite', () => {
     expect(consulta[0].url.search).toBe('')
   })
 
+  it('convite vindo de planilha já traz o nome, que continua editável', async () => {
+    capturar('post', '/convite/consultar', responderJson({ ...CONVITE, nome: 'Ana Souza' }))
+    const { user } = telaDeConvite()
+
+    const campo = screen.getByLabelText('Nome completo')
+    await waitFor(() => expect(campo).toHaveValue('Ana Souza'))
+    await user.clear(campo)
+    expect(campo).toHaveValue('')
+  })
+
   it('sem token na URL, diz que o convite é inválido e nem consulta a API', () => {
     const consulta = capturar('post', '/convite/consultar', responderJson(CONVITE))
     telaDeConvite('/convite')

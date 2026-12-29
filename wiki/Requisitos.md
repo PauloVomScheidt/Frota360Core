@@ -78,6 +78,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RF25 | Lançamento de abastecimento (combustível, posto, litros, R$/l, odômetro, nota fiscal, frentista), com valor total calculado | ✅ |
 | RF26 | Catálogos de tipos de combustível e de postos credenciados | ✅ |
 | RF27 | Estimativa de consumo (km/l) a partir dos abastecimentos do veículo | ✅ |
+| RF40 | Aviso de abastecimento fora do padrão (litros acima do tanque, odômetro ou consumo estranhos), no lançamento e na lista, com conferência pela gestão | ✅ |
 | RF28 | Lançamento de despesas avulsas por veículo, com motorista opcional ou obrigatório conforme o tipo, e catálogo de tipos de despesa | ✅ |
 | RF37 | Identificação de quem estava com o veículo numa data e hora, para indicar o condutor de uma multa | ✅ |
 
@@ -97,6 +98,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RF33 | Listas que crescem com o tempo paginadas no servidor, com totais do filtro inteiro | ✅ |
 | RF34 | Página pública de apresentação do produto | ✅ |
 | RF35 | Exportação para Excel de custos, abastecimentos, despesas e manutenções, com os filtros da tela | ✅ |
+| RF41 | Importação de veículos, manutenções e motoristas por planilha, com modelo pronto e conferência linha a linha antes de gravar | ✅ |
 
 ## Requisitos não funcionais
 
@@ -108,7 +110,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RNF04 | Segurança | Senhas em BCrypt; tokens de convite, redefinição e refresh só como hash | Revisão de código; `AuthServiceTests` | ✅ |
 | RNF05 | Segurança | Apenas login, sessão, senha, convite e health checks são anônimos | Atributos `[Authorize]`/`[AllowAnonymous]` nos controllers | ✅ |
 | RNF06 | Segurança | Chave do JWT com 32+ caracteres, fora do repositório; sem ela a API não inicia | `InjecaoDeDependenciaTests` | ✅ |
-| RNF07 | Segurança | Rate limit de 10/min nas rotas de autenticação, 30/min na renovação de sessão e 200/min no geral, por IP | `LimiteDeRequisicoesTests` | ✅ |
+| RNF07 | Segurança | Rate limit de 10/min nas rotas de autenticação, 30/min na renovação de sessão, 10/min na importação de planilha e 200/min no geral, por IP | `LimiteDeRequisicoesTests` | ✅ |
 | RNF08 | Segurança | Isolamento total entre empresas | Testes de escopo em todo handler; [ADR-002](ADR-002-Multi-tenant-por-claim) | ✅ |
 | RNF09 | Disponibilidade | 99% em horário comercial, com `/health` e `/health/detail` | Monitor de disponibilidade | ⏳ |
 | RNF10 | Implantação | Containerizado; stack de produção ensaiável localmente | Job `docker` do CI; [Deploy](Deploy#ensaio-local) | ✅ |
@@ -157,6 +159,8 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN26 | O condutor num momento é dado como confirmado só quando uma única rota, com hora registrada, o cobre; sem hora ou com mais de uma rota, todas aparecem como possíveis; sem rota, são mostradas a anterior e a seguinte do veículo | `GetCondutorHandler` + `RegrasDeRota` |
 | RN27 | O documento vale até o dia do vencimento e é avisado a partir de 30 dias antes; o de veículo inativo ou de quem deixou de ser motorista não gera aviso; cada veículo tem um licenciamento e cada motorista, uma CNH | `DocumentoMappings` + índices únicos parciais em `Documento` |
 | RN28 | No lote de manutenções já feitas, o total da nota é dividido em partes iguais e a soma bate com a nota, com os centavos que sobram nos primeiros veículos; o lote é gravado inteiro ou nada é gravado | `RegrasDeLote` + `GravarLoteAsync` |
+| RN29 | O abastecimento é avisado, nunca bloqueado, quando os litros passam da capacidade do tanque em mais de 5%, o odômetro está fora de ordem ou avança mais de 1.500 km por dia, ou o consumo foge mais de 30% do habitual do veículo; corrigir o lançamento desfaz a conferência | `RegrasDeConsumo` + `ConferirAbastecimentoHandler` |
+| RN30 | Uma linha com erro impede a importação da planilha inteira; o que já existe é ignorado; motoristas entram por convite, enviado só pelo Admin, até 50 por planilha | `AnalisadorDaImportacao` + `ImportarPlanilhaHandler` |
 
 ## Fora do escopo
 

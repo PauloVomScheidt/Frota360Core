@@ -3,12 +3,14 @@ using FluentValidation;
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Abastecimento.Request;
 using Frota360.Application.DTOs.Abastecimento.Response;
+using Frota360.Application.UseCases.Abastecimentos.Commands.ConferirAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoAnterior;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoById;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimentos;
+using Frota360.Application.UseCases.Abastecimentos.Queries.GetConferencia;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbastecimentos;
 using Frota360.Application.DTOs.Exportacao;
 using Frota360.Application.UseCases.Abastecimentos.Queries.ExportarAbastecimentos;
@@ -121,6 +123,42 @@ namespace Frota360.Api.Controllers
                 new GetAbastecimentoAnteriorQuery(veiculoId, odometro, ignorarId));
 
             return Ok(ApiResponse<AbastecimentoAnteriorResponse?>.Ok(anterior));
+        }
+
+        /// <summary>
+        /// Os avisos que o lançamento digitado geraria (RN29), para a pessoa conferir antes de
+        /// salvar. Não bloqueia nada: lista vazia quer dizer que não há o que conferir.
+        /// </summary>
+        /// <param name="veiculoId">Veículo do lançamento.</param>
+        /// <param name="odometro">Odômetro digitado.</param>
+        /// <param name="litros">Litros digitados.</param>
+        /// <param name="data">Data do abastecimento.</param>
+        /// <param name="ignorarId">Id do próprio lançamento, quando a tela está corrigindo um existente.</param>
+        /// <response code="200">Avisos retornados, ou lista vazia</response>
+        [HttpGet("conferencia")]
+        [ProducesResponseType<ApiResponse<IReadOnlyList<string>>>(StatusCodes.Status200OK)]
+        public async Task<IActionResult> GetConferencia([FromQuery] int veiculoId, [FromQuery] int odometro,
+            [FromQuery] decimal litros, [FromQuery] DateTime data, [FromQuery] int? ignorarId)
+        {
+            var avisos = await dispatcher.SendAsync(new GetConferenciaQuery(veiculoId, odometro, litros, data, ignorarId));
+            return Ok(ApiResponse<IReadOnlyList<string>>.Ok(avisos));
+        }
+
+        /// <summary>Marca os avisos do lançamento como conferidos. (Admin, Supervisor) Corrigir o lançamento desfaz a marca.</summary>
+        /// <response code="200">Marcado como conferido</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="404">Abastecimento não encontrado</response>
+        [HttpPost("{id:int}/conferir")]
+        [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> Conferir(int id)
+        {
+            if (!await dispatcher.SendAsync(new ConferirAbastecimentoCommand(id)))
+                return NotFound(ApiResponse<object>.Fail($"Abastecimento {id} não encontrado."));
+
+            return Ok(ApiResponse<object>.Ok(null!, "Abastecimento marcado como conferido."));
         }
 
         /// <summary>Retorna um abastecimento pelo id.</summary>

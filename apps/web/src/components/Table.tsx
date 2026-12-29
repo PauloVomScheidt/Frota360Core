@@ -178,7 +178,8 @@ export function ConfirmDialog({
   variante?: 'perigo' | 'padrao'
   pending: boolean
   erros: string[]
-  onConfirmar: () => void
+  /** Sem ele o diálogo só informa, para quem pode ver mas não agir. */
+  onConfirmar?: () => void
   onCancelar: () => void
 }) {
   const dialogRef = useRef<HTMLDialogElement>(null)
@@ -204,7 +205,7 @@ export function ConfirmDialog({
         <h2 id="dialog-titulo" className="dialog-title">
           {titulo}
         </h2>
-        <p className="dialog-body">{mensagem}</p>
+        <p className="dialog-body whitespace-pre-line">{mensagem}</p>
       </div>
       <ErrorList mensagens={erros} />
       <div className="dialog-actions">
@@ -216,16 +217,18 @@ export function ConfirmDialog({
           disabled={pending}
           autoFocus
         >
-          Cancelar
+          {onConfirmar ? 'Cancelar' : 'Fechar'}
         </button>
-        <button
-          type="button"
-          className={variante === 'perigo' ? 'btn btn-danger' : 'btn btn-primary'}
-          onClick={onConfirmar}
-          disabled={pending}
-        >
-          {pending ? textoPendente : textoConfirmar}
-        </button>
+        {onConfirmar && (
+          <button
+            type="button"
+            className={variante === 'perigo' ? 'btn btn-danger' : 'btn btn-primary'}
+            onClick={onConfirmar}
+            disabled={pending}
+          >
+            {pending ? textoPendente : textoConfirmar}
+          </button>
+        )}
       </div>
     </dialog>
   )

@@ -15,6 +15,12 @@ namespace Frota360.Infrastructure.Repositories
             return log;
         }
 
+        public async Task AddRangeAsync(IReadOnlyCollection<LogAuditoria> logs)
+        {
+            context.LogsAuditoria.AddRange(logs);
+            await context.SaveChangesAsync();
+        }
+
         public async Task<(IReadOnlyList<LogAuditoria> Itens, int Total)> ConsultarAsync(int empresaId, FiltroLogAuditoria filtro)
         {
             var consulta = context.LogsAuditoria.AsNoTracking()

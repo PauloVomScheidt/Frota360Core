@@ -23,15 +23,20 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
 
-            var filtro = FiltroDoUsuario(f, currentUser);
+            var filtro = await FiltroDoUsuarioAsync(f, currentUser, repository);
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 
             LogForamEncontradosAbastecimentosNaPaginaNoTotal(logger, itens.Count, total);
 
+            var avisos = currentUser.EhMotorista() || itens.Count == 0
+                ? []
+                : RegrasDeConsumo.Avaliar(await repository.ListarPontosAsync(
+                    currentUser.EmpresaId, [.. itens.Select(a => a.VeiculoId).Distinct()]));
+
             return new ResultadoPaginado<AbastecimentoResponse>
             {
-                Itens = itens.Select(a => a.ToResponse()),
+                Itens = itens.Select(a => a.ToResponse(avisos.GetValueOrDefault(a.Id))),
                 Pagina = filtro.Pagina,
                 TamanhoPagina = filtro.TamanhoPagina,
                 Total = total
@@ -47,15 +52,27 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimen
         ///
         /// Compartilhado com o handler do resumo para que a listagem e o rodapé nunca divirjam.
         /// </summary>
-        internal static FiltroAbastecimento FiltroDoUsuario(
-            DTOs.Abastecimento.Request.ConsultarAbastecimentosRequest f, ICurrentUserService currentUser)
+        internal static async Task<FiltroAbastecimento> FiltroDoUsuarioAsync(
+            DTOs.Abastecimento.Request.ConsultarAbastecimentosRequest f, ICurrentUserService currentUser,
+            IAbastecimentoRepository repository)
             => new(
                 f.Pagina,
                 f.TamanhoPagina,
                 f.VeiculoId,
                 currentUser.EhMotorista() ? currentUser.UsuarioId : f.MotoristaId,
                 f.De,
-                f.Ate);
+                f.Ate,
+                f.AConferir && !currentUser.EhMotorista()
+                    ? await IdsAConferirAsync(f.VeiculoId, currentUser.EmpresaId, repository)
+                    : null);
+
+        private static async Task<List<int>> IdsAConferirAsync(int? veiculoId, int empresaId, IAbastecimentoRepository repository)
+        {
+            var pontos = await repository.ListarPontosAsync(empresaId, veiculoId is int id ? [id] : null);
+            var avisos = RegrasDeConsumo.Avaliar(pontos);
+
+            return [.. pontos.Where(p => !p.Conferido && avisos.ContainsKey(p.Id)).Select(p => p.Id)];
+        }
 
         private static readonly Action<ILogger, int, int?, int?, DateTime?, DateTime?, Exception?> _logBuscandoAbastecimentos =
             LoggerMessage.Define<int, int?, int?, DateTime?, DateTime?>(LogLevel.Information, default, "Buscando abastecimentos | Página {Pagina} | Veículo {VeiculoId} | Motorista {MotoristaId} | De {De} | Até {Ate}");

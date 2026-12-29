@@ -214,5 +214,37 @@ namespace Frota360.IntegrationTests
             Assert.False(await repositorio.ExisteComVeiculoAsync(c.EmpresaId, c.InativoId));
             Assert.False(await repositorio.ExisteComVeiculoAsync(c.EmpresaId + 1, c.AtivoId));
         }
+
+        [Fact]
+        public async Task Importacao_DeveGravarVeiculoManutencaoEOdometroJuntosOuNada()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var c = await MontarAsync(contexto);
+            contexto.ChangeTracker.Clear();
+            var placa = Unicos.Placa();
+
+            async Task GravarAsync(int tipoDaUltima)
+            {
+                await using var daImportacao = fixture.CriarContexto();
+                var existente = Assert.Single(await new VeiculoRepository(daImportacao).ListarPorIdsAsync(c.EmpresaId, [c.AtivoId]));
+                existente.Quilometragem = 70_000;
+                var novo = new Veiculo { EmpresaId = c.EmpresaId, NomeVeiculo = "Strada", MarcaVeiculo = "Fiat", Placa = placa, DataInclusao = DateTime.Now };
+                var doNovo = Nova(c, 0);
+                doNovo.Veiculo = novo;
+                var doExistente = Nova(c, c.AtivoId);
+                doExistente.TipoManutencaoId = tipoDaUltima;
+                await new ManutencaoRepository(daImportacao).GravarImportacaoAsync([novo], [doNovo, doExistente]);
+            }
+
+            await Assert.ThrowsAnyAsync<Exception>(() => GravarAsync(int.MaxValue));
+            Assert.False(await contexto.Veiculos.AnyAsync(v => v.Placa == placa));
+            Assert.Equal(50_000, (await contexto.Veiculos.AsNoTracking().SingleAsync(v => v.Id == c.AtivoId)).Quilometragem);
+
+            await GravarAsync(c.TipoId);
+            var novoId = (await contexto.Veiculos.AsNoTracking().SingleAsync(v => v.Placa == placa)).Id;
+            var repositorio = new ManutencaoRepository(contexto);
+            Assert.Equal(2, (await repositorio.ListarDosVeiculosAsync(c.EmpresaId, [novoId, c.AtivoId])).Count);
+            Assert.Empty(await repositorio.ListarDosVeiculosAsync(c.EmpresaId + 1_000_000, [novoId]));
+        }
     }
 }

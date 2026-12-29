@@ -52,6 +52,7 @@ namespace Frota360.Infrastructure.Data
                 entity.ToTable("Convite");
                 entity.HasKey(c => c.Id);
                 entity.Property(c => c.Email).HasMaxLength(150).IsRequired();
+                entity.Property(c => c.Nome).HasMaxLength(100);
                 entity.Property(c => c.Role).HasMaxLength(20).IsRequired();
                 entity.Property(c => c.TokenHash).HasMaxLength(100).IsRequired();
                 entity.HasIndex(c => c.TokenHash).IsUnique();

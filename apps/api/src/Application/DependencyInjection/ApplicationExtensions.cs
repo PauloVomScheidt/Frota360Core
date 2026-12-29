@@ -1,6 +1,7 @@
 ﻿using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.Interfaces;
 using Frota360.Application.Services;
+using Frota360.Application.UseCases.Importacoes;
 using Microsoft.Extensions.DependencyInjection;
 using FluentValidation;
 
@@ -23,6 +24,7 @@ namespace Frota360.Application.DependencyInjection
             // Infraestrutura CQRS manual
             services.AddScoped<IDispatcher, Dispatcher>();
             services.AddCqrsHandlers();
+            services.AddScoped<AnalisadorDaImportacao>();
 
             services.AddValidatorsFromAssembly(typeof(ApplicationExtensions).Assembly);
 

@@ -25,6 +25,12 @@ namespace Frota360.Infrastructure.Services
         private const uint FormatoDataId = 14;
 
         public byte[] Gerar<T>(string aba, IReadOnlyList<ColunaPlanilha<T>> colunas, IReadOnlyCollection<T> linhas)
+            => Gerar([(aba, parte => EscreverPlanilha(parte, colunas, linhas))]);
+
+        public byte[] Gerar(IReadOnlyList<AbaDePlanilha> abas)
+            => Gerar([.. abas.Select(a => (a.Nome, (Action<WorksheetPart>)(parte => EscreverPlanilha(parte, a.Colunas, a.Linhas, a.CorDaGuia))))]);
+
+        private static byte[] Gerar(IReadOnlyList<(string Nome, Action<WorksheetPart> Escrever)> abas)
         {
             using var memoria = new MemoryStream();
 
@@ -33,22 +39,28 @@ namespace Frota360.Infrastructure.Services
                 var pasta = documento.AddWorkbookPart();
                 pasta.AddNewPart<WorkbookStylesPart>().Stylesheet = Estilos();
 
-                var planilha = pasta.AddNewPart<WorksheetPart>();
-                EscreverPlanilha(planilha, colunas, linhas);
+                var folhas = new Sheets();
+                foreach (var (nome, escrever) in abas)
+                {
+                    var planilha = pasta.AddNewPart<WorksheetPart>();
+                    escrever(planilha);
+                    folhas.Append(new Sheet { Name = nome, SheetId = (uint)folhas.ChildElements.Count + 1, Id = pasta.GetIdOfPart(planilha) });
+                }
 
-                pasta.Workbook = new Workbook(new Sheets(
-                    new Sheet { Name = aba, SheetId = 1, Id = pasta.GetIdOfPart(planilha) }));
+                pasta.Workbook = new Workbook(folhas);
             }
 
             return memoria.ToArray();
         }
 
         private static void EscreverPlanilha<T>(WorksheetPart parte, IReadOnlyList<ColunaPlanilha<T>> colunas,
-            IReadOnlyCollection<T> linhas)
+            IReadOnlyCollection<T> linhas, string? corDaGuia = null)
         {
             using var escritor = OpenXmlWriter.Create(parte);
 
             escritor.WriteStartElement(new Worksheet());
+            if (corDaGuia is not null)
+                escritor.WriteElement(new SheetProperties(new TabColor { Rgb = corDaGuia }));
             escritor.WriteElement(new SheetViews(new SheetView(
                 new Pane { VerticalSplit = 1, TopLeftCell = "A2", ActivePane = PaneValues.BottomLeft, State = PaneStateValues.Frozen })
             { WorkbookViewId = 0 }));
@@ -57,6 +69,7 @@ namespace Frota360.Infrastructure.Services
                 Min = (uint)i + 1,
                 Max = (uint)i + 1,
                 Width = c.Largura,
+                Style = (uint)c.Formato + 2,
                 CustomWidth = true
             })));
 

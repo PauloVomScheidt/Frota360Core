@@ -24,6 +24,7 @@ Todas as telas têm modo claro e escuro, escolhido no topo da página. No painel
 | `/custos` | Custos | Gestão |
 | `/minhas-rotas` | Minhas rotas | Motorista |
 | `/tipos-manutencao`, `/tipos-despesa`, `/tipos-combustivel`, `/postos` | Catálogos | Admin e Supervisor |
+| `/importar` | Importar planilha | Admin e Supervisor |
 | `/usuarios`, `/convites`, `/auditoria` | Administração | Admin |
 | `/perfil` | Meu cadastro e troca de senha | Todos |
 
@@ -46,6 +47,7 @@ flowchart LR
         D --> DO[Documentos]
         D --> CU[Custos]
         D --> CAT[Catálogos]
+        D --> IMP[Importar planilha — Admin e Supervisor]
         D --> ADM[Usuários · Convites · Auditoria — só Admin]
     end
     subgraph Mot[Motorista]
@@ -85,7 +87,7 @@ A fila das pendentes, da mais urgente para a menos, com o quanto falta calculado
 ![Manutenções](imagens/manutencoes.png)
 
 ### Abastecimentos
-Apontamento fiscal: combustível, posto, litros, R$/l, odômetro e nota fiscal, com quem é o dono do gasto e quem lançou.
+Apontamento fiscal: combustível, posto, litros, R$/l, odômetro e nota fiscal, com quem é o dono do gasto e quem lançou. O lançamento fora do padrão recebe um aviso no formulário e a etiqueta "Confira" na lista, até a gestão marcá-lo como conferido.
 
 ![Abastecimentos](imagens/abastecimentos.png)
 
@@ -93,6 +95,9 @@ Apontamento fiscal: combustível, posto, litros, R$/l, odômetro e nota fiscal, 
 Combustível, manutenção e despesas consolidados, com R$/km e km/l, a evolução por mês e o total por veículo.
 
 ![Custos](imagens/custos.png)
+
+### Importar planilha
+Baixa o modelo, confere o arquivo preenchido e mostra, linha a linha, o que é novo, o que já existe e o que precisa ser corrigido. Só grava quando não há erro.
 
 ### Auditoria
 Trilha somente leitura de tudo o que foi alterado na empresa.

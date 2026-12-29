@@ -29,6 +29,25 @@ namespace Frota360.Tests.UseCases.Veiculos
         }
 
         [Theory]
+        [InlineData(null, true)]
+        [InlineData(1, true)]
+        [InlineData(2_000, true)]
+        [InlineData(0, false)]
+        [InlineData(2_001, false)]
+        public void CapacidadeDoTanque_EhOpcionalELimitada(int? capacidade, bool valida)
+        {
+            var criacao = ComPlaca("ABC1D23");
+            criacao.CapacidadeTanque = capacidade;
+            var edicao = new UpdateVeiculoRequest
+            {
+                NomeVeiculo = "Strada", MarcaVeiculo = "Fiat", Placa = "ABC1D23", CapacidadeTanque = capacidade
+            };
+
+            Assert.Equal(valida, new CreateVeiculoValidator().Validate(criacao).IsValid);
+            Assert.Equal(valida, new UpdateVeiculoValidator().Validate(edicao).IsValid);
+        }
+
+        [Theory]
         [InlineData("ABCD123")]   // quatro letras
         [InlineData("AB1234")]    // duas letras
         [InlineData("ABC-1234")]  // com separador

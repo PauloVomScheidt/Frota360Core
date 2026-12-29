@@ -12,6 +12,7 @@ namespace Frota360.Domain.Common
     /// total do rodapé entregaria ao motorista o volume da frota.
     /// </summary>
     /// <param name="Pagina">Começa em 1.</param>
+    /// <param name="Ids">Restringe a estes lançamentos; vazio não devolve nenhum.</param>
     /// <param name="Ate">Inclusivo: o repositório estende até o fim do dia.</param>
     public sealed record FiltroAbastecimento(
         int Pagina,
@@ -19,5 +20,6 @@ namespace Frota360.Domain.Common
         int? VeiculoId = null,
         int? MotoristaId = null,
         DateTime? De = null,
-        DateTime? Ate = null);
+        DateTime? Ate = null,
+        IReadOnlyCollection<int>? Ids = null);
 }
