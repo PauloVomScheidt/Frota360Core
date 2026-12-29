@@ -97,15 +97,15 @@ O servidor continua sendo a autoridade — os guardas só evitam telas que resul
 
 ### 3.1 `/` — Landing page
 
-Página de apresentação do produto (v5, 22/12/2026). Não consome a API; todos os números são ilustrativos.
+Página de apresentação do produto (v6, 29/12/2026). Não consome a API; todos os números são ilustrativos.
 
 **Usa a linguagem do painel** — mesmos tokens, blocos, cards e pílulas, nos dois modos. A folha própria, [`landing.css`](../apps/web/src/styles/landing.css), escopada em `.lp`, guarda só o que é dela: o hero, a demonstração e o ritmo das seções. Cor, raio e fonte vêm de [`design-system.css`](../apps/web/src/styles/design-system.css).
 
-Seções, na ordem: hero azul com o caminhão → **demonstração interativa** → comparativo com a planilha → **Recursos** → **Como funciona** (3 passos) → **Permissões** (matriz) → **Dúvidas** (`<details>`) → chamada com o formulário → rodapé.
+Seções, na ordem: hero azul com o caminhão → **demonstração interativa** → comparativo com a planilha → **Manutenção** (intervalos, resumo semanal, nota em lote e conclusão) → **Recursos** (6 cards) → **Indicadores** (os cinco da §5.9.2.1, aviso de abastecimento e a lista `EXTRAS`) → **Como funciona** (3 passos) → **Permissões** (matriz) → **Dúvidas** (`<details>`) → chamada com o formulário → rodapé.
 
 - **A demonstração é um slider de quilometragem**: arrastar muda quanto falta, a cor da barra, o aviso e a **posição do veículo na fila**, com o mesmo corte de km do produto (vencendo a até 500 km; o prazo em dias não entra na demonstração). É um `input[type=range]`, então funciona pelo teclado.
 - **Matriz de permissões**: espelha a §7 (Admin, Supervisor, Operador, Motorista). Excluir é de Admin **e** Supervisor — a versão anterior dizia só Admin. "Sim"/"Não" existem em texto para o leitor de tela. ⚠️ Mudou papel na API, confira esta tabela.
-- **Só promete o que existe.** Não há rastreamento por GPS, então nenhum texto fala em saber *onde* o veículo está. Não há bloco de depoimento: só entra com um real e autorizado.
+- **Só promete o que existe.** Não há rastreamento por GPS, então nenhum texto fala em saber *onde* o veículo está, e a dúvida sobre rastreador diz isso ao visitante. Os prazos e limites citados (documento a 30 dias, resumo na segunda-feira, litros acima do tanque) são regras da API: mudou lá, mude aqui. Não há bloco de depoimento: só entra com um real e autorizado.
 - **Animação**: as seções aparecem por `IntersectionObserver` (`useRevelarSecoes`). Quem prefere menos movimento nunca recebe a classe que começa oculta.
 - **Acessibilidade**: toda área rolável passa pelo componente `Rolagem` (`tabIndex=0` + `role="region"` + `aria-label`), sem o que ninguém a alcança só pelo teclado.
 - **Formulário de demonstração**: não existe endpoint público, então o envio monta um `mailto:` preenchido. Como não há como saber se o cliente de e-mail abriu, a confirmação **não afirma que abriu** e oferece WhatsApp e e-mail como saída.
