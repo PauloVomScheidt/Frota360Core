@@ -51,6 +51,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                     .Comparar("Quilometragem", veiculo.Quilometragem, request.Quilometragem)
                     .Comparar("Último motorista", veiculo.UltimoMotorista, request.UltimoMotorista)
                     .Comparar("Data da última viagem", veiculo.DataUltimaViagem, request.DataUltimaViagem)
+                    .Comparar("Capacidade do tanque", veiculo.CapacidadeTanque, request.CapacidadeTanque)
                     .Comparar("Ativo", veiculo.Ativo, request.Ativo)
                     .Construir();
 
@@ -60,6 +61,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.UpdateVeiculo
                 veiculo.Quilometragem = request.Quilometragem;
                 veiculo.UltimoMotorista = request.UltimoMotorista;
                 veiculo.DataUltimaViagem = request.DataUltimaViagem;
+                veiculo.CapacidadeTanque = request.CapacidadeTanque;
                 veiculo.Ativo = request.Ativo;
 
                 var atualizado = await repository.UpdateAsync(veiculo);

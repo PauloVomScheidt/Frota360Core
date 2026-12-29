@@ -13,21 +13,39 @@ namespace Frota360.Application.Services
     {
         public Task RegistrarAsync(string entidade, string acao, int? entidadeId, string descricao,
                                    IEnumerable<AlteracaoCampo>? alteracoes = null)
-            => GravarAsync(new LogAuditoria
+            => GravarAsync(DoUsuarioAtual(new RegistroDeAuditoria(entidade, acao, entidadeId, descricao, alteracoes)));
+
+        public async Task RegistrarVariosAsync(IReadOnlyCollection<RegistroDeAuditoria> registros)
+        {
+            if (registros.Count == 0)
+                return;
+
+            try
             {
-                EmpresaId = currentUser.EmpresaId,
-                UsuarioId = currentUser.UsuarioId,
-                UsuarioNome = currentUser.Nome,
-                UsuarioEmail = currentUser.Email,
-                UsuarioRole = currentUser.Role,
-                Entidade = entidade,
-                Acao = acao,
-                EntidadeId = entidadeId,
-                Descricao = descricao,
-                Alteracoes = Serializar(alteracoes),
-                DataHora = DateTime.Now,
-                IpOrigem = currentUser.IpOrigem
-            });
+                await repository.AddRangeAsync([.. registros.Select(DoUsuarioAtual)]);
+            }
+            catch (Exception ex)
+            {
+                var primeiro = registros.First();
+                LogFalhaAoRegistrarAuditoriaDeEm(logger, ex, primeiro.Acao, primeiro.Entidade, primeiro.EntidadeId);
+            }
+        }
+
+        private LogAuditoria DoUsuarioAtual(RegistroDeAuditoria registro) => new()
+        {
+            EmpresaId = currentUser.EmpresaId,
+            UsuarioId = currentUser.UsuarioId,
+            UsuarioNome = currentUser.Nome,
+            UsuarioEmail = currentUser.Email,
+            UsuarioRole = currentUser.Role,
+            Entidade = registro.Entidade,
+            Acao = registro.Acao,
+            EntidadeId = registro.EntidadeId,
+            Descricao = registro.Descricao,
+            Alteracoes = Serializar(registro.Alteracoes),
+            DataHora = DateTime.Now,
+            IpOrigem = currentUser.IpOrigem
+        };
 
         public Task RegistrarComoAsync(int empresaId, Usuario ator, string entidade, string acao,
                                        int? entidadeId, string descricao,

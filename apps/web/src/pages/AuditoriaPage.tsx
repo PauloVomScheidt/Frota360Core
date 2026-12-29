@@ -45,6 +45,7 @@ const ROTULO_ACAO: Record<AcaoAuditoria, string> = {
   Cancelou: 'Cancelou',
   Aceitou: 'Aceitou',
   Calculou: 'Calculou rota',
+  Conferiu: 'Conferiu',
 }
 
 /**
@@ -57,7 +58,7 @@ function classeDaAcao(acao: AcaoAuditoria): string {
   if (acao === 'Excluiu' || acao === 'Desativou') return 'tag tag-danger'
   if (acao === 'AlterouPermissao' || acao === 'Cancelou') return 'tag tag-warning'
   if (acao === 'Criou') return 'tag tag-accent'
-  if (acao === 'Concluiu' || acao === 'Encerrou' || acao === 'Ativou' || acao === 'Aceitou')
+  if (acao === 'Concluiu' || acao === 'Encerrou' || acao === 'Ativou' || acao === 'Aceitou' || acao === 'Conferiu')
     return 'tag tag-success'
   return 'tag tag-neutral'
 }

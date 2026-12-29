@@ -255,6 +255,13 @@ export const PinIcon = (p: IconProps) => (
   </Icon>
 )
 
+export const PlanilhaIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <rect x={4} y={3} width={16} height={18} rx={2} />
+    <path d="M4 9h16M4 15h16M10 9v12" />
+  </Icon>
+)
+
 export const MotoristaIcon = (p: IconProps) => (
   <Icon {...p}>
     <circle cx={12} cy={8} r={4} />

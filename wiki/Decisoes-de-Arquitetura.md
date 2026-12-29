@@ -22,6 +22,7 @@ Os ADRs foram escritos retroativamente em 13/11/2026, a partir do raciocínio re
 | [ADR-014](ADR-014-Backup-do-PostgreSQL-no-S3) | Backup do PostgreSQL no S3 a cada 6 horas, com a instância só gravando | 23/12/2026 | Aceita |
 | [ADR-015](ADR-015-Exportacao-em-Excel-no-servidor) | Planilhas geradas no servidor com Open XML SDK, com teto de linhas | 23/12/2026 | Aceita |
 | [ADR-016](ADR-016-Resumo-semanal-por-email) | Resumo semanal por e-mail, agendado dentro da própria API e reservado no banco antes do envio | 23/12/2026 | Aceita |
+| [ADR-017](ADR-017-Importacao-por-planilha) | Importação por planilha: conferir antes, gravar tudo ou nada e ler o arquivo como hostil | 29/12/2026 | Aceita |
 
 "2026" sem dia indica decisão cujo commit de origem foi absorvido por um merge squash, e por isso não tem data precisa.
 

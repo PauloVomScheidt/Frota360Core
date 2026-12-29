@@ -58,6 +58,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
                     .Comparar("Frentista", abastecimento.Frentista, frentista)
                     .Comparar("Data", abastecimento.DataAbastecimento, request.DataAbastecimento)
                     .Comparar("Observação", abastecimento.Observacao, request.Observacao)
+                    .Comparar("Conferido em", abastecimento.ConferidoEm, null)
                     .Construir();
 
                 // Veículo, motorista e rota ficam de fora do PUT: trocar qualquer um reescreveria
@@ -72,6 +73,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecime
                 abastecimento.Frentista = frentista;
                 abastecimento.DataAbastecimento = request.DataAbastecimento;
                 abastecimento.Observacao = request.Observacao;
+                abastecimento.ConferidoEm = null;
 
                 await repository.UpdateAsync(abastecimento);
 

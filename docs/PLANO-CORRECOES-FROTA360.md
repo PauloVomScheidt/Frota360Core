@@ -6,7 +6,7 @@
 | Parte | O que é | Itens | Detalhe |
 |---|---|---|---|
 | 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | ✅ Feitos em 23/12/2026; falta o merge |
-| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-07 feitas em 23/12/2026; as demais, detalhar antes de codar |
+| 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-07 feitas em 23/12/2026 e MEL-08 e MEL-09 em 29/12/2026; as demais, detalhar antes de codar |
 | 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | Descrição breve; detalhar antes de codar |
 
 **Marcar como feito:** depois que uma melhoria, um diferencial ou um indicador for feito e testado, marque-o como ✅ Feito neste documento: na tabela da parte e no título do item, com a data.
@@ -269,8 +269,8 @@ Da mais fácil para a mais difícil. O tamanho é uma estimativa relativa, não 
 | MEL-05 | Alertas por e-mail | M | Sim | ✅ Feito |
 | MEL-06 | Documentos e CNH | M | Sim | ✅ Feito |
 | MEL-07 | Multa com motorista identificado | M | Sim | ✅ Feito |
-| MEL-08 | Detector de abastecimento estranho | M | | |
-| MEL-09 | Importar planilha | M | | |
+| MEL-08 | Detector de abastecimento estranho | M | | ✅ Feito |
+| MEL-09 | Importar planilha | M | | ✅ Feito |
 | MEL-10 | Checklist de saída por QR Code | M/G | | |
 | MEL-11 | Foto da nota preenche o abastecimento | G | | |
 | MEL-12 | Reserva de veículos | G | | |
@@ -361,6 +361,8 @@ A gestão informa veículo, data e hora da multa, e o sistema mostra quem estava
 
 ### MEL-08: detector de abastecimento estranho
 
+> ✅ **Feito em 29/12/2026** e testado. Falta o commit e o merge. É a RN29: o sistema avisa, mas não bloqueia. Todos veem o aviso ao lançar; na lista, só a gestão, e Admin e Supervisor marcam como conferido. O aviso de litros acima do tanque só aparece depois de cadastrar a capacidade em cada veículo. O de consumo precisa de histórico e pode aparecer à toa quando o tanque não é enchido.
+
 Avisa quando o consumo foge do padrão do veículo, os litros passam do tanque ou o odômetro dá um salto. Ajuda a achar erro de digitação e desvio de combustível.
 
 - **Já existe:** litros, preço, odômetro e cálculo de km/l.
@@ -368,6 +370,8 @@ Avisa quando o consumo foge do padrão do veículo, os litros passam do tanque o
 - **Cuidado:** o texto deve dizer "confira", nunca acusar o motorista.
 
 ### MEL-09: importar planilha
+
+> ✅ **Feito em 29/12/2026** e testado. Falta o commit e o merge. É a RN30: baixar o modelo, conferir e importar, em `/importar`. Uma linha com erro barra a planilha inteira, e o que já existe é ignorado. Motoristas entram por convite, só pelo Admin, até 50 por vez. Arquivos maliciosos são recusados; as proteções estão no ADR-017.
 
 Carrega veículos, motoristas e manutenções de um Excel, mostrando os erros antes de gravar. A landing já promete essa importação na implantação.
 

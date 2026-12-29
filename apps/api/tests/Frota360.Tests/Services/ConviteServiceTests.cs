@@ -445,5 +445,18 @@ namespace Frota360.Tests.Services
                 EntidadesAuditadas.Convite, AcoesAuditoria.Criou, 5,
                 Arg.Any<string>(), Arg.Any<IEnumerable<AlteracaoCampo>>());
         }
+
+        [Fact]
+        public async Task Criar_ComEmailRecusado_NaoDeveDeixarConvitePendente()
+        {
+            _tokenService.GerarRefreshToken().Returns("token");
+            _emailService.EnviarAsync(default!, default!, default!).ReturnsForAnyArgs(Task.FromException(new EmailRecusadoException()));
+
+            await Assert.ThrowsAsync<EmailRecusadoException>(() =>
+                CriarServico().CriarParaEmpresaAsync(1, 10, "ana@email.com", "Motorista", "Ana"));
+
+            await _conviteRepository.Received(1).DeleteAsync(Arg.Is<Convite>(c => c.Email == "ana@email.com" && c.Nome == "Ana"));
+            Assert.Empty(_auditoria.ReceivedCalls());
+        }
     }
 }

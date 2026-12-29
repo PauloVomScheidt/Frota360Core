@@ -21,7 +21,7 @@ import { formatDate, formatKm } from '../lib/format'
 
 const mutedText = 'var(--color-text-muted)'
 
-const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', quilometragem: '' }
+const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', quilometragem: '', capacidadeTanque: '' }
 
 type FiltroDeSituacao = 'ativos' | 'emRota' | 'disponiveis' | 'inativos'
 
@@ -57,6 +57,8 @@ export function VeiculosPage() {
     onSuccess: () => {
       fecharForm()
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      // A capacidade do tanque muda os avisos de cada abastecimento.
+      queryClient.invalidateQueries({ queryKey: ['abastecimentos'] })
       // O odômetro editado muda `atrasada` e `kmRestantes` das manutenções do veículo.
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
       queryClient.invalidateQueries({ queryKey: ['documentos'] })
@@ -79,6 +81,7 @@ export function VeiculosPage() {
         quilometragem: v.quilometragem,
         ultimoMotorista: v.ultimoMotorista ?? null,
         dataUltimaViagem: v.dataUltimaViagem ?? null,
+        capacidadeTanque: v.capacidadeTanque ?? null,
         ativo: !v.ativo,
       }),
     onSuccess: () => {
@@ -119,6 +122,7 @@ export function VeiculosPage() {
         // motorista e a última viagem (preenchidos pelas rotas) seriam apagados.
         ultimoMotorista: editando?.ultimoMotorista ?? null,
         dataUltimaViagem: editando?.dataUltimaViagem ?? null,
+        capacidadeTanque: form.capacidadeTanque === '' ? null : Number(form.capacidadeTanque),
       },
     })
   }
@@ -137,6 +141,7 @@ export function VeiculosPage() {
       marcaVeiculo: veiculo.marcaVeiculo,
       placa: veiculo.placa,
       quilometragem: String(veiculo.quilometragem),
+      capacidadeTanque: veiculo.capacidadeTanque ? String(veiculo.capacidadeTanque) : '',
     })
     setErros([])
     setAberto(true)
@@ -234,7 +239,7 @@ export function VeiculosPage() {
             </div>
           </SecaoCampos>
 
-          <SecaoCampos titulo="Odômetro">
+          <SecaoCampos titulo="Odômetro e tanque">
             <div className="field">
               <label htmlFor="quilometragem">Quilometragem</label>
               <input
@@ -247,6 +252,24 @@ export function VeiculosPage() {
                 onChange={(e) => setForm({ ...form, quilometragem: e.target.value })}
               />
             </div>
+            <div className="field">
+              <label htmlFor="capacidadeTanque">Capacidade do tanque (L)</label>
+              <input
+                id="capacidadeTanque"
+                className="input"
+                type="number"
+                min={1}
+                max={2000}
+                step={1}
+                placeholder="Opcional"
+                value={form.capacidadeTanque}
+                onChange={(e) => setForm({ ...form, capacidadeTanque: e.target.value })}
+              />
+            </div>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
+              Com a capacidade informada, o sistema avisa quando um abastecimento passa do tanque. Some os tanques,
+              se houver mais de um.
+            </p>
             <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
               A quilometragem também avança sozinha pelos lançamentos de rota, manutenção e
               abastecimento — nenhum deles a faz retroceder.

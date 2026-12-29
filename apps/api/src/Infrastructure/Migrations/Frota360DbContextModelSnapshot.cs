@@ -30,6 +30,9 @@ namespace Frota360.Infrastructure.Migrations
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
 
+                    b.Property<DateTime?>("ConferidoEm")
+                        .HasColumnType("timestamp without time zone");
+
                     b.Property<DateTime>("DataAbastecimento")
                         .HasColumnType("timestamp without time zone");
 
@@ -134,6 +137,10 @@ namespace Frota360.Infrastructure.Migrations
 
                     b.Property<DateTime>("ExpiraEm")
                         .HasColumnType("timestamp without time zone");
+
+                    b.Property<string>("Nome")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
 
                     b.Property<string>("Role")
                         .IsRequired()
@@ -814,6 +821,9 @@ namespace Frota360.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("boolean")
                         .HasDefaultValue(true);
+
+                    b.Property<int?>("CapacidadeTanque")
+                        .HasColumnType("integer");
 
                     b.Property<DateTime>("DataInclusao")
                         .ValueGeneratedOnAdd()

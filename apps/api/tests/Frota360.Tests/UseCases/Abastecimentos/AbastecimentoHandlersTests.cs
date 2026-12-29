@@ -1,12 +1,14 @@
 using Frota360.Application.Common;
 using Frota360.Application.DTOs.Abastecimento.Request;
 using Frota360.Application.Interfaces;
+using Frota360.Application.UseCases.Abastecimentos.Commands.ConferirAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.CreateAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.DeleteAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Commands.UpdateAbastecimento;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoAnterior;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAbastecimentoById;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetAllAbastecimentos;
+using Frota360.Application.UseCases.Abastecimentos.Queries.GetConferencia;
 using Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbastecimentos;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
@@ -139,6 +141,116 @@ namespace Frota360.Tests.UseCases.Abastecimentos
 
             Assert.Contains("inativo", erro.Message);
             await _repository.DidNotReceive().AddAsync(Arg.Any<Abastecimento>());
+        }
+
+        private static PontoDeAbastecimento Ponto(int id, decimal litros = 50m, bool conferido = false, int odometro = 60_000)
+            => new(id, 1, new DateTime(2026, 8, 20).AddDays(id), odometro + id * 500, litros, 55, conferido);
+
+        private void ComPontos(params PontoDeAbastecimento[] pontos)
+            => _repository.ListarPontosAsync(1, Arg.Any<IReadOnlyCollection<int>?>()).Returns(pontos);
+
+        [Fact]
+        public async Task GetAll_ComoGestao_DeveTrazerOsAvisosDaLinha()
+        {
+            _repository.ConsultarAsync(1, Arg.Any<FiltroAbastecimento>())
+                .Returns((new[] { NovoAbastecimento(1), NovoAbastecimento(2) }, 2));
+            ComPontos(Ponto(1), Ponto(2, litros: 90m));
+
+            var itens = (await CriarGetAllHandler().HandleAsync(new GetAllAbastecimentosQuery(Consulta()))).Itens.ToList();
+
+            Assert.Empty(itens[0].Avisos);
+            Assert.Contains("tanque", Assert.Single(itens[1].Avisos));
+        }
+
+        [Fact]
+        public async Task GetAll_ComoMotorista_NaoDeveTrazerAvisosNemAceitarOFiltro()
+        {
+            ComoMotorista(7);
+            _repository.ConsultarAsync(1, Arg.Any<FiltroAbastecimento>()).Returns((new[] { NovoAbastecimento(2) }, 1));
+            var consulta = Consulta();
+            consulta.AConferir = true;
+
+            var pagina = await CriarGetAllHandler().HandleAsync(new GetAllAbastecimentosQuery(consulta));
+
+            Assert.Empty(pagina.Itens.Single().Avisos);
+            await _repository.Received(1).ConsultarAsync(1, Arg.Is<FiltroAbastecimento>(f => f.Ids == null && f.MotoristaId == 7));
+            await _repository.DidNotReceive().ListarPontosAsync(Arg.Any<int>(), Arg.Any<IReadOnlyCollection<int>?>());
+        }
+
+        [Fact]
+        public async Task GetAll_AConferir_DeveRestringirAosAvisosNaoConferidos()
+        {
+            ConsultaVazia();
+            ComPontos(Ponto(1), Ponto(2, litros: 90m), Ponto(3, litros: 90m, conferido: true));
+            var consulta = Consulta();
+            consulta.AConferir = true;
+
+            await CriarGetAllHandler().HandleAsync(new GetAllAbastecimentosQuery(consulta));
+
+            await _repository.Received(1).ConsultarAsync(1,
+                Arg.Is<FiltroAbastecimento>(f => f.Ids != null && f.Ids.SequenceEqual(new[] { 2 })));
+        }
+
+        private GetConferenciaHandler CriarConferenciaHandler() =>
+            new(_repository, _veiculoRepository, _currentUser, NullLogger<GetConferenciaHandler>.Instance);
+
+        [Fact]
+        public async Task Conferencia_DeveAvaliarORascunhoContraOHistoricoSemOProprioLancamento()
+        {
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+            ComPontos(Ponto(1), Ponto(2));
+            var correcao = new GetConferenciaQuery(1, 60_800, 40m, new DateTime(2026, 8, 25));
+
+            Assert.Contains("61.000 km", Assert.Single(await CriarConferenciaHandler().HandleAsync(correcao)));
+            Assert.Empty(await CriarConferenciaHandler().HandleAsync(correcao with { IgnorarId = 2 }));
+        }
+
+        [Fact]
+        public async Task Conferencia_DeVeiculoDeOutraEmpresaOuIncompleta_NaoDeveAvisarNemConsultar()
+        {
+            Assert.Empty(await CriarConferenciaHandler().HandleAsync(new GetConferenciaQuery(99, 60_000, 40m, DateTime.Today)));
+
+            _veiculoRepository.GetByIdAsync(1, 1).Returns(NovoVeiculo());
+            Assert.Empty(await CriarConferenciaHandler().HandleAsync(new GetConferenciaQuery(1, 60_000, 0m, DateTime.Today)));
+
+            await _repository.DidNotReceive().ListarPontosAsync(Arg.Any<int>(), Arg.Any<IReadOnlyCollection<int>?>());
+        }
+
+        private ConferirAbastecimentoHandler CriarConferirHandler() =>
+            new(_repository, _currentUser, _auditoria, NullLogger<ConferirAbastecimentoHandler>.Instance);
+
+        [Fact]
+        public async Task Conferir_DeveMarcarEAuditarUmaVezSo()
+        {
+            var abastecimento = NovoAbastecimento(1);
+            _repository.GetByIdAsync(1, 1).Returns(abastecimento);
+
+            Assert.True(await CriarConferirHandler().HandleAsync(new ConferirAbastecimentoCommand(1)));
+            Assert.True(await CriarConferirHandler().HandleAsync(new ConferirAbastecimentoCommand(1)));
+
+            Assert.NotNull(abastecimento.ConferidoEm);
+            await _repository.Received(1).UpdateAsync(abastecimento);
+            await _auditoria.Received(1).RegistrarAsync(EntidadesAuditadas.Abastecimento, AcoesAuditoria.Conferiu, 1, Arg.Any<string>());
+        }
+
+        [Fact]
+        public async Task Conferir_DeOutraEmpresa_DeveRetornarFalse()
+        {
+            Assert.False(await CriarConferirHandler().HandleAsync(new ConferirAbastecimentoCommand(99)));
+            await _repository.DidNotReceive().UpdateAsync(Arg.Any<Abastecimento>());
+        }
+
+        [Fact]
+        public async Task Update_DeveDesfazerAConferencia()
+        {
+            PrepararUpdate();
+            var abastecimento = NovoAbastecimento(1);
+            abastecimento.ConferidoEm = new DateTime(2026, 8, 29);
+            _repository.GetByIdAsync(1, 1).Returns(abastecimento);
+
+            await CriarUpdateHandler().HandleAsync(new UpdateAbastecimentoCommand(1, CorpoDeCorrecao(litros: 40m)));
+
+            Assert.Null(abastecimento.ConferidoEm);
         }
 
         private GetAllAbastecimentosHandler CriarGetAllHandler() =>

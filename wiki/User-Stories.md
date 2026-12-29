@@ -144,6 +144,16 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 
 *Cobre:* RF20, RF26, RF28, RN08, RN17.
 
+### US20 — Trazer a frota de uma planilha
+**Como** Supervisor, **quero** importar os veículos e as manutenções que já controlo no Excel **para** começar a usar o sistema sem digitar tudo de novo.
+
+* Baixo um modelo com as colunas e as instruções.
+* Vejo o que está errado, linha a linha, antes de qualquer gravação.
+* Nada é gravado enquanto houver erro, e importar de novo não duplica.
+* O Admin pode convidar os motoristas pela mesma planilha.
+
+*Cobre:* RF41, RN23, RN30.
+
 ---
 
 ## Gestão (Admin, Supervisor, Operador)
@@ -209,9 +219,10 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 * Informo combustível, posto, litros, preço por litro, odômetro e nota fiscal; o total é calculado sozinho.
 * Com rota aberta, só consigo lançar no veículo dessa rota, e o lançamento fica vinculado a ela.
 * Vejo a estimativa de km/l enquanto preencho.
+* Sou avisado, sem ser impedido de salvar, quando os litros ou o odômetro parecem errados.
 * Vejo só os abastecimentos lançados para mim, inclusive os que a gestão lançou no meu nome.
 
-*Cobre:* RF25, RF27, RN11, RN13, RN16.
+*Cobre:* RF25, RF27, RF40, RN11, RN13, RN16, RN29.
 
 ### US18 — Conferir o veículo antes de sair
 **Como** motorista, **quero** consultar os veículos e as manutenções **para** saber se o caminhão está em dia.

@@ -7,7 +7,7 @@
 * **Sem cadastro aberto.** A conta nasce de um convite do Admin, válido por 7 dias e de uso único.
 * **Revogação** do refresh token no logout, na redefinição de senha, na troca de papel e na desativação.
 * **Recuperação de senha neutra**: a resposta é a mesma exista ou não o e-mail.
-* **Rate limit por IP**: 10 requisições por minuto nas rotas de autenticação e convite, 30 na renovação de sessão e 200 no geral. O limite de um IP não afeta os outros.
+* **Rate limit por IP**: 10 requisições por minuto nas rotas de autenticação e convite, 30 na renovação de sessão, 10 na importação de planilha e 200 no geral. O limite de um IP não afeta os outros.
 
 ## Autorização
 
@@ -33,6 +33,23 @@
 | A09 Logging Failures | Serilog estruturado; auditoria de toda escrita com autor e IP; métricas, traces e logs por OpenTelemetry ([Monitoramento](Monitoramento)) |
 | A10 SSRF | A API só chama hosts fixos (Google, Resend); o cálculo de trajeto recebe apenas coordenadas numéricas validadas |
 
+## Importação de planilha
+
+O arquivo enviado é tratado como hostil, mesmo vindo de um usuário autenticado ([ADR-017](ADR-017-Importacao-por-planilha)).
+
+| Risco | Proteção |
+| :---- | :---- |
+| Arquivo gigante ou bomba de compactação | 2 MB no envio e 10 MB descompactados, contados durante a leitura |
+| XML que lê arquivos do servidor (XXE) ou se expande | DTD proibido e nenhuma referência externa resolvida |
+| XML aninhado para derrubar o processo | Leitura em fluxo, sem montar a árvore |
+| Macro, fórmula ou arquivo disfarçado de planilha | Recusados; o conteúdo é conferido, não só a extensão |
+| Texto malicioso nas células | Passa pelas validações do cadastro e é exibido sempre como texto |
+| Envio disparado por outro site | O corpo é JSON; formulário comum é recusado |
+| Acesso a dados de outra empresa | A empresa vem da sessão, nunca do arquivo |
+| Abuso por repetição | 10 envios por minuto por IP, 1.000 linhas por aba e 50 convites por planilha |
+
+O arquivo é lido em memória e descartado. O que foi criado fica na auditoria, com autor e IP.
+
 ## Dados em trânsito e infraestrutura
 
 * HTTPS obrigatório: o Caddy termina o TLS com certificado automático do Let's Encrypt.
@@ -48,7 +65,7 @@
 | Onde | Dados |
 | :---- | :---- |
 | Usuários (gestão e motoristas) | Nome, e-mail, senha (hash), papel, CPF (opcional), data de nascimento (opcional) |
-| Convites | E-mail do convidado |
+| Convites | E-mail do convidado e nome, quando vem de planilha |
 | Auditoria | Nome, e-mail, papel e IP de quem executou a ação |
 | Rotas | Endereços e coordenadas de partida e chegada, com data e hora, ligados ao motorista |
 | Documentos | Validade da CNH do motorista e de outros documentos dele, sem número nem categoria |

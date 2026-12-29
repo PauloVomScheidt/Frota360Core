@@ -18,6 +18,7 @@ function paramsDoFiltro(filtro: AbastecimentoFiltro) {
     motoristaId: filtro.motoristaId,
     de: filtro.de,
     ate: filtro.ate,
+    aConferir: filtro.aConferir || undefined,
   }
 }
 
@@ -62,6 +63,23 @@ export const abastecimentosApi = {
       params: { veiculoId, odometro, ignorarId },
     })
     return unwrap(data)
+  },
+
+  /** Os avisos que o lançamento digitado geraria (RN29). Não bloqueia: lista vazia é "nada a conferir". */
+  async conferencia(params: {
+    veiculoId: number
+    odometro: number
+    litros: number
+    data: string
+    ignorarId?: number
+  }): Promise<string[]> {
+    const { data } = await http.get<ApiResponse<string[]>>('/abastecimento/conferencia', { params })
+    return unwrap(data)
+  },
+
+  /** Admin e Supervisor. */
+  async conferir(id: number): Promise<void> {
+    await http.post(`/abastecimento/${id}/conferir`)
   },
 
   async getById(id: number): Promise<AbastecimentoResponse> {

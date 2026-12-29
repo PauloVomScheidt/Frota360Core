@@ -51,6 +51,13 @@ namespace Frota360.Infrastructure.Repositories
                 .OrderByDescending(a => a.Odometro)
                 .FirstOrDefaultAsync();
 
+        public async Task<IReadOnlyList<PontoDeAbastecimento>> ListarPontosAsync(int empresaId, IReadOnlyCollection<int>? veiculoIds = null)
+            => await context.Abastecimentos.AsNoTracking()
+                .Where(a => a.EmpresaId == empresaId && (veiculoIds == null || veiculoIds.Contains(a.VeiculoId)))
+                .Select(a => new PontoDeAbastecimento(a.Id, a.VeiculoId, a.DataAbastecimento, a.Odometro, a.Litros,
+                    a.Veiculo!.CapacidadeTanque, a.ConferidoEm != null))
+                .ToListAsync();
+
         /// <summary>
         /// O `Where` compartilhado pela página e pelo resumo. Os dois <b>precisam</b> enxergar
         /// exatamente o mesmo recorte: se divergirem, o rodapé passa a somar um conjunto que a
@@ -66,6 +73,9 @@ namespace Frota360.Infrastructure.Repositories
 
             if (filtro.MotoristaId is not null)
                 consulta = consulta.Where(a => a.MotoristaId == filtro.MotoristaId);
+
+            if (filtro.Ids is not null)
+                consulta = consulta.Where(a => filtro.Ids.Contains(a.Id));
 
             if (filtro.De is not null)
             {

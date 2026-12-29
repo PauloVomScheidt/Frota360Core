@@ -27,7 +27,7 @@ namespace Frota360.Application.Services
         public Task<ConviteCriadoResponse> CriarAsync(CriarConviteRequest request)
             => CriarParaEmpresaAsync(currentUser.EmpresaId, currentUser.UsuarioId, request.Email, request.Role);
 
-        public async Task<ConviteCriadoResponse> CriarParaEmpresaAsync(int empresaId, int? criadoPorUsuarioId, string email, string role)
+        public async Task<ConviteCriadoResponse> CriarParaEmpresaAsync(int empresaId, int? criadoPorUsuarioId, string email, string role, string? nome = null)
         {
             // Único ponto em que um e-mail entra no sistema: o convite. O Usuario nasce em
             // AceitarAsync copiando convite.Email, então normalizar aqui cobre os dois.
@@ -46,6 +46,7 @@ namespace Frota360.Application.Services
             {
                 EmpresaId = empresaId,
                 Email = email,
+                Nome = nome,
                 Role = role,
                 TokenHash = TokenHelper.Hash(token),
                 ExpiraEm = DateTime.Now.Add(ValidadeConvite),
@@ -55,7 +56,16 @@ namespace Frota360.Application.Services
 
             var link = MontarLink(token);
 
-            await emailService.EnviarAsync(email, "Convite para o Frota360", CorpoDoConvite(role, link));
+            try
+            {
+                await emailService.EnviarAsync(email, "Convite para o Frota360", CorpoDoConvite(role, link));
+            }
+            catch
+            {
+                // Sem o e-mail ninguém recebe o link: o convite ficaria "Pendente" para uma pessoa que nunca foi avisada.
+                await conviteRepository.DeleteAsync(convite);
+                throw;
+            }
 
             LogConviteCriadoParaComoNaEmpresa(logger, email, role, empresaId);
 
@@ -69,6 +79,7 @@ namespace Frota360.Application.Services
             {
                 Id = convite.Id,
                 Email = convite.Email,
+                Nome = convite.Nome,
                 Role = convite.Role,
                 ExpiraEm = convite.ExpiraEm,
                 DataInclusao = convite.DataInclusao,
@@ -91,6 +102,7 @@ namespace Frota360.Application.Services
             {
                 NomeEmpresa = (await empresaRepository.GetByIdAsync(convite.EmpresaId))?.Nome ?? string.Empty,
                 Email = convite.Email,
+                Nome = convite.Nome,
                 Role = convite.Role,
                 ExpiraEm = convite.ExpiraEm
             };
@@ -163,6 +175,7 @@ namespace Frota360.Application.Services
             {
                 Id = c.Id,
                 Email = c.Email,
+                Nome = c.Nome,
                 Role = c.Role,
                 ExpiraEm = c.ExpiraEm,
                 UtilizadoEm = c.UtilizadoEm,

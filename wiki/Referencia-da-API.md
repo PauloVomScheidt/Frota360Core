@@ -31,6 +31,7 @@ Toda resposta, de sucesso ou de erro, usa o mesmo formato:
 | 401 | Sem sessão ou sessão expirada | Mensagem fixa; o front tenta renovar a sessão uma vez |
 | 403 | Papel sem permissão para a ação | Mensagem fixa |
 | 404 | Registro inexistente — **ou de outra empresa, ou de outro motorista** | `"Veículo 99 não encontrado."` |
+| 413 | Arquivo grande demais | `"O arquivo enviado é grande demais."` |
 | 422 | Regra de negócio violada | Texto para o usuário final, exibido literalmente: `"Já existe um veículo com a placa ABC1D23 nesta empresa."` |
 | 429 | Limite de requisições por IP excedido | `"Muitas requisições. Tente novamente em instantes."` |
 | 500 | Erro inesperado | Mensagem genérica; o detalhe fica só no log |
@@ -103,6 +104,9 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | :---- | :---- | :---- |
 | GET · POST · PUT | `/abastecimento`, `/abastecimento/{id}` | Todos (o motorista só o dele; o valor é calculado pelo servidor) |
 | GET | `/abastecimento/resumo`, `/abastecimento/anterior` | Todos (mesmo recorte) |
+| GET | `/abastecimento/conferencia?veiculoId=&odometro=&litros=&data=` | Todos — avisos do que está sendo digitado |
+| GET | `/abastecimento?aConferir=true` | Gestão — só os que têm aviso e não foram conferidos |
+| POST | `/abastecimento/{id}/conferir` | Admin, Supervisor |
 | GET | `/tipocombustivel`, `/posto` | Todos (o motorista precisa para lançar) |
 | POST · PUT | `/tipocombustivel`, `/posto` | Admin, Supervisor |
 | GET · POST · PUT | `/despesa`, `/despesa/{id}`, `/despesa/resumo` | Gestão |
@@ -111,6 +115,14 @@ As demais listas (veículos, motoristas, usuários, convites, catálogos) vêm i
 | GET | `/custo?veiculoId=&motoristaId=&origem=&de=&ate=` | Gestão |
 | GET | `/custo/resumo` | Gestão — totais por origem, por veículo (R$/km, km/l) e por mês |
 | GET | `/custo/exportar`, `/abastecimento/exportar`, `/despesa/exportar` | Gestão — planilha `.xlsx` com os filtros da listagem, sem paginação. Acima de 10.000 linhas, 422 |
+
+### Importação
+
+| Método | Rota | Acesso |
+| :---- | :---- | :---- |
+| GET | `/importacao/modelo` | Admin, Supervisor — modelo `.xlsx` |
+| POST | `/importacao/conferir` | Admin, Supervisor — `{ "arquivo": "<base64>" }`; devolve a situação de cada linha, sem gravar. 10 req/min por IP |
+| POST | `/importacao` | Admin, Supervisor — o mesmo corpo; grava tudo ou nada. Motoristas só são convidados pelo Admin |
 
 ### Exclusão, auditoria e saúde
 

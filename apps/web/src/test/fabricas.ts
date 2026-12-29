@@ -112,6 +112,7 @@ export function fabricarVeiculo(sobrescrita: Partial<VeiculoResponse> = {}): Vei
     quilometragem: 50_000,
     ultimoMotorista: null,
     dataUltimaViagem: null,
+    capacidadeTanque: null,
     emRota: false,
     ativo: true,
     dataInclusao: DATA_INCLUSAO,
@@ -204,6 +205,8 @@ export function fabricarAbastecimento(
     dataAbastecimento: '2026-11-10T09:00:00',
     observacao: null,
     dataInclusao: DATA_INCLUSAO,
+    avisos: [],
+    conferidoEm: null,
     ...sobrescrita,
   }
 }

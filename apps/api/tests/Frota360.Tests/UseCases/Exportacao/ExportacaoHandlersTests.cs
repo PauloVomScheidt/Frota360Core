@@ -24,6 +24,8 @@ namespace Frota360.Tests.UseCases.Exportacao
         /// <summary>Guarda a planilha como texto: o .xlsx de verdade é testado com o gerador.</summary>
         private sealed class GeradorFalso : IGeradorDePlanilha
         {
+            public byte[] Gerar(IReadOnlyList<AbaDePlanilha> abas) => throw new NotSupportedException();
+
             public string[] Titulos { get; private set; } = [];
             public List<object?[]> Linhas { get; } = [];
 

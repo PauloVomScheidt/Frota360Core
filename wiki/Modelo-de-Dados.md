@@ -57,6 +57,7 @@ erDiagram
         int Id PK
         int EmpresaId FK
         string Email
+        string Nome "opcional"
         string Role
         string TokenHash "único"
         datetime ExpiraEm
@@ -69,6 +70,7 @@ erDiagram
         string MarcaVeiculo
         string Placa "única por empresa"
         int Quilometragem "odômetro, só avança"
+        int CapacidadeTanque "litros, opcional"
         string UltimoMotorista
         datetime DataUltimaViagem
         bool Ativo
@@ -127,6 +129,7 @@ erDiagram
         string NotaFiscal
         string Frentista
         date DataAbastecimento
+        datetime ConferidoEm "opcional"
     }
     TIPO_COMBUSTIVEL {
         int Id PK
@@ -207,6 +210,7 @@ Alguns dados aparecem na tela mas são calculados na leitura, de propósito: gua
 | Manutenção "atrasada" / "vencendo", km e dias restantes | Quilometragem e data previstas comparadas ao odômetro atual e à data de hoje |
 | Custo consolidado | União, na consulta, de `Abastecimento.Valor`, `Manutencao.Custo` (só realizadas) e `Despesa.Valor` — não há tabela de custos ([ADR-005](ADR-005-Custos-como-read-model)) |
 | Consumo (km/l) | Odômetro e litros dos abastecimentos do veículo, tanque a tanque |
+| Avisos do abastecimento | Litros, odômetro e data comparados à capacidade do tanque e aos outros abastecimentos do veículo |
 
 O contrário também acontece: `Rota.KmPercorrido` **é** gravado, porque é fato histórico da viagem e não muda depois do encerramento. Já `Abastecimento.Valor` é gravado, mas sempre recalculado pelo servidor (litros × R$/l).
 

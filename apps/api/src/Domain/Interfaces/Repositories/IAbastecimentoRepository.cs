@@ -36,6 +36,9 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// </summary>
         Task<Abastecimento?> GetAnteriorPorOdometroAsync(int empresaId, int veiculoId, int odometro, int? ignorarId = null);
 
+        /// <summary>O histórico completo dos veículos informados, ou da frota toda quando nulo, para as regras de conferência.</summary>
+        Task<IReadOnlyList<PontoDeAbastecimento>> ListarPontosAsync(int empresaId, IReadOnlyCollection<int>? veiculoIds = null);
+
         Task<Abastecimento?> GetByIdAsync(int id, int empresaId);
 
         /// <summary>

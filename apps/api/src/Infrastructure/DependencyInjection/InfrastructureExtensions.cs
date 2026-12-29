@@ -56,6 +56,7 @@ namespace Frota360.Infrastructure.DependencyInjection
             services.AddScoped<IEnvioResumoSemanalRepository, EnvioResumoSemanalRepository>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddSingleton<IGeradorDePlanilha, GeradorDePlanilha>();
+            services.AddSingleton<ILeitorDePlanilha, LeitorDePlanilha>();
 
             // E-mail: Resend quando a chave está configurada; em dev sem chave, loga o conteúdo no console
             if (!string.IsNullOrWhiteSpace(configuration["Resend:ApiKey"]))

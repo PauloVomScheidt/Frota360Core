@@ -24,7 +24,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.GetResumoAbasteci
 
             // ⚠️ O mesmo filtro da listagem, inclusive o recorte do motorista: sem ele o rodapé
             // entregaria ao motorista o total da empresa.
-            var filtro = GetAllAbastecimentosHandler.FiltroDoUsuario(f, currentUser);
+            var filtro = await GetAllAbastecimentosHandler.FiltroDoUsuarioAsync(f, currentUser, repository);
 
             var resumo = await repository.ResumirAsync(currentUser.EmpresaId, filtro);
 

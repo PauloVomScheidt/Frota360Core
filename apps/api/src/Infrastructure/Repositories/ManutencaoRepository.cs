@@ -131,6 +131,18 @@ namespace Frota360.Infrastructure.Repositories
             await context.SaveChangesAsync();
         }
 
+        public async Task<IReadOnlyList<Manutencao>> ListarDosVeiculosAsync(int empresaId, IReadOnlyCollection<int> veiculoIds)
+            => await context.Manutencoes.AsNoTracking()
+                .Where(m => m.EmpresaId == empresaId && veiculoIds.Contains(m.VeiculoId))
+                .ToListAsync();
+
+        public async Task GravarImportacaoAsync(IReadOnlyCollection<Veiculo> veiculos, IReadOnlyCollection<Manutencao> manutencoes)
+        {
+            context.Veiculos.AddRange(veiculos);
+            context.Manutencoes.AddRange(manutencoes);
+            await context.SaveChangesAsync();
+        }
+
         public async Task<Manutencao> AddAsync(Manutencao manutencao)
         {
             context.Manutencoes.Add(manutencao);

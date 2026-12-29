@@ -16,6 +16,7 @@ const BAU = fabricarVeiculo({
   emRota: true,
   ultimoMotorista: 'João Pereira',
   dataUltimaViagem: '2026-11-10T00:00:00',
+  capacidadeTanque: 300,
 })
 const TRUCK = fabricarVeiculo({ id: 2, nomeVeiculo: 'Truck', marcaVeiculo: 'Scania', placa: 'XYZ9K88', emRota: false })
 
@@ -31,6 +32,7 @@ async function preencher(user: UserEvent, dialogo: HTMLElement) {
   await user.type(within(dialogo).getByLabelText('Marca'), 'Fiat')
   await user.type(within(dialogo).getByLabelText('Placa'), 'qwe1r23')
   await user.type(within(dialogo).getByLabelText('Quilometragem'), '1200')
+  await user.type(within(dialogo).getByLabelText('Capacidade do tanque (L)'), '80')
 }
 
 describe('VeiculosPage — listagem', () => {
@@ -110,6 +112,7 @@ describe('VeiculosPage — cadastro e edição', () => {
       quilometragem: 1200,
       ultimoMotorista: null,
       dataUltimaViagem: null,
+      capacidadeTanque: 80,
     })
     await waitFor(() => expect(lista.length).toBeGreaterThan(1))
   })
@@ -133,6 +136,7 @@ describe('VeiculosPage — cadastro e edição', () => {
       quilometragem: 51_000,
       ultimoMotorista: 'João Pereira',
       dataUltimaViagem: '2026-11-10T00:00:00',
+      capacidadeTanque: 300,
       ativo: true,
     })
   })
@@ -205,6 +209,7 @@ describe('VeiculosPage — inativar', () => {
       quilometragem: v.quilometragem,
       ultimoMotorista: null,
       dataUltimaViagem: null,
+      capacidadeTanque: v.capacidadeTanque,
       ativo,
     })
     await waitFor(() => {

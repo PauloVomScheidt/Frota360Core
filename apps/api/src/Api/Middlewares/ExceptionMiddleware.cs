@@ -34,6 +34,7 @@ namespace Frota360.Api.Middlewares
             var (statusCode, mensagem) = ex switch
             {
                 _ when EhIndisponibilidade(ex) => (HttpStatusCode.ServiceUnavailable, "Serviço temporariamente indisponível. Tente novamente em instantes."),
+                BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } => (HttpStatusCode.RequestEntityTooLarge, "O arquivo enviado é grande demais."),
                 ArgumentNullException => (HttpStatusCode.BadRequest, "Requisição inválida."),
                 InvalidOperationException => (HttpStatusCode.UnprocessableEntity, ex.Message),
                 UnauthorizedAccessException => (HttpStatusCode.Unauthorized, "Não autorizado."),

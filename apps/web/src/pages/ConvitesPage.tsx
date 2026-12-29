@@ -195,7 +195,14 @@ export function ConvitesPage() {
               const status = statusDoConvite(convite)
               return (
                 <tr key={convite.id}>
-                  <td className="font-semibold">{convite.email}</td>
+                  <td className="font-semibold">
+                    {convite.email}
+                    {convite.nome && (
+                      <span className="block text-sm font-normal" style={{ color: mutedText }}>
+                        {convite.nome}
+                      </span>
+                    )}
+                  </td>
                   <td>{convite.role}</td>
                   <td>
                     <span className={CLASSE_STATUS[status]}>{status}</span>

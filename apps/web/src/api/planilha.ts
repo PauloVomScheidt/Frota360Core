@@ -14,14 +14,13 @@ async function comEnvelopeLegivel(erro: unknown): Promise<unknown> {
   return erro
 }
 
-/** Baixa o .xlsx de `GET {recurso}/exportar` com os filtros da tela; a API ignora a paginação. */
-export async function baixarPlanilha(recurso: string, params: object, assunto: string): Promise<void> {
+export async function baixarArquivo(caminho: string, params: object, nome: string): Promise<void> {
   try {
-    const { data } = await http.get<Blob>(`${recurso}/exportar`, { params, responseType: 'blob' })
+    const { data } = await http.get<Blob>(caminho, { params, responseType: 'blob' })
     const url = URL.createObjectURL(data)
     const link = document.createElement('a')
     link.href = url
-    link.download = `${assunto}-${paraInputDate(new Date().toISOString())}.xlsx`
+    link.download = nome
     link.click()
     // O Safari cancela o download se a URL for revogada no mesmo ciclo.
     setTimeout(() => URL.revokeObjectURL(url), 1000)
@@ -29,3 +28,7 @@ export async function baixarPlanilha(recurso: string, params: object, assunto: s
     throw await comEnvelopeLegivel(erro)
   }
 }
+
+/** Baixa o .xlsx de `GET {recurso}/exportar` com os filtros da tela; a API ignora a paginação. */
+export const baixarPlanilha = (recurso: string, params: object, assunto: string): Promise<void> =>
+  baixarArquivo(`${recurso}/exportar`, params, `${assunto}-${paraInputDate(new Date().toISOString())}.xlsx`)

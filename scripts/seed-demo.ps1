@@ -547,7 +547,7 @@ foreach ($v in @($frota | Where-Object { -not $Continuar })) {
     $v.Placa = Nova-Placa
     $v.Km = $v.KmIni + (SortearInt -3000 3000)
     $v.Id = (Api 'Post' '/veiculo' @{
-        nomeVeiculo = $v.Nome; marcaVeiculo = $v.Marca; placa = $v.Placa; quilometragem = $v.Km
+        nomeVeiculo = $v.Nome; marcaVeiculo = $v.Marca; placa = $v.Placa; quilometragem = $v.Km; capacidadeTanque = $v.Tanque
     }).id
     $v.Livre = $inicio
     $v.Litros = $v.Tanque * (Sortear 0.4 0.9)

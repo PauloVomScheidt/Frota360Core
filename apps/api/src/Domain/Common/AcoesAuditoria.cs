@@ -28,11 +28,14 @@ namespace Frota360.Domain.Common
         /// </summary>
         public const string Calculou = "Calculou";
 
+        /// <summary>Alguém olhou o aviso e o deu por resolvido, sem mudar o lançamento.</summary>
+        public const string Conferiu = "Conferiu";
+
         /// <summary>Vocabulário fechado — o validator do filtro recusa o que estiver fora daqui.</summary>
         public static readonly IReadOnlyList<string> Todas =
         [
             Criou, Atualizou, Excluiu, Encerrou, Concluiu,
-            AlterouPermissao, Ativou, Desativou, Cancelou, Aceitou, Calculou
+            AlterouPermissao, Ativou, Desativou, Cancelou, Aceitou, Calculou, Conferiu
         ];
     }
 }

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { abastecimentosApi } from '../api/abastecimentos'
 import { tiposCombustivelApi } from '../api/tiposCombustivel'
 import { postosApi } from '../api/postos'
@@ -46,6 +46,7 @@ import {
 } from '../lib/format'
 import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib/periodo'
 import { valorTotalAbastecimento } from '../lib/abastecimento'
+import { useValorAdiado } from '../lib/valorAdiado'
 import { veiculosParaLancar } from '../lib/veiculo'
 
 const mutedText = 'var(--color-text-muted)'
@@ -101,6 +102,7 @@ function AbastecimentoFormulario({
   rotaAtiva,
   valorTotal,
   consumoEstimado,
+  avisos,
 }: {
   editando: AbastecimentoResponse | null
   form: FormularioAbastecimento
@@ -121,6 +123,8 @@ function AbastecimentoFormulario({
   valorTotal: number
   /** Nulo quando não há abastecimento anterior daquele veículo abaixo do odômetro digitado. */
   consumoEstimado: ConsumoEstimado | null
+  /** O que o servidor sugere conferir antes de salvar (RN29). Nunca bloqueia. */
+  avisos: string[]
 }) {
   /**
    * Odômetro abaixo da ficha do veículo é **aceito** — pode ser lançamento retroativo, e o
@@ -308,6 +312,12 @@ function AbastecimentoFormulario({
           </p>
         )}
 
+        {avisos.map((aviso) => (
+          <p key={aviso} role="status" className="campo-largo m-0 text-sm" style={{ color: 'var(--color-warning)' }}>
+            ⚠ {aviso}
+          </p>
+        ))}
+
         {consumoEstimado !== null && (
           <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
             Desde o abastecimento de{' '}
@@ -382,6 +392,34 @@ function AbastecimentoFormulario({
         </div>
       </SecaoCampos>
     </FormDialog>
+  )
+}
+
+function FaixaAConferir({
+  quantidade,
+  filtrando,
+  onAlternar,
+}: {
+  quantidade: number
+  filtrando: boolean
+  onAlternar: () => void
+}) {
+  if (quantidade === 0 && !filtrando) return null
+
+  const contagem = `${quantidade} ${quantidade === 1 ? 'abastecimento' : 'abastecimentos'} para conferir`
+  const texto =
+    quantidade === 0 ? 'Nenhum abastecimento para conferir.' : filtrando ? `Mostrando só ${contagem}.` : `${contagem}.`
+
+  return (
+    <div className="aviso flex flex-wrap items-center justify-between gap-3">
+      <span role="status">
+        <strong>{texto}</strong>
+        {!filtrando && ' Os litros, o odômetro ou o consumo fogem do habitual.'}
+      </span>
+      <button type="button" className="btn btn-secondary" onClick={onAlternar}>
+        {filtrando ? 'Ver todos' : 'Ver quais'}
+      </button>
+    </div>
   )
 }
 
@@ -473,6 +511,7 @@ function TabelaAbastecimentos({
   total,
   onEditar,
   onExcluir,
+  onVerAvisos,
 }: {
   /** Só as linhas da página corrente. A contagem e o total abaixo são da lista inteira. */
   abastecimentos: AbastecimentoResponse[]
@@ -489,6 +528,7 @@ function TabelaAbastecimentos({
   total: number
   onEditar: (a: AbastecimentoResponse) => void
   onExcluir: (a: AbastecimentoResponse) => void
+  onVerAvisos: (a: AbastecimentoResponse) => void
 }) {
   return (
     <>
@@ -545,6 +585,16 @@ function TabelaAbastecimentos({
                   <div className="text-sm" style={{ color: mutedText }}>
                     {formatMoeda(a.valorLitro)}/L · {a.odometro.toLocaleString('pt-BR')} km
                   </div>
+                  {a.avisos.length > 0 && (
+                    <button
+                      type="button"
+                      className={`${a.conferidoEm ? 'tag tag-neutral' : 'tag tag-warning'} mt-1 cursor-pointer`}
+                      onClick={() => onVerAvisos(a)}
+                      aria-label={`Ver o que conferir no abastecimento do veículo ${a.veiculoPlaca} de ${formatDate(a.dataAbastecimento)}`}
+                    >
+                      {a.conferidoEm ? 'Conferido' : 'Confira'}
+                    </button>
+                  )}
                 </td>
                 <td>
                   <div className="font-semibold whitespace-nowrap">{formatMoeda(a.valor)}</div>
@@ -602,6 +652,8 @@ export function AbastecimentosPage() {
   const [filtroMotorista, setFiltroMotorista] = useState('')
   const [periodo, setPeriodo] = useState<FiltroDePeriodo>(filtroDePeriodo('todos'))
 
+  const [aConferir, setAConferir] = useState(false)
+
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<AbastecimentoResponse | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
@@ -609,6 +661,7 @@ export function AbastecimentosPage() {
 
   const [paraExcluir, setParaExcluir] = useState<AbastecimentoResponse | null>(null)
   const [errosExclusao, setErrosExclusao] = useState<string[]>([])
+  const [paraConferir, setParaConferir] = useState<AbastecimentoResponse | null>(null)
 
   // O período vira `de`/`ate` aqui: a API não conhece "últimos 7 dias".
   const { de, ate } = intervaloDoFiltro(periodo)
@@ -621,6 +674,7 @@ export function AbastecimentosPage() {
     motoristaId: filtroMotorista === '' ? undefined : Number(filtroMotorista),
     de,
     ate,
+    aConferir: aConferir || undefined,
   }
 
   const filtro: AbastecimentoFiltro = {
@@ -629,7 +683,8 @@ export function AbastecimentosPage() {
     tamanhoPagina: paginacao.tamanhoPagina,
   }
 
-  const temFiltro = filtroVeiculo !== '' || filtroMotorista !== '' || periodo.periodo !== 'todos'
+  const temFiltroNaBarra = filtroVeiculo !== '' || filtroMotorista !== '' || periodo.periodo !== 'todos'
+  const temFiltro = temFiltroNaBarra || aConferir
 
   const abastecimentosQuery = useQuery({
     queryKey: ['abastecimentos', filtro],
@@ -644,6 +699,13 @@ export function AbastecimentosPage() {
   const resumoQuery = useQuery({
     queryKey: ['abastecimentos', 'resumo', recorte],
     queryFn: () => abastecimentosApi.resumo(recorte),
+  })
+  const recorteAConferir = { ...recorte, aConferir: true }
+  const aConferirQuery = useQuery({
+    queryKey: ['abastecimentos', 'resumo', recorteAConferir],
+    queryFn: () => abastecimentosApi.resumo(recorteAConferir),
+    enabled: !motorista,
+    placeholderData: keepPreviousData,
   })
   const exportacao = useExportacao(() => abastecimentosApi.exportar(recorte))
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
@@ -692,6 +754,28 @@ export function AbastecimentosPage() {
       abastecimentosApi.anterior(Number(form.veiculoId), Number(form.odometro), editando?.id),
     enabled: aberto && form.veiculoId !== '' && Number(form.odometro) > 0,
   })
+
+  const rascunho = useMemo(
+    () => ({
+      veiculoId: Number(form.veiculoId),
+      odometro: Number(form.odometro),
+      litros: Number(form.litros),
+      data: form.dataAbastecimento,
+      ignorarId: editando?.id,
+    }),
+    [form.veiculoId, form.odometro, form.litros, form.dataAbastecimento, editando?.id],
+  )
+  const rascunhoParado = useValorAdiado(rascunho)
+  const rascunhoCompleto =
+    rascunho.veiculoId > 0 && rascunho.odometro > 0 && rascunho.litros > 0 && rascunho.data !== ''
+
+  const conferenciaQuery = useQuery({
+    queryKey: ['abastecimentos', 'conferencia', rascunhoParado],
+    queryFn: () => abastecimentosApi.conferencia(rascunhoParado),
+    enabled: aberto && rascunhoCompleto && rascunho === rascunhoParado,
+  })
+  // Enquanto a pessoa digita, o aviso do valor anterior já não vale.
+  const avisos = rascunhoCompleto && rascunho === rascunhoParado ? (conferenciaQuery.data ?? []) : []
 
   const dados = abastecimentosQuery.data
   const abastecimentos = dados?.itens ?? []
@@ -801,6 +885,19 @@ export function AbastecimentosPage() {
     onError: (error) =>
       setErrosExclusao(mensagensDeErro(error, 'Não foi possível excluir o abastecimento.')),
   })
+
+  const conferirMutation = useMutation({
+    mutationFn: (id: number) => abastecimentosApi.conferir(id),
+    onSuccess: () => {
+      setParaConferir(null)
+      queryClient.invalidateQueries({ queryKey: ['abastecimentos'] })
+    },
+  })
+
+  function fecharConferencia() {
+    setParaConferir(null)
+    conferirMutation.reset()
+  }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -918,6 +1015,7 @@ export function AbastecimentosPage() {
           rotaAtiva={rotaAtiva}
           valorTotal={valorTotal}
           consumoEstimado={consumoEstimado}
+          avisos={avisos}
         />
       )}
 
@@ -928,7 +1026,7 @@ export function AbastecimentosPage() {
         filtroVeiculo={filtroVeiculo}
         filtroMotorista={filtroMotorista}
         periodo={periodo}
-        temFiltro={temFiltro}
+        temFiltro={temFiltroNaBarra}
         // ⚠️ Paginação do servidor: todo filtro volta para a página 1, senão a tela abre
         // vazia ao filtrar estando na página 4 — o clamp do cliente não alcança isto.
         onFiltroVeiculoChange={(v) => {
@@ -944,12 +1042,24 @@ export function AbastecimentosPage() {
           paginacao.resetar()
         }}
         onLimpar={() => {
+          setAConferir(false)
           setFiltroVeiculo('')
           setFiltroMotorista('')
           setPeriodo(filtroDePeriodo('todos'))
           paginacao.resetar()
         }}
       />
+
+      {aConferirQuery.data && (
+        <FaixaAConferir
+          quantidade={aConferirQuery.data.quantidade}
+          filtrando={aConferir}
+          onAlternar={() => {
+            setAConferir(!aConferir)
+            paginacao.resetar()
+          }}
+        />
+      )}
 
       <TabelaAbastecimentos
         abastecimentos={abastecimentos}
@@ -965,9 +1075,32 @@ export function AbastecimentosPage() {
         total={resumo?.valorTotal ?? 0}
         onEditar={abrirEdicao}
         onExcluir={setParaExcluir}
+        onVerAvisos={setParaConferir}
       />
 
       <Paginacao {...paginacao.props(dados)} pending={abastecimentosQuery.isFetching} />
+
+      {paraConferir && (
+        <ConfirmDialog
+          titulo={`Conferir abastecimento de ${paraConferir.veiculoPlaca}`}
+          mensagem={paraConferir.avisos.join('\n')}
+          variante="padrao"
+          textoConfirmar="Marcar como conferido"
+          textoPendente="Salvando…"
+          pending={conferirMutation.isPending}
+          erros={
+            conferirMutation.error
+              ? mensagensDeErro(conferirMutation.error, 'Não foi possível marcar como conferido.')
+              : []
+          }
+          onConfirmar={
+            pode.conferirAbastecimento(user?.role) && !paraConferir.conferidoEm
+              ? () => conferirMutation.mutate(paraConferir.id)
+              : undefined
+          }
+          onCancelar={fecharConferencia}
+        />
+      )}
 
       {paraExcluir && (
         <ConfirmDialog

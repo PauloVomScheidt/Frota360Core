@@ -24,6 +24,8 @@ const MATRIZ: Record<Entrada, Sujeito[]> = {
 
   excluir: ADMIN_SUPERVISOR,
   editarCadastros: ADMIN_SUPERVISOR,
+  importarPlanilha: ADMIN_SUPERVISOR,
+  conferirAbastecimento: ADMIN_SUPERVISOR,
   editarManutencoes: ADMIN_SUPERVISOR,
   editarDocumentos: ADMIN_SUPERVISOR,
   editarTiposManutencao: ADMIN_SUPERVISOR,

@@ -58,6 +58,9 @@ export const pode = {
   /** Tela `/documentos`. O motorista vê só a validade da própria CNH, em `/perfil`. */
   verDocumentos: gestao,
 
+  /** Tela `/importar`. A aba de motoristas depende também de `gerenciarConvites`. */
+  importarPlanilha: (role?: Role) => role === 'Admin' || role === 'Supervisor',
+
   // ----- Ações -----
   /** Resumo semanal por e-mail (RN25). Espelha `Roles.RecebemResumoSemanal`. */
   receberResumoSemanal: (role?: Role) => role === 'Admin' || role === 'Supervisor',
@@ -72,6 +75,8 @@ export const pode = {
    * lançamento de outra pessoa (404 para o motorista), não esta entrada.
    */
   lancarAbastecimento: (role?: Role) => role !== undefined,
+  /** Dar por conferido o aviso de um abastecimento (RN29); o Operador só o vê. */
+  conferirAbastecimento: (role?: Role) => role === 'Admin' || role === 'Supervisor',
   /** Lançar e corrigir despesa — toda a gestão, Operador incluído. */
   lancarDespesa: gestao,
   /** Cadastrar e renovar documentos — mesma régua de veículos. */

@@ -8,5 +8,6 @@
         public int Quilometragem { get; set; }
         public string? UltimoMotorista { get; set; }
         public DateTime? DataUltimaViagem { get; set; }
+        public int? CapacidadeTanque { get; set; }
     }
 }

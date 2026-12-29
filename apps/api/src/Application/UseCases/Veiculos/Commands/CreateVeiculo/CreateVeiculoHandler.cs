@@ -39,6 +39,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
                     Quilometragem = request.Quilometragem,
                     UltimoMotorista = request.UltimoMotorista,
                     DataUltimaViagem = request.DataUltimaViagem,
+                    CapacidadeTanque = request.CapacidadeTanque,
                     DataInclusao = DateTime.Now
                 };
 

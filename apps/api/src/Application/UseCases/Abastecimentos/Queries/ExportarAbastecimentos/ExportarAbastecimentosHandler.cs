@@ -38,7 +38,7 @@ namespace Frota360.Application.UseCases.Abastecimentos.Queries.ExportarAbastecim
 
         public async Task<ArquivoExportado> HandleAsync(ExportarAbastecimentosQuery query, CancellationToken cancellationToken = default)
         {
-            var filtro = GetAllAbastecimentosHandler.FiltroDoUsuario(query.Filtro, currentUser)
+            var filtro = (await GetAllAbastecimentosHandler.FiltroDoUsuarioAsync(query.Filtro, currentUser, repository))
                 with { Pagina = 1, TamanhoPagina = RegrasDeExportacao.LimiteDeLinhas };
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);

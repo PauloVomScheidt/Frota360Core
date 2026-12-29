@@ -127,5 +127,25 @@ namespace Frota360.Tests.Services
 
             Assert.Null(excecao);
         }
+
+        [Fact]
+        public async Task RegistrarVarios_DeveGravarTudoDeUmaVezENaoPropagarFalha()
+        {
+            RegistroDeAuditoria[] registros =
+            [
+                new(EntidadesAuditadas.Veiculo, AcoesAuditoria.Criou, 1, "a"),
+                new(EntidadesAuditadas.Veiculo, AcoesAuditoria.Criou, 2, "b")
+            ];
+
+            await CriarServico().RegistrarVariosAsync([]);
+            await _repository.DidNotReceiveWithAnyArgs().AddRangeAsync(default!);
+
+            await CriarServico().RegistrarVariosAsync(registros);
+            await _repository.Received(1).AddRangeAsync(Arg.Is<IReadOnlyCollection<LogAuditoria>>(l =>
+                l.Count == 2 && l.All(x => x.EmpresaId == 1 && x.UsuarioId == 10)));
+
+            _repository.AddRangeAsync(default!).ThrowsAsyncForAnyArgs(new InvalidOperationException());
+            await CriarServico().RegistrarVariosAsync(registros);
+        }
     }
 }
