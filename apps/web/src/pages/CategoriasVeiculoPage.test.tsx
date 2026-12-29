@@ -1,5 +1,8 @@
-import { within } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { capturar, responderJson } from '../test/capturar'
 import { fabricarCategoriaVeiculo } from '../test/fabricas'
+import { renderizar } from '../test/renderizar'
 import { testarCatalogo } from '../test/suiteCatalogo'
 import { CategoriasVeiculoPage } from './CategoriasVeiculoPage'
 
@@ -27,4 +30,12 @@ testarCatalogo({
   corpoNovo: { nome: 'Reboque' },
   corpoRenomeado: () => ({ nome: 'Renomeado', ativo: true }),
   corpoInativado: (t) => ({ nome: t.nome, ativo: false }),
+})
+
+describe('Categorias de veículo — orientação ao usuário', () => {
+  it('diz para que serve a categoria', async () => {
+    capturar('get', '/categoriaveiculo', responderJson([]))
+    renderizar(<CategoriasVeiculoPage />, { papel: 'Supervisor' })
+    expect(await screen.findByText(/para comparar custo e consumo entre eles/)).toBeInTheDocument()
+  })
 })

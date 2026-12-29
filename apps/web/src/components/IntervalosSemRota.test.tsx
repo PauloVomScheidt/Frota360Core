@@ -70,6 +70,7 @@ describe('IntervalosSemRota', () => {
     const { user } = montar([ENTRE_ROTAS])
     await user.click(await screen.findByRole('button', { name: 'Ver quais' }))
     await user.click(screen.getByRole('button', { name: /^Explicar de ABC1D01/ }))
+    expect(screen.getByLabelText('O que explica essa quilometragem?')).toHaveFocus()
     await user.type(screen.getByLabelText('O que explica essa quilometragem?'), 'Levado à oficina')
     capturar('get', '/rota/intervalos', responderJson([{ ...ENTRE_ROTAS, explicacao: 'Levado à oficina' }]))
     await user.click(screen.getByRole('button', { name: 'Salvar explicação' }))

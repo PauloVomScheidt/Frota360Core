@@ -50,7 +50,7 @@ export function MetasFormulario({ metas, onFechar }: { metas: AlterarMetasReques
       onCancelar={onFechar}
     >
       <SecaoCampos>
-        {CAMPOS.map(({ campo, rotulo }, i) => (
+        {CAMPOS.map(({ campo, rotulo }) => (
           <div className="field" key={campo}>
             <label htmlFor={campo}>{rotulo}</label>
             <input
@@ -60,7 +60,6 @@ export function MetasFormulario({ metas, onFechar }: { metas: AlterarMetasReques
               min={1}
               max={100}
               required
-              autoFocus={i === 0}
               value={form[campo]}
               onChange={(e) => setForm({ ...form, [campo]: e.target.value })}
             />

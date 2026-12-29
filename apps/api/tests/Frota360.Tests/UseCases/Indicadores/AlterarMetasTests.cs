@@ -24,7 +24,7 @@ namespace Frota360.Tests.UseCases.Indicadores
 
         private static AlterarMetasRequest Padrao() => new() { ManutencaoNoPrazo = 90, KmSemRota = 5, PrecoDoCombustivel = 3, UsoDaFrota = 70, CustoPorKm = 20 };
 
-        private Task Alterar(AlterarMetasRequest request) => new AlterarMetasHandler(_empresas, _usuario, _auditoria).HandleAsync(new(request));
+        private Task<bool> Alterar(AlterarMetasRequest request) => new AlterarMetasHandler(_empresas, _usuario, _auditoria).HandleAsync(new(request));
 
         [Fact]
         public async Task DeveGravarNaEmpresaDoUsuario_EAuditarSoOQueMudou()

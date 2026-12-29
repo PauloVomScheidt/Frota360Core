@@ -72,6 +72,8 @@ namespace Frota360.Tests.UseCases.Rotas
         private readonly ICurrentUserService _usuario = Substitute.For<ICurrentUserService>();
         private readonly IAuditoriaService _auditoria = Substitute.For<IAuditoriaService>();
 
+        private static readonly int[] OdometrosAbastecidos = [1_050, 1_080, 1_100, 1_101];
+
         public IntervalosSemRotaTests()
         {
             _usuario.EmpresaId.Returns(1);
@@ -90,7 +92,7 @@ namespace Frota360.Tests.UseCases.Rotas
             _rotas.ListarPorIdsAsync(1, Arg.Is<IReadOnlyCollection<int>>(ids => ids.Order().SequenceEqual(new List<int> { 1, 2 })))
                 .Returns([new Rota { Id = 1 }, new Rota { Id = 2 }]);
             _abastecimentos.ListarPontosAsync(1, Arg.Any<IReadOnlyCollection<int>>()).Returns(
-                [.. new[] { 1_050, 1_080, 1_100, 1_101 }.Select(km => new PontoDeAbastecimento(km, 1, Dia, km, 40, null, false))]);
+                [.. OdometrosAbastecidos.Select(km => new PontoDeAbastecimento(km, 1, Dia, km, 40, null, false))]);
 
             var lista = await new GetIntervalosSemRotaHandler(_rotas, _veiculos, _abastecimentos, _usuario).HandleAsync(new());
 

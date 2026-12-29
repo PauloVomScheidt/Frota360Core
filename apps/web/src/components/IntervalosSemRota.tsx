@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { mensagensDeErro } from '../api/errors'
 import { rotasApi } from '../api/rotas'
@@ -38,6 +38,8 @@ function ExplicarIntervalo({ intervalo, onFechar }: { intervalo: IntervaloSemRot
       onFechar()
     },
   })
+  const campo = useRef<HTMLInputElement>(null)
+  useEffect(() => campo.current?.focus(), [])
   const id = `explicacao-${chave(intervalo)}`
 
   function salvar(e: FormEvent) {
@@ -54,7 +56,7 @@ function ExplicarIntervalo({ intervalo, onFechar }: { intervalo: IntervaloSemRot
           id={id}
           className="input"
           required
-          autoFocus
+          ref={campo}
           maxLength={200}
           placeholder="Ex.: levado à oficina, rota esquecida, km digitado errado"
           value={explicacao}
