@@ -50,12 +50,13 @@ const ENCERRADA = fabricarRota({
 
 const CALCULO = { distanciaMetros: 131_400, duracaoEstimadaSegundos: 7_920, polylineCodificada: 'poly-nova' }
 
-function montar(papel: Role = 'Admin', total = 2) {
+function montar(papel: Role = 'Admin', total = 2, rota = '/rotas') {
   const lista = capturar('get', '/rota', ({ params }) =>
     responderJson(paginado([ATIVA, ENCERRADA], Number(params.pagina), Number(params.tamanhoPagina), total))(),
   )
   const calculo = capturar('post', '/rota/calcular', responderJson(CALCULO))
-  const tela = renderizar(<RotasPage />, { rota: '/rotas', papel })
+  capturar('get', '/rota/intervalos', responderJson([]))
+  const tela = renderizar(<RotasPage />, { rota, papel })
   return { ...tela, lista, calculo }
 }
 
@@ -76,6 +77,7 @@ async function preencherResto(user: UserEvent, dialogo: HTMLElement) {
   await user.type(within(dialogo).getByLabelText('Início'), '2026-11-12T08:15')
   await user.selectOptions(within(dialogo).getByLabelText('Motorista'), 'João Pereira')
   await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2 (120.000 km)')
+  await user.type(within(dialogo).getByLabelText('Quilometragem inicial'), '120000')
 }
 
 afterEach(() => vi.useRealTimers())
@@ -179,16 +181,16 @@ describe('RotasPage — abrir rota', () => {
     expect(calculo).toHaveLength(0)
   })
 
-  it('sugere a quilometragem inicial com o odômetro do veículo', async () => {
+  it('a quilometragem inicial começa vazia e trocar de veículo não mexe no que foi digitado', async () => {
     const { user } = montar()
     const dialogo = await abrirNova(user)
+    const km = within(dialogo).getByLabelText('Quilometragem inicial')
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D02 — Caminhão 2 (120.000 km)')
-    expect(within(dialogo).getByLabelText('Quilometragem inicial')).toHaveValue(120_000)
+    expect(km).toHaveValue(null)
 
-    await user.clear(within(dialogo).getByLabelText('Quilometragem inicial'))
-    await user.type(within(dialogo).getByLabelText('Quilometragem inicial'), '121000')
+    await user.type(km, '121000')
     await user.selectOptions(within(dialogo).getByLabelText('Veículo'), 'ABC1D01 — Caminhão 1 (50.000 km)')
-    expect(within(dialogo).getByLabelText('Quilometragem inicial')).toHaveValue(121_000)
+    expect(km).toHaveValue(121_000)
   })
 
   it('o POST leva endereços, coordenadas, o traçado calculado e o km de abertura', async () => {
@@ -383,13 +385,13 @@ describe('RotasPage — encerrar', () => {
     return screen.getByRole('dialog', { name: 'Encerrar rota' })
   }
 
-  it('abre com o odômetro atual do veículo e a data e hora de agora', async () => {
+  it('abre com o km vazio, para digitar o do painel, e a data e hora de agora', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2026, 10, 12, 10, 0))
     const { user } = montar()
     const dialogo = await abrirEncerramento(user)
 
-    expect(within(dialogo).getByLabelText('Quilometragem final')).toHaveValue(120_000)
+    expect(within(dialogo).getByLabelText('Quilometragem final')).toHaveValue(null)
     expect(within(dialogo).getByLabelText('Fim (opcional)')).toHaveValue('2026-11-12T10:00')
   })
 
@@ -415,6 +417,7 @@ describe('RotasPage — encerrar', () => {
     capturar('post', '/rota/:id/encerrar', responderErro(422, [mensagem]))
     const { user } = montar()
     const dialogo = await abrirEncerramento(user)
+    await user.type(within(dialogo).getByLabelText('Quilometragem final'), '120412')
     await user.click(within(dialogo).getByRole('button', { name: 'Encerrar' }))
 
     expect(await within(dialogo).findByText(mensagem)).toBeInTheDocument()
@@ -440,5 +443,14 @@ describe('RotasPage — excluir', () => {
     const confirmacao = screen.getByRole('alertdialog')
     await user.click(within(confirmacao).getByRole('button', { name: 'Excluir' }))
     expect(await within(confirmacao).findByText(mensagem)).toBeInTheDocument()
+  })
+
+  it.each([
+    ['/rotas?aba=semRota', 'Km sem rota'],
+    ['/rotas?aba=encerradas', 'Encerradas'],
+    ['/rotas?aba=qualquer', 'Todas'],
+  ])('%s abre em "%s"', async (rota, aba) => {
+    montar('Admin', 2, rota)
+    expect(await screen.findByRole('button', { name: aba })).toHaveAttribute('aria-pressed', 'true')
   })
 })

@@ -17,6 +17,7 @@ namespace Frota360.Tests.Services
         private readonly ITipoManutencaoRepository _tiposManutencao = Substitute.For<ITipoManutencaoRepository>();
         private readonly ITipoDespesaRepository _tiposDespesa = Substitute.For<ITipoDespesaRepository>();
         private readonly ITipoCombustivelRepository _tiposCombustivel = Substitute.For<ITipoCombustivelRepository>();
+        private readonly ICategoriaVeiculoRepository _categorias = Substitute.For<ICategoriaVeiculoRepository>();
 
         public BackofficeServiceTests()
         {
@@ -31,7 +32,7 @@ namespace Frota360.Tests.Services
         }
 
         private BackofficeService Servico() =>
-            new(_empresas, _convites, _tiposManutencao, _tiposDespesa, _tiposCombustivel,
+            new(_empresas, _convites, _tiposManutencao, _tiposDespesa, _tiposCombustivel, _categorias,
                 NullLogger<BackofficeService>.Instance);
 
         private static ProvisionarEmpresaRequest Pedido(string? cnpj = "12.345.678/0001-90") => new()
@@ -42,7 +43,7 @@ namespace Frota360.Tests.Services
         };
 
         [Fact]
-        public async Task Provisionar_DeveCriarEmpresaSemearOsTresCatalogosEConvidarOAdmin()
+        public async Task Provisionar_DeveCriarEmpresaSemearOsQuatroCatalogosEConvidarOAdmin()
         {
             var resposta = await Servico().ProvisionarEmpresaAsync(Pedido());
 
@@ -56,6 +57,8 @@ namespace Frota360.Tests.Services
                 && t.Single(i => i.ExigeMotorista).Nome == "Multa de trânsito"));
             await _tiposCombustivel.Received(1).AddRangeAsync(Arg.Is<IEnumerable<TipoCombustivel>>(t =>
                 t.Count() == TiposCombustivelPadrao.Itens.Count && t.All(i => i.EmpresaId == 9)));
+            await _categorias.Received(1).AddRangeAsync(Arg.Is<IEnumerable<CategoriaVeiculo>>(t =>
+                t.Count() == 6 && t.All(i => i.EmpresaId == 9 && i.Ativo)));
         }
 
         [Fact]

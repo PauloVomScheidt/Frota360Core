@@ -22,6 +22,7 @@ export const custosApi = {
         pagina: filtro.pagina,
         tamanhoPagina: filtro.tamanhoPagina,
         veiculoId: filtro.veiculoId,
+        categoriaVeiculoId: filtro.categoriaVeiculoId,
         motoristaId: filtro.motoristaId,
         origem: filtro.origem,
         de: filtro.de,
@@ -36,6 +37,7 @@ export const custosApi = {
     const { data } = await http.get<ApiResponse<ResumoCustosResponse>>('/custo/resumo', {
       params: {
         veiculoId: filtro.veiculoId,
+        categoriaVeiculoId: filtro.categoriaVeiculoId,
         motoristaId: filtro.motoristaId,
         origem: filtro.origem,
         de: filtro.de,

@@ -806,6 +806,7 @@ export function AbastecimentosPage() {
     queryClient.invalidateQueries({ queryKey: ['abastecimentos'] })
     queryClient.invalidateQueries({ queryKey: ['custos'] })
     queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+    queryClient.invalidateQueries({ queryKey: ['rotas', 'intervalos'] })
     queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
   }
 

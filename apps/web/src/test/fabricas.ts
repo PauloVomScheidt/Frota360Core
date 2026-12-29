@@ -17,6 +17,7 @@ import type {
   Role,
   RotaResponse,
   SessaoResponse,
+  CategoriaVeiculoResponse,
   TipoCombustivelResponse,
   TipoDespesaResponse,
   TipoManutencaoResponse,
@@ -113,6 +114,8 @@ export function fabricarVeiculo(sobrescrita: Partial<VeiculoResponse> = {}): Vei
     ultimoMotorista: null,
     dataUltimaViagem: null,
     capacidadeTanque: null,
+    categoriaVeiculoId: null,
+    categoriaNome: null,
     emRota: false,
     ativo: true,
     dataInclusao: DATA_INCLUSAO,
@@ -324,6 +327,11 @@ export function fabricarTipoCombustivel(
 ): TipoCombustivelResponse {
   const id = sobrescrita.id ?? proximoId()
   return { id, nome: `Combustível ${id}`, ativo: true, dataInclusao: DATA_INCLUSAO, ...sobrescrita }
+}
+
+export function fabricarCategoriaVeiculo(sobrescrita: Partial<CategoriaVeiculoResponse> = {}): CategoriaVeiculoResponse {
+  const id = sobrescrita.id ?? proximoId()
+  return { id, nome: `Categoria ${id}`, ativo: true, dataInclusao: DATA_INCLUSAO, ...sobrescrita }
 }
 
 export function fabricarPosto(sobrescrita: Partial<PostoResponse> = {}): PostoResponse {

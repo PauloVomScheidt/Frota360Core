@@ -22,6 +22,7 @@ import {
   FuelIcon,
   ReciboIcon,
   GridIcon,
+  IndicadorIcon,
   HistoricoIcon,
   LogoutIcon,
   ClipboardIcon,
@@ -74,6 +75,7 @@ const CATEGORIAS_DA_GESTAO: CategoriaNav[] = [
     titulo: 'Operação',
     itens: [
       { to: '/dashboard', rotulo: 'Visão geral', icone: <GridIcon size={20} /> },
+      { to: '/indicadores', rotulo: 'Indicadores', icone: <IndicadorIcon size={20} /> },
       MANUTENCOES,
       VEICULOS,
       { to: '/rotas', rotulo: 'Rotas', icone: <RouteIcon size={20} /> },
@@ -91,10 +93,11 @@ const CATEGORIAS_DA_GESTAO: CategoriaNav[] = [
   },
 ]
 
-/** Os quatro catálogos e a importação têm hoje o mesmo predicado; se um divergir, ele precisa de guarda própria. */
+/** Os cinco catálogos e a importação têm hoje o mesmo predicado; se um divergir, ele precisa de guarda própria. */
 const PARAMETRIZACAO: CategoriaNav = {
   titulo: 'Parametrização',
   itens: [
+    { to: '/categorias-veiculo', rotulo: 'Categorias de veículo', icone: <ClipboardIcon size={20} /> },
     { to: '/tipos-manutencao', rotulo: 'Tipos de manutenção', icone: <ClipboardIcon size={20} /> },
     { to: '/tipos-despesa', rotulo: 'Tipos de despesa', icone: <ClipboardIcon size={20} /> },
     { to: '/tipos-combustivel', rotulo: 'Tipos de combustível', icone: <ClipboardIcon size={20} /> },

@@ -11,12 +11,14 @@ namespace Frota360.Application.UseCases.Importacoes.Queries.GetModeloDeImportaca
 {
     public sealed class GetModeloDeImportacaoHandler(IGeradorDePlanilha gerador,
                                                      ITipoManutencaoRepository tipoRepository,
+                                                     ICategoriaVeiculoRepository categoriaRepository,
                                                      ICurrentUserService currentUser)
         : IQueryHandler<GetModeloDeImportacaoQuery, ArquivoExportado>
     {
         public async Task<ArquivoExportado> HandleAsync(GetModeloDeImportacaoQuery query, CancellationToken cancellationToken = default)
         {
             var tipos = await tipoRepository.GetAllAsync(currentUser.EmpresaId, apenasAtivos: true);
+            var categorias = await categoriaRepository.GetAllAsync(currentUser.EmpresaId, apenasAtivos: true);
 
             var paraPreencher = LayoutDaPlanilha.Abas.Select(aba => new AbaDePlanilha(aba.Key,
                 [.. aba.Value.Select((c, i) => new ColunaPlanilha<object?[]>(c.Titulo, c.Formato, linha => linha[i], c.Largura))], [], Verde));
@@ -34,7 +36,10 @@ namespace Frota360.Application.UseCases.Importacoes.Queries.GetModeloDeImportaca
                 .. paraPreencher,
                 new AbaDePlanilha(LayoutDaPlanilha.ConsultaDeTipos,
                     [Texto("Tipo de manutenção (copie o nome)", 0, 36), Inteiro("Vence a cada (km)", 1), Inteiro("Vence a cada (meses)", 2), Texto("O que preencher em \"Manutenções a fazer\"", 3, 46)],
-                    [.. consulta], Cinza)
+                    [.. consulta], Cinza),
+                new AbaDePlanilha(LayoutDaPlanilha.ConsultaDeCategorias,
+                    [Texto("Categoria de veículo (copie o nome)", 0, 40)],
+                    [.. categorias.Select(c => new object?[] { c.Nome })], Cinza)
             ]));
         }
 
@@ -45,6 +50,7 @@ namespace Frota360.Application.UseCases.Importacoes.Queries.GetModeloDeImportaca
         [
             [LayoutDaPlanilha.LeiaAntes, "(aba inteira)", "Não preencha", "Esta aba só explica as outras. O sistema não a importa"],
             [LayoutDaPlanilha.ConsultaDeTipos, "(aba inteira)", "Não preencha", "Lista os tipos de manutenção da sua empresa, para copiar o nome. O sistema não a importa"],
+            [LayoutDaPlanilha.ConsultaDeCategorias, "(aba inteira)", "Não preencha", "Lista as categorias de veículo da sua empresa, para copiar o nome. O sistema não a importa"],
             ["Abas com guia verde", "(todas)", "Só as que precisar", "São as que você preenche, uma linha por registro, a partir da linha 2. Deixe vazias as que não usar"]
         ];
 

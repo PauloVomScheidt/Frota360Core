@@ -13,6 +13,8 @@ namespace Frota360.Application.DTOs.Custo.Request
 
         public int? VeiculoId { get; set; }
 
+        public int? CategoriaVeiculoId { get; set; }
+
         /// <summary>
         /// Preenchido, o resultado sai só com abastecimentos: manutenção não é atribuída a
         /// motorista no modelo. A tela avisa o usuário disso.

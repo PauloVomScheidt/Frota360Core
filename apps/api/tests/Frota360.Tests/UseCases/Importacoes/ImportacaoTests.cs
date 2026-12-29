@@ -24,6 +24,7 @@ namespace Frota360.Tests.UseCases.Importacoes
         private readonly IVeiculoRepository _veiculos = Substitute.For<IVeiculoRepository>();
         private readonly IManutencaoRepository _manutencoes = Substitute.For<IManutencaoRepository>();
         private readonly ITipoManutencaoRepository _tipos = Substitute.For<ITipoManutencaoRepository>();
+        private readonly ICategoriaVeiculoRepository _categorias = Substitute.For<ICategoriaVeiculoRepository>();
         private readonly IUsuarioRepository _usuarios = Substitute.For<IUsuarioRepository>();
         private readonly IConviteRepository _convites = Substitute.For<IConviteRepository>();
         private readonly IConviteService _conviteService = Substitute.For<IConviteService>();
@@ -51,9 +52,14 @@ namespace Frota360.Tests.UseCases.Importacoes
             ]);
             _manutencoes.ListarDosVeiculosAsync(1, Arg.Any<IReadOnlyCollection<int>>()).Returns([]);
             _convites.GetAllAsync(1).Returns([]);
+            _categorias.GetAllAsync(1).Returns(
+            [
+                new CategoriaVeiculo { Id = 2, Nome = "Picape e utilitário leve" },
+                new CategoriaVeiculo { Id = 9, Nome = "Reboque", Ativo = false }
+            ]);
         }
 
-        private AnalisadorDaImportacao Analisador() => new(_leitor, _veiculos, _manutencoes, _tipos, _usuarios, _convites,
+        private AnalisadorDaImportacao Analisador() => new(_leitor, _veiculos, _manutencoes, _tipos, _categorias, _usuarios, _convites,
             new CreateVeiculoValidator(), new CriarConviteValidator(), _currentUser);
 
         private Task<ImportacaoConferidaResponse> Conferir()
@@ -92,13 +98,22 @@ namespace Frota360.Tests.UseCases.Importacoes
             Assert.Contains(linha.Mensagens, m => m.Contains(trecho));
         }
 
+        [Theory]
+        [InlineData("Trator", "não existe")]
+        [InlineData("reboque", "está inativa")]
+        public async Task Conferir_CategoriaDesconhecidaOuInativa_DeveErrar(string categoria, string trecho)
+        {
+            Aba(LayoutDaPlanilha.Veiculos, ["XYZ9K87", "Strada", "Fiat", 52_000, null, categoria]);
+            await DeveErrar(trecho);
+        }
+
         [Fact]
         public async Task Importar_DeveGravarVeiculosEManutencoesJuntosNaEmpresaDoToken()
         {
             var rastreado = new Veiculo { Id = 7, EmpresaId = 1, Placa = "ABC1D23", Quilometragem = 50_000 };
             _veiculos.ListarPorIdsAsync(1, Arg.Is<IReadOnlyCollection<int>>(ids => ids.Single() == 7)).Returns([rastreado]);
             Aba(LayoutDaPlanilha.Veiculos,
-                ["xyz-9k87", "Strada", "Fiat", 52_000, 55],
+                ["xyz-9k87", "Strada", "Fiat", 52_000, 55, "PICAPE E UTILITARIO LEVE"],
                 ["ABC1D23", "Já existe", "X", 1, null]);
             Aba(LayoutDaPlanilha.ManutencoesFeitas,
                 ["XYZ9K87", "TROCA DE OLEO", "51.000", 46_000, "R$ 1.350,50", "nota 12"],
@@ -113,7 +128,7 @@ namespace Frota360.Tests.UseCases.Importacoes
 
             Assert.Equal((1, 3), (resultado.Veiculos, resultado.Manutencoes));
             var novo = Assert.Single(veiculos!);
-            Assert.Equal((1, "XYZ9K87", 52_000, 55), (novo.EmpresaId, novo.Placa, novo.Quilometragem, novo.CapacidadeTanque));
+            Assert.Equal((1, "XYZ9K87", 52_000, 55, 2), (novo.EmpresaId, novo.Placa, novo.Quilometragem, novo.CapacidadeTanque, novo.CategoriaVeiculoId));
 
             var lista = manutencoes!.ToList();
             Assert.All(lista, m => Assert.Equal(1, m.EmpresaId));

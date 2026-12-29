@@ -24,10 +24,10 @@ namespace Frota360.Application.UseCases.Custos
         };
 
         public static FiltroCusto ParaFiltro(this ConsultarCustosRequest request)
-            => new(request.VeiculoId, request.MotoristaId, OrigemDe(request.Origem), request.De, request.Ate);
+            => new(request.VeiculoId, request.MotoristaId, OrigemDe(request.Origem), request.De, request.Ate, request.CategoriaVeiculoId);
 
         public static FiltroCusto ParaFiltro(this ResumoCustosRequest request)
-            => new(request.VeiculoId, request.MotoristaId, OrigemDe(request.Origem), request.De, request.Ate);
+            => new(request.VeiculoId, request.MotoristaId, OrigemDe(request.Origem), request.De, request.Ate, request.CategoriaVeiculoId);
 
         /// <summary>
         /// O validator já barrou o texto inválido, então aqui um valor que não converte vira

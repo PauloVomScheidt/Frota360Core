@@ -7,9 +7,11 @@ using Frota360.Application.UseCases.Rotas.Commands.CalcularRota;
 using Frota360.Application.UseCases.Rotas.Commands.CreateRota;
 using Frota360.Application.UseCases.Rotas.Commands.DeleteRota;
 using Frota360.Application.UseCases.Rotas.Commands.EncerrarRota;
+using Frota360.Application.UseCases.Rotas.Commands.ExplicarIntervalo;
 using Frota360.Application.UseCases.Rotas.Commands.UpdateRota;
 using Frota360.Application.UseCases.Rotas.Queries.GetAllRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetCondutor;
+using Frota360.Application.UseCases.Rotas.Queries.GetIntervalosSemRota;
 using Frota360.Application.UseCases.Rotas.Queries.GetMinhasRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetResumoRotas;
 using Frota360.Application.UseCases.Rotas.Queries.GetRotaById;
@@ -29,7 +31,8 @@ namespace Frota360.Api.Controllers
                                 IValidator<EncerrarRotaRequest> encerrarValidator,
                                 IValidator<ConsultarRotasRequest> consultarValidator,
                                 IValidator<CalcularRotaRequest> calcularValidator,
-                                IValidator<ConsultarCondutorRequest> condutorValidator) : ControllerBase
+                                IValidator<ConsultarCondutorRequest> condutorValidator,
+                                IValidator<ExplicarIntervaloRequest> explicarValidator) : ControllerBase
     {
         /// <summary>Retorna todas as rotas da empresa. (Admin, Supervisor, Operador)</summary>
         /// <response code="200">Lista retornada com sucesso</response>
@@ -88,6 +91,45 @@ namespace Frota360.Api.Controllers
 
             var condutor = await dispatcher.SendAsync(new GetCondutorQuery(request));
             return Ok(ApiResponse<CondutorNoMomentoResponse>.Ok(condutor));
+        }
+
+        /// <summary>
+        /// Km que os veículos andaram sem rota registrada, os explicados inclusive (RN31).
+        /// (Admin, Supervisor, Operador)
+        /// </summary>
+        /// <response code="200">Lista retornada com sucesso, os mais recentes primeiro</response>
+        /// <response code="403">Sem permissão</response>
+        [HttpGet("intervalos")]
+        [Authorize(Roles = Roles.Gestao)]
+        [ProducesResponseType<ApiResponse<IReadOnlyList<IntervaloSemRotaResponse>>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetIntervalos()
+            => Ok(ApiResponse<IReadOnlyList<IntervaloSemRotaResponse>>.Ok(await dispatcher.SendAsync(new GetIntervalosSemRotaQuery())));
+
+        /// <summary>Explica os km sem rota que antecedem esta rota (RN31). (Admin, Supervisor)</summary>
+        /// <response code="200">Explicação gravada</response>
+        /// <response code="400">Explicação ausente ou longa demais</response>
+        /// <response code="403">Sem permissão</response>
+        /// <response code="404">Rota não encontrada</response>
+        /// <response code="422">Não há km sem rota antes desta rota</response>
+        [HttpPut("{id:int}/intervalo")]
+        [Authorize(Roles = $"{Roles.Admin},{Roles.Supervisor}")]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status404NotFound)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status422UnprocessableEntity)]
+        public async Task<IActionResult> ExplicarIntervalo(int id, [FromBody] ExplicarIntervaloRequest request)
+        {
+            var validation = await explicarValidator.ValidateAsync(request);
+            if (!validation.IsValid)
+                return BadRequest(ApiResponse<object>.Fail("Dados inválidos.",
+                    validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}")));
+
+            if (!await dispatcher.SendAsync(new ExplicarIntervaloCommand(id, request)))
+                return NotFound(ApiResponse<object>.Fail($"Rota {id} não encontrada."));
+
+            return Ok(ApiResponse<object>.Ok(null!, "Explicação gravada com sucesso."));
         }
 
         /// <summary>

@@ -8,6 +8,7 @@ namespace Frota360.Application.UseCases.Veiculos.Queries.GetVeiculoById
 {
     public sealed class GetVeiculoByIdHandler(IVeiculoRepository repository,
                                               IRotaRepository rotaRepository,
+                                              ICategoriaVeiculoRepository categoriaRepository,
                                               ICurrentUserService currentUser,
                                               ILogger<GetVeiculoByIdHandler> logger)
         : IQueryHandler<GetVeiculoByIdQuery, VeiculoResponse?>
@@ -26,7 +27,11 @@ namespace Frota360.Application.UseCases.Veiculos.Queries.GetVeiculoById
 
             var emRota = await rotaRepository.ExisteRotaAtivaComVeiculoAsync(currentUser.EmpresaId, veiculo.Id);
 
-            return veiculo.ToResponse(emRota);
+            var categoria = veiculo.CategoriaVeiculoId is int categoriaId
+                ? await categoriaRepository.GetByIdAsync(categoriaId, currentUser.EmpresaId)
+                : null;
+
+            return veiculo.ToResponse(emRota, categoria?.Nome);
         }
 
         private static readonly Action<ILogger, int, Exception?> _logBuscandoVeiculoId =

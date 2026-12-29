@@ -11,6 +11,14 @@ namespace Frota360.Domain.Interfaces.Repositories
         Task<IReadOnlyList<Veiculo>> ListarPorIdsAsync(int empresaId, IReadOnlyCollection<int> ids);
         Task<Veiculo> UpdateAsync(Veiculo veiculo);
         Task DeleteAsync(Veiculo veiculo);
+
+        /// <summary>
+        /// A maior leitura de cada veículo até o fim do dia <paramref name="ate"/>, entre rotas, abastecimentos e
+        /// manutenções. Veículo sem leitura até lá fica de fora: o odômetro não tem histórico próprio.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, int>> ListarOdometrosAteAsync(int empresaId, DateTime ate);
+
+        Task<bool> ExisteComCategoriaAsync(int empresaId, int categoriaId);
         Task<bool> ExistePlacaAsync(int empresaId, string placa, int? ignorarId = null);
     }
 }

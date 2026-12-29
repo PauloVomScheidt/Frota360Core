@@ -192,6 +192,7 @@ export function LoteDeManutencao({
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
       if (modo === 'feita') {
         queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+        queryClient.invalidateQueries({ queryKey: ['rotas', 'intervalos'] })
         queryClient.invalidateQueries({ queryKey: ['custos'] })
       }
       onFechar()

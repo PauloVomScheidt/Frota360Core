@@ -1,3 +1,4 @@
+using Frota360.Domain.ReadModels;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 
@@ -54,6 +55,8 @@ namespace Frota360.Domain.Interfaces.Repositories
         Task<bool> ExisteComTipoCombustivelAsync(int empresaId, int tipoCombustivelId);
 
         /// <summary>Mesma regra do combustível, para o posto credenciado.</summary>
+        /// <param name="ate">Exclusivo.</param>
+        Task<IReadOnlyList<GastoPorPosto>> SomarPorPostoAsync(int empresaId, DateTime de, DateTime ate);
         Task<bool> ExisteComPostoAsync(int empresaId, int postoId);
 
         Task<Abastecimento> AddAsync(Abastecimento abastecimento);

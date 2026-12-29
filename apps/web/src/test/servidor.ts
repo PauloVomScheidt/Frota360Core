@@ -2,6 +2,7 @@ import { http, HttpResponse } from 'msw'
 import { setupServer } from 'msw/node'
 import {
   envelope,
+  fabricarCategoriaVeiculo,
   fabricarMotorista,
   fabricarPosto,
   fabricarTipoCombustivel,
@@ -26,6 +27,11 @@ export const catalogoPadrao = {
     fabricarTipoCombustivel({ id: 1, nome: 'Diesel S10' }),
     fabricarTipoCombustivel({ id: 2, nome: 'Arla 32' }),
     fabricarTipoCombustivel({ id: 3, nome: 'Gasolina', ativo: false }),
+  ],
+  categoriasVeiculo: [
+    fabricarCategoriaVeiculo({ id: 1, nome: 'Caminhão pesado' }),
+    fabricarCategoriaVeiculo({ id: 2, nome: 'Van e furgão' }),
+    fabricarCategoriaVeiculo({ id: 3, nome: 'Reboque', ativo: false }),
   ],
   postos: [
     fabricarPosto({ id: 1, nome: 'Posto Central' }),
@@ -52,6 +58,7 @@ export const handlersPadrao = [
   http.get(`${API}/veiculo`, () => HttpResponse.json(envelope(catalogoPadrao.veiculos))),
   http.get(`${API}/motorista`, () => HttpResponse.json(envelope(catalogoPadrao.motoristas))),
   http.get(`${API}/tipocombustivel`, listarCatalogo(catalogoPadrao.tiposCombustivel)),
+  http.get(`${API}/categoriaveiculo`, listarCatalogo(catalogoPadrao.categoriasVeiculo)),
   http.get(`${API}/posto`, listarCatalogo(catalogoPadrao.postos)),
   http.get(`${API}/tipomanutencao`, listarCatalogo(catalogoPadrao.tiposManutencao)),
   // O menu da gestão pede o resumo em toda tela, por causa do contador de pendências.

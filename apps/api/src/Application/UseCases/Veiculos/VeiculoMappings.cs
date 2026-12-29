@@ -11,7 +11,7 @@ namespace Frota360.Application.UseCases.Veiculos
         /// <c>Rota</c> e só o handler sabe consultá-lo. Um <c>false</c> implícito passaria
         /// despercebido e a tela mostraria "Disponível" para um carro na estrada.
         /// </summary>
-        public static VeiculoResponse ToResponse(this Veiculo v, bool emRota) => new()
+        public static VeiculoResponse ToResponse(this Veiculo v, bool emRota, string? categoria) => new()
         {
             EmRota = emRota,
             Id = v.Id,
@@ -22,6 +22,8 @@ namespace Frota360.Application.UseCases.Veiculos
             UltimoMotorista = v.UltimoMotorista,
             DataUltimaViagem = v.DataUltimaViagem,
             CapacidadeTanque = v.CapacidadeTanque,
+            CategoriaVeiculoId = v.CategoriaVeiculoId,
+            CategoriaNome = categoria,
             Ativo = v.Ativo,
             DataInclusao = v.DataInclusao
         };

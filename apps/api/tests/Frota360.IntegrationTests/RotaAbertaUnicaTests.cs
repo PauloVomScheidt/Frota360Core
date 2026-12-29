@@ -159,5 +159,23 @@ namespace Frota360.IntegrationTests
             Assert.Equal(viraANoite, seguinte?.Id);
             Assert.Null(await repositorio.GetAnteriorAoMomentoAsync(outra.EmpresaId, c.VeiculoA, dia.AddHours(15)));
         }
+
+        [Fact]
+        public async Task PontosERotasPorId_DevemRespeitarEmpresaEVeiculo()
+        {
+            await using var contexto = fixture.CriarContexto();
+            var (c, outra) = (await MontarAsync(contexto), await MontarAsync(contexto));
+            var repositorio = new RotaRepository(contexto);
+            var a = NovaRota(c, c.VeiculoA, c.MotoristaA, aberta: false);
+            (a.KmFinal, a.KmSemRotaExplicado, a.ExplicacaoKmSemRota) = (50_100, 80, "Oficina");
+            await repositorio.AddAsync(a);
+            var b = await repositorio.AddAsync(NovaRota(c, c.VeiculoB, c.MotoristaB));
+            var alheia = await repositorio.AddAsync(NovaRota(outra, outra.VeiculoA, outra.MotoristaA));
+
+            Assert.Equal([a.Id, b.Id], (await repositorio.ListarPontosAsync(c.EmpresaId)).Select(p => p.Id).Order());
+            var ponto = Assert.Single(await repositorio.ListarPontosAsync(c.EmpresaId, c.VeiculoA));
+            Assert.Equal((50_100, 80, "Oficina", false), (ponto.KmFinal, ponto.KmSemRotaExplicado, ponto.ExplicacaoKmSemRota, ponto.Aberta));
+            Assert.Equal(a.Id, Assert.Single(await repositorio.ListarPorIdsAsync(c.EmpresaId, [a.Id, alheia.Id])).Id);
+        }
     }
 }

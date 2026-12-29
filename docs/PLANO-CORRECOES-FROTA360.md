@@ -7,7 +7,7 @@
 |---|---|---|---|
 | 1. Defeitos | O sistema já faz, mas faz errado | COR-01 a COR-03 | ✅ Feitos em 23/12/2026; falta o merge |
 | 2. Melhorias | O sistema ainda não faz | MEL-01 a MEL-18 | ✅ MEL-01 a MEL-07 feitas em 23/12/2026 e MEL-08 e MEL-09 em 29/12/2026; as demais, detalhar antes de codar |
-| 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | Descrição breve; detalhar antes de codar |
+| 3. Diferenciais e indicadores | O que não vimos nos concorrentes, e números para decidir | DIF-01 a DIF-06, IND-01 a IND-05 | ✅ DIF-01 e IND-01 a IND-05 feitas em 29/12/2026; as demais, detalhar antes de codar |
 
 **Marcar como feito:** depois que uma melhoria, um diferencial ou um indicador for feito e testado, marque-o como ✅ Feito neste documento: na tabela da parte e no título do item, com a data.
 
@@ -470,23 +470,25 @@ Ideias que não apareceram nas páginas públicas dos concorrentes consultadas e
 
 | ID | Item | Tipo | Tamanho | Depende de | Situação |
 |---|---|---|---|---|---|
-| DIF-01 | Km sem explicação | Diferencial | P/M | COR-02 | |
+| DIF-01 | Km sem explicação | Diferencial | P/M | COR-02 | ✅ Feito |
 | DIF-02 | Dossiê do veículo | Diferencial | M | | |
 | DIF-03 | Confiança dos dados | Diferencial | M | | |
 | DIF-04 | Km/l por posto | Diferencial | M | | |
 | DIF-05 | Melhor dia para parar | Diferencial | M/G | COR-02 | |
 | DIF-06 | Pergunte à frota | Diferencial | G | | |
-| IND-01 | Manutenção no prazo | Indicador | P/M | | |
-| IND-02 | Uso da frota | Indicador | P/M | COR-02 | |
-| IND-03 | Custo por km contra a média | Indicador | P | | |
-| IND-04 | Preço médio do litro por posto | Indicador | P | | |
-| IND-05 | Percentual de km sem explicação | Indicador | P | DIF-01 | |
+| IND-01 | Manutenção no prazo | Indicador | P/M | | ✅ Feito |
+| IND-02 | Uso da frota | Indicador | P/M | COR-02 | ✅ Feito |
+| IND-03 | Custo por km contra a média | Indicador | P | | ✅ Feito |
+| IND-04 | Preço médio do litro por posto | Indicador | P | | ✅ Feito |
+| IND-05 | Percentual de km sem explicação | Indicador | P | DIF-01 | ✅ Feito |
 
 **Começar por:** DIF-01 e IND-01. O primeiro responde à dor de uso indevido relatada pelo nosso primeiro cliente; o segundo mostra se o Frota360 está resolvendo a manutenção.
 
 ## Diferenciais
 
 ### DIF-01: km sem explicação
+
+> ✅ **Feito em 29/12/2026** e testado. Falta o commit e o merge. É a RN31: em `/rotas`, uma faixa e a aba "Km sem rota" mostram os intervalos de mais de 10 km, e Admin ou Supervisor explica cada um. Os km de abertura e de encerramento deixaram de vir preenchidos. Limite: quem copia o último km registrado ainda esconde o uso.
 
 Compara o km final de uma rota com o km inicial da próxima do mesmo veículo. Se o carro andou 80 km no intervalo, ninguém registrou esse uso.
 
@@ -533,20 +535,26 @@ Responde em português a perguntas como "qual carro mais gastou este mês?", com
 
 ## Indicadores
 
+> ✅ **IND-01 feito em 29/12/2026** e testado. Falta o commit e o merge. É a RN32, na tela nova `/indicadores`: percentual do mês, meta (90% de início, o Admin muda), mês anterior e as manutenções da conta.
+
+> ✅ **Categorias de veículo feitas em 29/12/2026** (RN33) e testadas. Falta o commit e o merge. São a base do IND-03, que compara cada veículo com a média da categoria dele.
+
+> ✅ **IND-02 a IND-05 feitos em 29/12/2026** (RN34 a RN37) e testados. Falta o commit e o merge. `/indicadores` virou um painel de cinco cartões, com o detalhe em endereço próprio. Metas iniciais: km sem rota até 5%, combustível até 3% acima do posto mais barato, uso mínimo de 70% e custo por km até 20% acima da média da categoria.
+
 Uma tela nova com cinco números. Custo do mês, R$/km, km/l e atrasos continuam onde estão.
 
 | ID | Cálculo | Cuidado |
 |---|---|---|
 | IND-01 | Concluídas até o km e a data previstos ÷ (concluídas no período + pendentes atrasadas) | Sem as atrasadas na conta, deixar de fazer manutenção melhoraria o número |
-| IND-02 | Dias com rota ÷ dias do período, por veículo | Rota esquecida aberta infla o resultado |
-| IND-03 | R$/km do veículo ÷ R$/km da frota | Comparar veículos do mesmo porte |
-| IND-04 | Valor total ÷ litros, por posto | Separar por tipo de combustível |
+| IND-02 | Dias com rota ÷ dias de segunda a sexta, por veículo | Rota esquecida aberta infla o resultado |
+| IND-03 | R$/km do veículo em três meses contra a média da categoria | Comparar veículos da mesma categoria |
+| IND-04 | Valor pago acima do posto mais barato do mês | Separar por tipo de combustível |
 | IND-05 | Km sem explicação ÷ km total do período | O km total soma as rotas e os intervalos |
 
 **Regras da tela**
 
 - Todo indicador tem comparação com o mês anterior, uma meta e um clique que leva aos registros por trás do número.
-- A meta é definida por empresa, e esse cadastro ainda não existe.
+- A meta é definida por empresa; as cinco estão em `Empresa.Metas`.
 - Sem dados suficientes, mostrar "—", nunca zero.
 - Só a gestão vê, como na tela de custos.
 - Não criar ranking de motoristas no começo. Rotas e cargas diferentes tornam a comparação injusta, e o motorista pode parar de lançar os dados.

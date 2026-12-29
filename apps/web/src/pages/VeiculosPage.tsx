@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { categoriasVeiculoApi } from '../api/categoriasVeiculo'
 import { veiculosApi } from '../api/veiculos'
 import { mensagensDeErro } from '../api/errors'
 import type { VeiculoRequest, VeiculoResponse } from '../api/types'
@@ -21,7 +22,10 @@ import { formatDate, formatKm } from '../lib/format'
 
 const mutedText = 'var(--color-text-muted)'
 
-const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', quilometragem: '', capacidadeTanque: '' }
+/** Valor do filtro de categoria que não é um id. */
+const SEM_CATEGORIA = 'sem'
+
+const FORM_VAZIO = { nomeVeiculo: '', marcaVeiculo: '', placa: '', quilometragem: '', capacidadeTanque: '', categoria: '' }
 
 type FiltroDeSituacao = 'ativos' | 'emRota' | 'disponiveis' | 'inativos'
 
@@ -37,6 +41,7 @@ export function VeiculosPage() {
   const podeExcluir = pode.excluir(user?.role)
 
   const [situacao, setSituacao] = useState<FiltroDeSituacao>('ativos')
+  const [categoria, setCategoria] = useState('')
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<VeiculoResponse | null>(null)
   const [form, setForm] = useState(FORM_VAZIO)
@@ -46,6 +51,11 @@ export function VeiculosPage() {
   const [errosExclusao, setErrosExclusao] = useState<string[]>([])
 
   const veiculosQuery = useQuery({ queryKey: ['veiculos'], queryFn: veiculosApi.getAll })
+  const categoriasQuery = useQuery({
+    queryKey: ['categoriasVeiculo'],
+    queryFn: () => categoriasVeiculoApi.getAll(),
+    enabled: podeCadastrar,
+  })
   const fila = useFilaDeManutencao()
 
   // Cadastro e edição compartilham o mesmo formulário: o id decide o verbo HTTP.
@@ -57,11 +67,14 @@ export function VeiculosPage() {
     onSuccess: () => {
       fecharForm()
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      queryClient.invalidateQueries({ queryKey: ['rotas', 'intervalos'] })
       // A capacidade do tanque muda os avisos de cada abastecimento.
       queryClient.invalidateQueries({ queryKey: ['abastecimentos'] })
       // O odômetro editado muda `atrasada` e `kmRestantes` das manutenções do veículo.
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
       queryClient.invalidateQueries({ queryKey: ['documentos'] })
+      // `/custos` filtra pela categoria do veículo.
+      queryClient.invalidateQueries({ queryKey: ['custos'] })
     },
     onError: (error) =>
       setErros(
@@ -82,11 +95,13 @@ export function VeiculosPage() {
         ultimoMotorista: v.ultimoMotorista ?? null,
         dataUltimaViagem: v.dataUltimaViagem ?? null,
         capacidadeTanque: v.capacidadeTanque ?? null,
+        categoriaVeiculoId: v.categoriaVeiculoId ?? null,
         ativo: !v.ativo,
       }),
     onSuccess: () => {
       setErroLinha([])
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      queryClient.invalidateQueries({ queryKey: ['rotas', 'intervalos'] })
       // As pendentes do veículo inativo saem da fila, e voltam com ele.
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
       queryClient.invalidateQueries({ queryKey: ['documentos'] })
@@ -101,6 +116,7 @@ export function VeiculosPage() {
       setErrosExclusao([])
       if (editando?.id === id) fecharForm()
       queryClient.invalidateQueries({ queryKey: ['veiculos'] })
+      queryClient.invalidateQueries({ queryKey: ['rotas', 'intervalos'] })
       queryClient.invalidateQueries({ queryKey: ['manutencoes'] })
       queryClient.invalidateQueries({ queryKey: ['documentos'] })
       // A lista de rotas mostra a placa do veículo.
@@ -123,6 +139,7 @@ export function VeiculosPage() {
         ultimoMotorista: editando?.ultimoMotorista ?? null,
         dataUltimaViagem: editando?.dataUltimaViagem ?? null,
         capacidadeTanque: form.capacidadeTanque === '' ? null : Number(form.capacidadeTanque),
+        categoriaVeiculoId: form.categoria === '' ? null : Number(form.categoria),
       },
     })
   }
@@ -142,6 +159,7 @@ export function VeiculosPage() {
       placa: veiculo.placa,
       quilometragem: String(veiculo.quilometragem),
       capacidadeTanque: veiculo.capacidadeTanque ? String(veiculo.capacidadeTanque) : '',
+      categoria: veiculo.categoriaVeiculoId ? String(veiculo.categoriaVeiculoId) : '',
     })
     setErros([])
     setAberto(true)
@@ -154,7 +172,19 @@ export function VeiculosPage() {
     setErros([])
   }
 
-  const veiculos = veiculosQuery.data ?? []
+  const todos = veiculosQuery.data ?? []
+  const semCategoria = todos.filter((v) => v.ativo && !v.categoriaVeiculoId).length
+  // Saem da própria lista: o motorista não lê o catálogo, e categoria sem veículo não filtra nada.
+  const comCategoria = todos.filter((v) => v.categoriaVeiculoId)
+  const categoriasEmUso = [
+    ...new Map(comCategoria.map((v) => [String(v.categoriaVeiculoId), v.categoriaNome ?? ''])),
+  ].sort(([, a], [, b]) => a.localeCompare(b))
+  const veiculos = todos.filter(
+    (v) => categoria === '' || String(v.categoriaVeiculoId ?? SEM_CATEGORIA) === categoria,
+  )
+  const categoriasDoFormulario = (categoriasQuery.data ?? []).filter(
+    (c) => c.ativo || c.id === editando?.categoriaVeiculoId,
+  )
   const ativos = veiculos.filter((v) => v.ativo)
   const porSituacao: Record<FiltroDeSituacao, VeiculoResponse[]> = {
     ativos,
@@ -237,6 +267,25 @@ export function VeiculosPage() {
                 onChange={(e) => setForm({ ...form, placa: e.target.value.toUpperCase() })}
               />
             </div>
+            <div className="field">
+              <label htmlFor="categoriaVeiculo">Categoria</label>
+              <select
+                id="categoriaVeiculo"
+                className="input"
+                value={form.categoria}
+                onChange={(e) => setForm({ ...form, categoria: e.target.value })}
+              >
+                <option value="">Sem categoria</option>
+                {categoriasDoFormulario.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nome}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <p className="campo-largo m-0 text-sm" style={{ color: mutedText }}>
+              A categoria é opcional. Ela agrupa veículos parecidos, para comparar custo e consumo entre eles.
+            </p>
           </SecaoCampos>
 
           <SecaoCampos titulo="Odômetro e tanque">
@@ -280,20 +329,59 @@ export function VeiculosPage() {
 
       <ErrorList mensagens={erroLinha} />
 
+      {podeCadastrar && semCategoria > 0 && categoriasEmUso.length > 0 && categoria !== SEM_CATEGORIA && (
+        <div className="aviso flex flex-wrap items-center justify-between gap-3">
+          <span role="status">
+            <strong>{semCategoria === 1 ? '1 veículo ativo' : `${semCategoria} veículos ativos`} sem categoria.</strong> Eles
+            ficam de fora quando você compara veículos parecidos.
+          </span>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => {
+              setCategoria(SEM_CATEGORIA)
+              setSituacao('ativos')
+            }}
+          >
+            Ver quais
+          </button>
+        </div>
+      )}
+
       <Bloco
         titulo="Frota cadastrada"
         acoes={
-          <FiltroPilulas<FiltroDeSituacao>
-            rotulo="Situação"
-            valor={situacao}
-            onMudar={setSituacao}
-            opcoes={[
-              { valor: 'ativos', rotulo: 'Ativos', quantidade: contagem('ativos') },
-              { valor: 'emRota', rotulo: 'Em rota', quantidade: contagem('emRota') },
-              { valor: 'disponiveis', rotulo: 'Disponíveis', quantidade: contagem('disponiveis') },
-              { valor: 'inativos', rotulo: 'Inativos', quantidade: contagem('inativos') },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            {categoriasEmUso.length > 0 && (
+              <div className="field w-[230px]">
+                <select
+                  className="input"
+                  aria-label="Filtrar por categoria"
+                  value={categoria}
+                  onChange={(e) => setCategoria(e.target.value)}
+                >
+                  <option value="">Todas as categorias</option>
+                  {categoriasEmUso.map(([id, nome]) => (
+                    <option key={id} value={id}>
+                      {nome}
+                    </option>
+                  ))}
+                  <option value={SEM_CATEGORIA}>Sem categoria</option>
+                </select>
+              </div>
+            )}
+            <FiltroPilulas<FiltroDeSituacao>
+              rotulo="Situação"
+              valor={situacao}
+              onMudar={setSituacao}
+              opcoes={[
+                { valor: 'ativos', rotulo: 'Ativos', quantidade: contagem('ativos') },
+                { valor: 'emRota', rotulo: 'Em rota', quantidade: contagem('emRota') },
+                { valor: 'disponiveis', rotulo: 'Disponíveis', quantidade: contagem('disponiveis') },
+                { valor: 'inativos', rotulo: 'Inativos', quantidade: contagem('inativos') },
+              ]}
+            />
+          </div>
         }
       >
         <div className="card card-rolavel">
@@ -318,16 +406,23 @@ export function VeiculosPage() {
                 empty={veiculosQuery.isSuccess && filtrados.length === 0}
                 textoCarregando="Carregando veículos…"
                 textoErro="Não foi possível carregar os veículos."
-                textoVazio={veiculos.length === 0 ? 'Nenhum veículo cadastrado ainda.' : 'Nenhum veículo nesta situação.'}
+                textoVazio={
+                  todos.length === 0
+                    ? 'Nenhum veículo cadastrado ainda.'
+                    : categoria === ''
+                      ? 'Nenhum veículo nesta situação.'
+                      : 'Nenhum veículo com estes filtros.'
+                }
               />
               {p.itensDaPagina.map((v) => {
                 const proxima = proximaPorVeiculo.get(v.id)
                 const { rotulo, classe } = situacaoDoVeiculo(v)
                 return (
                   <tr key={v.id} style={{ opacity: v.ativo ? 1 : 0.6 }}>
-                    <td>
+                    <td className="min-w-[165px]">
                       <div className="font-semibold">{v.nomeVeiculo}</div>
                       <div style={{ color: mutedText }}>{v.marcaVeiculo}</div>
+                      {v.categoriaNome && <div style={{ color: mutedText }}>{v.categoriaNome}</div>}
                     </td>
                     <td className="placa whitespace-nowrap">{v.placa}</td>
                     <td>

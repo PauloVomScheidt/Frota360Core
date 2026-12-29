@@ -1,3 +1,4 @@
+using Frota360.Domain.ReadModels;
 using Frota360.Domain.Common;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Interfaces.Repositories;
@@ -103,6 +104,14 @@ namespace Frota360.Infrastructure.Repositories
         public async Task<bool> ExisteComTipoCombustivelAsync(int empresaId, int tipoCombustivelId)
             => await context.Abastecimentos.AsNoTracking()
                 .AnyAsync(a => a.EmpresaId == empresaId && a.TipoCombustivelId == tipoCombustivelId);
+
+        public async Task<IReadOnlyList<GastoPorPosto>> SomarPorPostoAsync(int empresaId, DateTime de, DateTime ate)
+            => await context.Abastecimentos.AsNoTracking()
+                .Where(a => a.EmpresaId == empresaId && a.DataAbastecimento >= de && a.DataAbastecimento < ate)
+                .GroupBy(a => new { a.TipoCombustivelId, Combustivel = a.TipoCombustivel!.Nome, a.PostoId, Posto = a.Posto!.Nome })
+                .Select(g => new GastoPorPosto(
+                    g.Key.TipoCombustivelId, g.Key.Combustivel, g.Key.PostoId, g.Key.Posto, g.Sum(a => a.Litros), g.Sum(a => a.Valor)))
+                .ToListAsync();
 
         public async Task<bool> ExisteComPostoAsync(int empresaId, int postoId)
             => await context.Abastecimentos.AsNoTracking()

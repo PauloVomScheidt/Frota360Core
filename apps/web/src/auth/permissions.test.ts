@@ -20,17 +20,20 @@ const SO_MOTORISTA: Sujeito[] = ['Motorista']
 const MATRIZ: Record<Entrada, Sujeito[]> = {
   gerenciarUsuarios: SO_ADMIN,
   gerenciarConvites: SO_ADMIN,
+  alterarMetas: SO_ADMIN,
   verAuditoria: SO_ADMIN,
 
   excluir: ADMIN_SUPERVISOR,
   editarCadastros: ADMIN_SUPERVISOR,
   importarPlanilha: ADMIN_SUPERVISOR,
+  explicarKmSemRota: ADMIN_SUPERVISOR,
   conferirAbastecimento: ADMIN_SUPERVISOR,
   editarManutencoes: ADMIN_SUPERVISOR,
   editarDocumentos: ADMIN_SUPERVISOR,
   editarTiposManutencao: ADMIN_SUPERVISOR,
   editarTiposDespesa: ADMIN_SUPERVISOR,
   editarTiposCombustivel: ADMIN_SUPERVISOR,
+  editarCategoriasVeiculo: ADMIN_SUPERVISOR,
   editarPostos: ADMIN_SUPERVISOR,
   receberResumoSemanal: ADMIN_SUPERVISOR,
 
@@ -39,6 +42,7 @@ const MATRIZ: Record<Entrada, Sujeito[]> = {
   verRotas: GESTAO,
   editarRotas: GESTAO,
   verCustos: GESTAO,
+  verIndicadores: GESTAO,
   verDespesas: GESTAO,
   verDocumentos: GESTAO,
   lancarDespesa: GESTAO,

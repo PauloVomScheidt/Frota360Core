@@ -57,6 +57,7 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | RF17 | Encerramento com odômetro final e data e hora de fim opcionais | ✅ |
 | RF18 | Gestão lista, filtra, corrige e remove rotas | ✅ |
 | RF19 | Motorista abre, consulta e encerra apenas as próprias rotas | ✅ |
+| RF42 | Apontamento de quilometragem sem rota registrada, com as rotas vizinhas e explicação pela gestão | ✅ |
 
 ### Manutenção
 
@@ -88,6 +89,9 @@ Todo requisito abaixo respeita os papéis da **RN01**:
 | :---- | :---- | :---- |
 | RF29 | Custo consolidado (abastecimento, manutenção, despesa) com filtros e R$/km e km/l por veículo e por mês | ✅ |
 | RF30 | Dashboard com frota em rota, custo e km do mês, manutenções que precisam de atenção, rotas em andamento e evolução de 6 meses | ✅ |
+| RF43 | Indicador de manutenção no prazo por mês, com meta da empresa, comparação com o mês anterior e os registros da conta | ✅ |
+| RF44 | Catálogo de categorias de veículo por empresa, com seis já cadastradas, para agrupar veículos parecidos e filtrar a frota e os custos | ✅ |
+| RF45 | Painel com cinco indicadores do mês (manutenção no prazo, km sem rota, preço do combustível, uso da frota e custo por km), cada um com meta da empresa, mês anterior e acesso aos registros | ✅ |
 | RF31 | Trilha de auditoria de toda escrita, com autor, data, IP e alterações | ✅ |
 | RF32 | Admin consulta a trilha por entidade, ação, usuário e período | ✅ |
 
@@ -161,6 +165,13 @@ RN01 a RN11 mantêm a numeração da primeira versão do RFC, porque o código e
 | RN28 | No lote de manutenções já feitas, o total da nota é dividido em partes iguais e a soma bate com a nota, com os centavos que sobram nos primeiros veículos; o lote é gravado inteiro ou nada é gravado | `RegrasDeLote` + `GravarLoteAsync` |
 | RN29 | O abastecimento é avisado, nunca bloqueado, quando os litros passam da capacidade do tanque em mais de 5%, o odômetro está fora de ordem ou avança mais de 1.500 km por dia, ou o consumo foge mais de 30% do habitual do veículo; corrigir o lançamento desfaz a conferência | `RegrasDeConsumo` + `ConferirAbastecimentoHandler` |
 | RN30 | Uma linha com erro impede a importação da planilha inteira; o que já existe é ignorado; motoristas entram por convite, enviado só pelo Admin, até 50 por planilha | `AnalisadorDaImportacao` + `ImportarPlanilhaHandler` |
+| RN31 | Mais de 10 km entre o fim de uma rota e o início da próxima do mesmo veículo, ou depois da última, é apontado à gestão para conferir; Admin ou Supervisor explica, e o intervalo volta à lista se o km mudar | `IntervalosSemRota` + `ExplicarIntervaloHandler` |
+| RN32 | Manutenção no prazo é a feita até o km e a data previstos; o indicador do mês a divide pelas feitas no mês mais as atrasadas ainda por fazer. Feita sem previsão, cancelada e pendente de veículo inativo ficam fora; sem registro não há percentual | `ManutencaoNoPrazo` + `GetManutencaoNoPrazoHandler` |
+| RN33 | A categoria do veículo é opcional. Inativa não entra em cadastro novo, mas continua no veículo que já a tem; em uso, não é excluída | `CategoriaDoVeiculo` + `DeleteCategoriaVeiculoHandler` |
+| RN34 | O indicador de km sem rota divide o km ainda sem explicação por todo o km do mês, somando rotas e intervalos. O intervalo é do mês em que a rota seguinte abriu | `KmSemRota` |
+| RN35 | O preço do combustível é comparado ao posto mais barato que a empresa usou no mês, combustível por combustível, ponderado pelos litros. Combustível comprado em um posto só fica fora | `PrecoDoCombustivel` |
+| RN36 | O uso da frota divide os dias com rota pelos dias de segunda a sexta de cada veículo ativo, sem descontar feriados. Rota aberta conta só o dia da abertura, e o mês corrente vai até ontem | `UsoDaFrota` |
+| RN37 | O custo por km de três meses é comparado à média da categoria do veículo, que precisa de pelo menos dois veículos com custo e km. Veículo sem categoria ou inativo fica fora | `CustoPorKm` |
 
 ## Fora do escopo
 

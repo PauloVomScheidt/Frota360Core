@@ -22,5 +22,14 @@ namespace Frota360.Infrastructure.Repositories
 
         public async Task<IReadOnlyList<Empresa>> ListarAtivasAsync()
             => await context.Empresas.AsNoTracking().Where(e => e.Ativo).OrderBy(e => e.Id).ToListAsync();
+
+        public async Task AlterarMetasAsync(int id, MetasDosIndicadores metas)
+            => await context.Empresas.Where(e => e.Id == id)
+                .ExecuteUpdateAsync(e => e
+                    .SetProperty(x => x.Metas.ManutencaoNoPrazo, metas.ManutencaoNoPrazo)
+                    .SetProperty(x => x.Metas.KmSemRota, metas.KmSemRota)
+                    .SetProperty(x => x.Metas.PrecoDoCombustivel, metas.PrecoDoCombustivel)
+                    .SetProperty(x => x.Metas.UsoDaFrota, metas.UsoDaFrota)
+                    .SetProperty(x => x.Metas.CustoPorKm, metas.CustoPorKm));
     }
 }

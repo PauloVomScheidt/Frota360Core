@@ -22,8 +22,10 @@ Todas as telas têm modo claro e escuro, escolhido no topo da página. No painel
 | `/despesas` | Despesas | Gestão |
 | `/documentos` | Documentos | Gestão — cadastro só Admin e Supervisor |
 | `/custos` | Custos | Gestão |
+| `/indicadores` | Indicadores: painel com cinco cartões | Gestão (as metas são só do Admin) |
+| `/indicadores/manutencao`, `/combustivel`, `/uso` e `/custo-por-km` | Detalhe de cada indicador | Gestão |
 | `/minhas-rotas` | Minhas rotas | Motorista |
-| `/tipos-manutencao`, `/tipos-despesa`, `/tipos-combustivel`, `/postos` | Catálogos | Admin e Supervisor |
+| `/categorias-veiculo`, `/tipos-manutencao`, `/tipos-despesa`, `/tipos-combustivel`, `/postos` | Catálogos | Admin e Supervisor |
 | `/importar` | Importar planilha | Admin e Supervisor |
 | `/usuarios`, `/convites`, `/auditoria` | Administração | Admin |
 | `/perfil` | Meu cadastro e troca de senha | Todos |
@@ -77,7 +79,7 @@ Custo, frota e km do mês no topo; logo abaixo, a fila de manutenção, da mais 
 ![Dashboard](imagens/dashboard.png)
 
 ### Rotas
-Partida e chegada, motorista, veículo, odômetro inicial e final, situação e o botão de encerrar.
+Partida e chegada, motorista, veículo, odômetro inicial e final, situação e o botão de encerrar. Quando um veículo andou sem rota registrada, uma faixa no topo mostra quantos km faltam conferir, e a aba "Km sem rota" reúne os intervalos para explicar e os já explicados.
 
 ![Rotas](imagens/rotas.png)
 

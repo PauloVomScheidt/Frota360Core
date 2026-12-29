@@ -36,7 +36,7 @@ namespace Frota360.Tests.UseCases.Auditoria
         [Fact]
         public void EntidadeForaDoVocabulario_DeveSerInvalida()
         {
-            Assert.False(_validator.Validate(new ConsultarAuditoriaRequest { Entidade = "Empresa" }).IsValid);
+            Assert.False(_validator.Validate(new ConsultarAuditoriaRequest { Entidade = "Sessao" }).IsValid);
         }
 
         [Fact]

@@ -64,7 +64,10 @@ Definido em [`apps/web/src/App.tsx`](../apps/web/src/App.tsx). Qualquer rota des
 | `/despesas` | `DespesasPage` | Gestão — leitura e escrita |
 | `/documentos` | `DocumentosPage` | Gestão — escrita só Admin / Supervisor |
 | `/custos` | `CustosPage` | Gestão — somente leitura |
+| `/indicadores` | `IndicadoresPage` | Gestão — as metas são só do Admin |
+| `/indicadores/{manutencao,combustivel,uso,custo-por-km}` | `ManutencaoNoPrazoPage`, `PrecoDoCombustivelPage`, `UsoDaFrotaPage`, `CustoPorKmPage` | Gestão |
 | `/minhas-rotas` | `MinhasRotasPage` | **Motorista** |
+| `/categorias-veiculo` | `CategoriasVeiculoPage` | **Admin / Supervisor** |
 | `/tipos-manutencao` | `TiposManutencaoPage` | **Admin / Supervisor** |
 | `/tipos-despesa` | `TiposDespesaPage` | **Admin / Supervisor** |
 | `/tipos-combustivel` | `TiposCombustivelPage` | **Admin / Supervisor** — mas a **leitura** do catálogo na API é aberta a todos, para o Motorista lançar |
@@ -221,8 +224,9 @@ Cadastro completo para a gestão; **leitura para o motorista**, que chega aqui p
 - **Inativar/Ativar** é um botão da linha, como nos catálogos (`pode.editarCadastros`): um `PUT` com o registro inteiro e o `ativo` invertido. Veículo em rota é 422, mostrado acima da lista. Invalida `['veiculos']` e `['manutencoes']`, porque as pendentes dele saem da fila.
 - **Onde o inativo aparece (RN23)**: os formulários de rota, abastecimento e manutenção usam `veiculosParaLancar` (`lib/veiculo.ts`), que só mantém o inativo se o registro em edição já for dele. Os **filtros** e o formulário de **despesa** usam `OpcoesDeVeiculo`, que o põe num grupo "Inativos" no fim. O dashboard conta só os ativos.
 - **Coluna "Próxima manutenção"**: a pendência mais urgente do veículo, com a barra "Quanto falta", de `useFilaDeManutencao` (§5.1). Sem pendência, "Nada agendado". Com mais de 100 pendentes a lista é parcial, e a tela não afirma "Nada agendado" para quem ficou de fora. Por isso salvar e excluir veículo também invalidam `['manutencoes']`.
-- Campos do formulário: nome, marca, placa (maiúsculas automáticas), quilometragem e capacidade do tanque (opcional; sem ela não há aviso de litros acima do tanque).
-- **Detalhe importante**: `ultimoMotorista` e `dataUltimaViagem` não estão no formulário — são preenchidos pela operação de rotas. Como o `PUT` substitui o registro inteiro, a edição reenvia esses dois campos (e o `ativo`) intactos, e Inativar/Ativar reenvia também o `capacidadeTanque`, vindos do registro carregado. Alterar isso sem cuidado apaga o histórico do veículo.
+- **Categoria (RN33)**: aparece sob a marca. O filtro sai da própria lista (`categoriaNome`), porque o motorista não lê o catálogo, e só existe se algum veículo tiver categoria. A faixa "N veículos ativos sem categoria" é só para quem edita. Salvar invalida também `['custos']`.
+- Campos do formulário: nome, marca, placa (maiúsculas automáticas), categoria (opcional), quilometragem e capacidade do tanque (opcional; sem ela não há aviso de litros acima do tanque).
+- **Detalhe importante**: `ultimoMotorista` e `dataUltimaViagem` não estão no formulário — são preenchidos pela operação de rotas. Como o `PUT` substitui o registro inteiro, a edição reenvia esses dois campos (e o `ativo`) intactos, e Inativar/Ativar reenvia também o `capacidadeTanque` e o `categoriaVeiculoId`, vindos do registro carregado. Alterar isso sem cuidado apaga o histórico do veículo.
 - A placa é aceita nos dois formatos (`ABC1234` e `ABC1D23`) e o servidor a grava sempre em maiúsculas — o `text-transform` da tela é conveniência, não a regra.
 - **Placa repetida na empresa é 422** (RN02, desde 13/11/2026): *"Já existe um veículo com a placa X nesta empresa."* aparece no formulário pelo caminho comum de `mensagensDeErro()`, sem tratamento próprio na tela.
 - **Excluir veículo com rota associada é 422** (RN08): a mensagem *"Não é possível excluir um veículo com rotas associadas…"* aparece dentro do próprio `ConfirmDialog`, que recebe `erros={errosExclusao}`. É o caso mais comum de exclusão recusada nesta tela.
@@ -237,18 +241,19 @@ Cadastro completo para a gestão; **leitura para o motorista**, que chega aqui p
 Esta é a tela de **toda a frota**. O motorista não a alcança — ele tem `/minhas-rotas` (§5.9).
 
 - **Filtro Todas / Abertas / Encerradas** em pílulas, aplicado no servidor (`ativo` de `GET /rota`); trocar volta para a primeira página. "Encerradas" é `ativo=false`, então inclui a rota "Inativa" (sem data de fim).
+- **Km sem rota (RN31)**, `components/IntervalosSemRota.tsx`: aba própria no filtro da lista (a aba vive na URL, `?aba=semRota`), com as pílulas **Para explicar** e **Explicados**; cada item traz km, período, rotas vizinhas e abastecimentos do intervalo. Admin e Supervisor (`pode.explicarKmSemRota`) explicam ou corrigem na própria linha; o Operador só vê. Enquanto houver o que explicar, uma faixa acima da lista mostra "N intervalos para conferir, X km sem rota registrada", e o "Ver quais" abre a aba. O texto pede para conferir, nunca acusa.
 
 A rota tem um ciclo de vida: nasce **ativa** com o hodômetro de abertura e é **encerrada** por uma ação própria, que apura a quilometragem percorrida e avança o odômetro do veículo.
 
 - Formulário: **partida, chegada** (endereços — desde 08/09/2026 substituem os antigos `origem`/`destino`, que saíram da entidade), motorista (select), veículo (select), início e **quilometragem inicial**. Os dois endereços saem do componente compartilhado **`TrajetoRota`** — ver §8.3. Não há mais campo de "fim" nem de "situação" — a API os removeu dos requests justamente para que encerrar seja a única transição de estado (por `PUT` dava para "encerrar" uma rota sem calcular km nem tocar no odômetro).
 - **Veículo em rota aparece desabilitado no seletor**, com "— em rota" (RN22). Na edição de rota aberta, o veículo dela continua disponível; na de rota encerrada, nenhum é bloqueado, como no servidor. Motorista ocupado não é sinalizado na lista: quem avisa é o 422.
 - A **quilometragem inicial só aparece na criação**: o `PUT` não altera esse número, então exibi-lo na edição sugeriria um poder que a tela não tem.
-- O formulário **sugere a quilometragem inicial** como o odômetro atual do veículo selecionado, reaplicando a sugestão quando o veículo muda, mas nunca sobrescrevendo um número digitado à mão (compara com a última sugestão emitida; em `/manutencoes` a mecânica é outra, §5.5). O select de veículos mostra o km atual de cada um.
+- A **quilometragem inicial começa vazia** desde 29/12/2026, e o placeholder pede "O que está no painel". A sugestão antiga (o odômetro do sistema) fazia o número ser aceito sem olhar, e com ela todo uso sem rota sumia (RN31). O select de veículos ainda mostra o km de cada um aqui, na tela da gestão.
 - Regras lembradas na própria tela: a quilometragem inicial não pode ser menor que o odômetro do veículo (422 com o km atual na mensagem) e, quando é maior, o odômetro é atualizado **já na abertura** — o veículo rodou fora do sistema, e o número mais recente vence. Por isso o cadastro invalida também `['veiculos']` e `['manutencoes']`.
-- **Encerrar** aparece só em linha ativa e abre um `FormDialog` com km final (pré-preenchido com o odômetro atual do veículo, `min` no km de abertura) e data e hora de fim opcionais (limitadas entre o início e agora; em branco, a API assume "agora"). No sucesso, invalida `['rotas']`, `['veiculos']` **e `['manutencoes']`** — ver §6.4.
+- **Encerrar** aparece só em linha ativa e abre um `FormDialog` com km final (vazio, pelo mesmo motivo; `min` no km de abertura) e data e hora de fim opcionais (limitadas entre o início e agora; em branco, a API assume "agora"). No sucesso, invalida `['rotas']`, `['veiculos']` **e `['manutencoes']`** — ver §6.4.
 - **Início e fim são `datetime-local`** (MEL-07), pré-preenchidos com agora, aqui e em `/minhas-rotas`. `formatMomento` esconde a hora 00:00: é rota antiga, gravada só com o dia.
 - Os 422 do encerramento (rota já encerrada, km final menor que o inicial, data de fim anterior à de início) caem no `ErrorList` do próprio diálogo.
-- A `RotaResponse` é flat (só traz as FKs), então a tela cruza `codigoMotorista`/`codigoVeiculo` com as listas de motoristas e veículos para exibir nome e placa; sem correspondência, mostra `#id`. O mapa de veículos serve também à sugestão de km.
+- A `RotaResponse` é flat (só traz as FKs), então a tela cruza `codigoMotorista`/`codigoVeiculo` com as listas de motoristas e veículos para exibir nome e placa; sem correspondência, mostra `#id`.
 - A coluna **Quilometragem** mostra `kmPercorrido` (que vem persistido da API — não é recalculado aqui) e, abaixo, o intervalo `kmInicial → kmFinal`; nas rotas ativas, só o km de abertura.
 - O status é **derivado**, não vem da API: `ativo` → "Ativa"; senão com `dataFim` → "Encerrada"; senão → "Inativa". A função vive em `src/lib/rota.ts` (`statusDaRota`), compartilhada com `/minhas-rotas` para que as duas telas nomeiem o mesmo estado do mesmo jeito.
 - **Editar a rota de um motorista rebaixado preserva o motorista.** Ele some de `GET /motorista`, mas o select da edição ganha uma opção só para ele ("Fulano (não é mais motorista)"), montada com o `nomeMotorista` desnormalizado. Sem ela o `<select required>` caía em "Selecione…" e a rota só salvava reatribuída a outra pessoa.
@@ -340,7 +345,7 @@ Layout pensado para uso rápido, não para auditoria:
 
 1. **Rota em andamento** em destaque no topo: partida → chegada, veículo, data de abertura, km de saída, a **estimativa de distância e duração** quando a rota tem traçado, e dois botões — **Lançar abastecimento** (link para `/abastecimentos`, onde o formulário já trava o veículo da rota) e **Encerrar rota**.
 1. **Meu mês** — três colunas logo abaixo: **km rodado no mês** (`GET /rota/resumo`, que para o motorista soma só as rotas dele — o recorte é do servidor), **meus abastecimentos** (`GET /abastecimento/resumo`, quantidade e valor, mesmo recorte) e **manutenção do veículo da rota ativa** (a pendência mais urgente de `GET /manutencao?status=Pendente&veiculoId=`, com `badgeDaManutencao`; `Em dia` quando não há nenhuma; sem rota aberta, o cartão pede para abrir uma).
-2. **Abrir rota** no cabeçalho, desabilitado enquanto houver rota ativa (com o motivo no `title`) ou se não houver veículo cadastrado. O formulário **não tem seletor de motorista**: o `POST /rota` sai sem `codigoMotorista` (`AbrirMinhaRotaRequest`), porque a API grava o id do usuário logado e ignora o corpo. Veículo que já está em rota aparece desabilitado. A sugestão de quilometragem pelo veículo escolhido é a mesma de `/rotas`; `dataInicio` já vem com hoje.
+2. **Abrir rota** no cabeçalho, desabilitado enquanto houver rota ativa (com o motivo no `title`) ou se não houver veículo cadastrado. O formulário **não tem seletor de motorista**: o `POST /rota` sai sem `codigoMotorista` (`AbrirMinhaRotaRequest`), porque a API grava o id do usuário logado e ignora o corpo. Veículo que já está em rota aparece desabilitado. As duas quilometragens começam vazias, e o select de veículos **não mostra o km**: ver o último registro ensinaria a copiá-lo (RN31). O motorista também não recebe aviso de intervalo; só o 422 de km menor cita o odômetro. `dataInicio` já vem com hoje.
 3. **Histórico** — tabela das rotas encerradas, com km percorrido e o intervalo de odômetro.
 
 **Aviso de manutenção.** Ao escolher o veículo no formulário de abrir rota, as pendências daquele veículo aparecem logo abaixo do seletor — contorno vermelho quando há alguma atrasada. Vem de `GET /manutencao?status=Pendente&veiculoId=` — **uma consulta por veículo escolhido** (a mesma chave do cartão de manutenção do "Meu mês"); a versão antiga baixava as pendências da frota inteira e agrupava no cliente, o que a paginação de `/manutencao` inviabilizou. **Não bloqueia a abertura**: informa no momento em que a informação decide algo, e quem decide é o motorista.
@@ -427,6 +432,18 @@ Outros detalhes que decidem se o número é confiável:
 
 Cache: **`['custos', filtro]`** para a lista e **`['custos', 'resumo', recorte]`** para os totais — o recorte do resumo não carrega paginação, senão trocar de página refaria as somas. Ao contrário de `['auditoria']`, esta chave **é** invalidada de fora: ver a segunda cadeia longa em §6.4.
 
+### 5.9.2.1 `/indicadores` (gestão)
+
+Painel com cinco cartões: manutenção no prazo (RN32), km sem rota (RN34), preço do combustível (RN35), uso da frota (RN36) e custo por km (RN37). Cada um traz o valor, a conta em uma linha, a meta, o mês anterior e o link para os registros. O front não calcula nada.
+
+- **Detalhes** em `/indicadores/{manutencao,combustivel,uso,custo-por-km}`, todas com `PaginaDoIndicador` (`components/Indicadores.tsx`). O km sem rota não tem página: leva a `/rotas?aba=semRota`.
+- **Uma definição por indicador** em `lib/indicador.ts` (`DefinicaoDoIndicador`: consulta, textos e leitura), usada pelo cartão e pela página. Indicador novo começa por ela.
+- **O mês vive na URL** (`?mes=2026-11`, `useMesDoIndicador`), vale para os cinco e acompanha a ida ao detalhe e a volta. São os últimos 13; valor inválido cai no corrente.
+- **Sem dado é "—"**, nunca zero, e o cartão diz o motivo.
+- "Alterar metas" (`MetasFormulario`, as cinco juntas) aparece só para o Admin (`pode.alterarMetas`), depois que os cinco carregam: o corpo leva todas.
+- O texto do combustível informa e não manda trocar de posto; o do custo por km diz "acima da média", nunca "ruim".
+- As chaves `['indicadores', x, ano, mes]` têm `staleTime: 0`: quase toda tela muda os números, e refazer ao abrir dispensa invalidá-los em cada uma. Só as metas as invalidam.
+
 ### 5.9.3 `/despesas` (gestão)
 
 Onde entra o custo que não tinha lugar nenhum: pedágio, multa, IPVA, seguro, licenciamento. É a **terceira origem** de `/custos`, e a única cuja tabela é fonte de verdade — as outras duas são lidas das telas de abastecimento e manutenção.
@@ -482,6 +499,10 @@ Os dois catálogos que sustentam o apontamento de abastecimento, no mesmo format
 - ⚠️ **A tela é de Admin/Supervisor, mas o endpoint de leitura é aberto a todos os papéis.** É a diferença em relação a `/tipos-despesa`: o motorista lança abastecimento e precisa dos dois catálogos para preencher o formulário. `pode.editarTiposCombustivel`/`pode.editarPostos` escondem só a tela e o item de menu.
 - **Inativar é o caminho, não excluir**, como no catálogo de despesa: o DELETE de um item em uso devolve 422 pedindo exatamente isso, exibido dentro do `ConfirmDialog`.
 - ⚠️ **Renomear muda o que duas telas exibem** — o catálogo e a lista de abastecimentos, que desnormaliza os dois nomes. **Não** muda `/custos`: a categoria da linha de custo do abastecimento é a constante "Combustível", não o nome do tipo. Por isso a mutação invalida duas chaves, e não três como a de tipo de despesa (§6.4).
+
+### 5.9.5.1 `/categorias-veiculo` (Admin / Supervisor)
+
+`CatalogoSimples` com a propriedade `palavras`, que troca "tipo" por "categoria" nos rótulos. Invalida `['veiculos']`, que traz o nome. Em `/custos`, o filtro de categoria limpa o veículo escolhido e restringe a lista de veículos aos dela.
 
 ### 5.9.6 `/importar` (Admin / Supervisor)
 
@@ -542,7 +563,7 @@ Dois formulários, sem tabela: **nome, CPF e data de nascimento** do próprio us
 
 ### 6.4 Chaves do React Query
 
-`['motoristas']`, `['veiculos']`, `['rotas', pagina, tamanho, situacao]`, `['rotas', 'minhas']`, `['rotas', 'resumo', intervalo]`, `['rotas', 'minhas', 'resumo', intervalo]`, `['manutencoes', 'resumo']`, `['abastecimentos', 'resumo', recorte]`, `['usuarios']`, `['convites']`, `['perfil']`, `['manutencoes', filtro]`, `['abastecimentos', filtro]`, `['auditoria', filtro]`, `['custos', filtro]`, `['custos', 'resumo', recorte]`, `['despesas', filtro]`, `['documentos']`, `['documentos', 'resumo']`, `['tiposDespesa']`, `['tiposDespesa', 'ativos']`, `['tiposCombustivel']`, `['tiposCombustivel', 'ativos']`, `['postos']`, `['postos', 'ativos']`, `['tiposManutencao']` e `['tiposManutencao', 'ativos']` — invalidadas após cada mutação da respectiva tela (e cruzadas quando uma exclusão afeta outra lista). `staleTime` de 30 s e sem retry em erro < 500 ([`apps/web/src/lib/queryClient.ts`](../apps/web/src/lib/queryClient.ts)).
+`['motoristas']`, `['veiculos']`, `['rotas', pagina, tamanho, situacao]`, `['rotas', 'minhas']`, `['rotas', 'resumo', intervalo]`, `['rotas', 'intervalos']`, `['rotas', 'minhas', 'resumo', intervalo]`, `['manutencoes', 'resumo']`, `['abastecimentos', 'resumo', recorte]`, `['usuarios']`, `['convites']`, `['perfil']`, `['manutencoes', filtro]`, `['abastecimentos', filtro]`, `['auditoria', filtro]`, `['custos', filtro]`, `['custos', 'resumo', recorte]`, `['despesas', filtro]`, `['documentos']`, `['documentos', 'resumo']`, `['indicadores', x, ano, mes]`, `['tiposDespesa']`, `['tiposDespesa', 'ativos']`, `['tiposCombustivel']`, `['tiposCombustivel', 'ativos']`, `['postos']`, `['postos', 'ativos']`, `['tiposManutencao']` e `['tiposManutencao', 'ativos']` — invalidadas após cada mutação da respectiva tela (e cruzadas quando uma exclusão afeta outra lista). `staleTime` de 30 s e sem retry em erro < 500 ([`apps/web/src/lib/queryClient.ts`](../apps/web/src/lib/queryClient.ts)).
 
 ⚠️ **`['rota', 'calculo', latPartida, lngPartida, latChegada, lngChegada]` é a única chave que existe por causa de dinheiro.** Cada acerto de cache é uma chamada à Google que **não** foi cobrada. Por isso ela carrega as quatro coordenadas (par idêntico nunca recalcula), usa `staleTime: Infinity` em vez dos 30 s do padrão, e `retry: false` — repetir automaticamente uma chamada faturada que falhou seria pagar duas vezes pelo mesmo erro. Ninguém a invalida.
 
@@ -555,6 +576,7 @@ Cruzamentos que não são óbvios, conferidos no código:
 - **Excluir veículo** invalida `['rotas']` — a tabela de rotas exibe a placa dele. Motorista não tem exclusão: é um usuário, e usuário só é desativado.
 - **Salvar, inativar ou excluir veículo** invalida `['manutencoes']` — nome, placa e odômetro aparecem na fila, e o contador do menu sai do resumo.
 - **Salvar, inativar ou ativar veículo** invalida também `['abastecimentos']` — a capacidade do tanque muda os avisos da lista.
+- **Tudo que avança o odômetro** (salvar veículo, abastecimento, concluir ou corrigir manutenção, lote) invalida `['rotas', 'intervalos']`: o trecho depois da última rota sai do odômetro. As ações de rota já a alcançam pelo prefixo `['rotas']`.
 - **Concluir uma manutenção, ou corrigir a conclusão,** invalida também `['veiculos']` e `['custos']` ([ManutencoesPage.tsx](../apps/web/src/pages/ManutencoesPage.tsx)) — o odômetro pode ter avançado.
 - **Abrir** ([RotasPage.tsx](../apps/web/src/pages/RotasPage.tsx)) e **encerrar** ([RotasPage.tsx](../apps/web/src/pages/RotasPage.tsx)) uma rota invalidam `['rotas']`, `['veiculos']` e `['manutencoes']`. É a cadeia mais longa do app: rota → veículo → manutenção. Os dois momentos mexem no odômetro (a abertura quando `kmInicial` é maior que o atual; o encerramento quando `kmFinal` é), e é do odômetro que `atrasada` e `kmRestantes` dependem. Sem invalidar a ponta da cadeia, o alerta de atraso só apareceria no próximo `staleTime`.
 - **Excluir uma rota** invalida `['rotas']` **e `['veiculos']`** — se a rota estava aberta, o veículo volta a `Disponível` na coluna Situação de `/veiculos` (§5.3). Não invalida `['manutencoes']`: excluir não mexe no odômetro.
@@ -586,9 +608,11 @@ Cruzamentos que não são óbvios, conferidos no código:
 | | `POST /convite/aceitar` (anônimo) | AcceptInvitePage — **já devolve sessão autenticada** (com `nomeEmpresa`); leva `cpf`/`dataNascimento` opcionais |
 | **auditoria** | `GET /auditoria?pagina=&tamanhoPagina=&entidade=&acao=&usuarioId=&de=&ate=` (Admin) | AuditoriaPage — paginado: `dados` é um `ResultadoPaginado<T>`, não um array |
 | **custo** | `GET /custo?pagina=&tamanhoPagina=&veiculoId=&motoristaId=&origem=&de=&ate=` · `GET /custo/resumo?veiculoId=&motoristaId=&origem=&de=&ate=` (gestão) | CustosPage — a lista é paginada (`ResultadoPaginado<T>`); o resumo é a **única agregação servida pela API** |
+| **indicador** | `GET /indicador/{manutencao,km-sem-rota,combustivel,uso,custo-por-km}?ano=&mes=` (gestão) · `PUT /indicador/metas` (Admin) | IndicadoresPage e as quatro páginas de detalhe |
 | **despesa** | `GET /despesa?pagina=&tamanhoPagina=&veiculoId=&tipoDespesaId=&motoristaId=&de=&ate=` · `GET /despesa/resumo?<mesmos filtros>` | DespesasPage |
 | **tipodespesa** | `GET /tipodespesa?apenasAtivos=`, `POST`, `PUT /{id}`, `DELETE /{id}` (gestão; escrita e DELETE Admin+Supervisor) | TiposDespesaPage e o seletor de DespesasPage |
 | **documento** | `GET /documento` · `GET /documento/resumo` (gestão) · `POST`, `PUT /{id}`, `DELETE /{id}` (Admin, Supervisor) | DocumentosPage, Dashboard e menu (resumo) |
+| **categoriaveiculo** | `GET /categoriaveiculo?apenasAtivos=` (gestão), `POST`, `PUT /{id}`, `DELETE /{id}` (Admin+Supervisor) | CategoriasVeiculoPage, o formulário de VeiculosPage e o filtro de CustosPage |
 | **tipocombustivel** | `GET /tipocombustivel?apenasAtivos=` (**qualquer autenticado**, Motorista incluído), `POST`, `PUT /{id}`, `DELETE /{id}` (Admin+Supervisor) | TiposCombustivelPage e o seletor de AbastecimentosPage — a query **não** usa `enabled`, ao contrário de `['motoristas']` |
 | **posto** | `GET /posto?apenasAtivos=` (**qualquer autenticado**), `POST`, `PUT /{id}`, `DELETE /{id}` (Admin+Supervisor) | PostosPage e o seletor de AbastecimentosPage; item em uso no DELETE → **422** pedindo para inativar |
 | **usuario** | `GET /usuario` (Admin) | UsuariosPage, **AuditoriaPage** (select "Quem") |
@@ -608,6 +632,7 @@ Cruzamentos que não são óbvios, conferidos no código:
 | **rota** | `GET /rota?pagina=&tamanhoPagina=&ativo=` · `GET /rota/minhas?<idem>` · `GET /rota/resumo?de=&ate=` · `POST /rota`, `GET/PUT/DELETE /rota/{id}` | RotasPage, Dashboard — o POST leva `kmInicial` e **pode avançar o odômetro do veículo**; o PUT não mexe em `kmInicial`, `ativo` nem `dataFim` |
 | | `GET /rota/resumo?de=&ate=` (**qualquer autenticado**) | Dashboard (frota inteira) e MinhasRotasPage — para o Motorista a API soma **só as rotas dele** |
 | | `GET /rota/condutor?veiculoId=&momento=` (gestão) | DespesasPage, no diálogo "Identificar condutor" — chave `['rotas','condutor',…]`, que cai junto com `['rotas']` |
+| | `GET /rota/intervalos` (gestão) · `PUT /rota/{id}/intervalo` (Admin e Supervisor) | RotasPage, na faixa de km sem rota — chave `['rotas','intervalos']` |
 | | `GET /rota/minhas` (Motorista) | MinhasRotasPage — sem parâmetro: o motorista vem da claim |
 | | `POST /rota` sem `codigoMotorista` | MinhasRotasPage (`abrirMinha`) — a API grava o id do usuário logado |
 | | `POST /rota/{id}/encerrar` | encerramento — apura `kmPercorrido` e **pode avançar o odômetro do veículo**; para o motorista, rota alheia → 404 |
@@ -640,6 +665,8 @@ Cruzamentos que não são óbvios, conferidos no código:
 | Ver visão geral, motoristas e rotas da frota | ✅ | ✅ | ✅ | — |
 | Ver veículos e manutenções | ✅ | ✅ | ✅ | ✅ (leitura, sem custo) |
 | Criar/editar rotas da frota | ✅ | ✅ | ✅ | — |
+| Ver os km sem rota registrada | ✅ | ✅ | ✅ | — |
+| Explicar os km sem rota | ✅ | ✅ | — | — |
 | Ver/abrir/encerrar **as próprias** rotas | — | — | — | ✅ |
 | Criar/editar veículos | ✅ | ✅ | — | — |
 | Criar/editar/concluir manutenções e tipos | ✅ | ✅ | — | — |
@@ -647,6 +674,8 @@ Cruzamentos que não são óbvios, conferidos no código:
 | Ver os avisos na lista de abastecimentos | ✅ | ✅ | ✅ | — (só no formulário) |
 | Marcar abastecimento como conferido | ✅ | ✅ | — | — |
 | Ver os custos consolidados (`/custos`) | ✅ | ✅ | ✅ | — |
+| Ver os indicadores (`/indicadores`) | ✅ | ✅ | ✅ | — |
+| Alterar a meta de manutenção no prazo | ✅ | — | — | — |
 | Lançar e corrigir despesa (`/despesas`) | ✅ | ✅ | ✅ | — |
 | Ver os documentos (`/documentos`) | ✅ | ✅ | ✅ | — (só a própria CNH, em `/perfil`) |
 | Cadastrar e renovar documentos | ✅ | ✅ | — | — |
@@ -909,12 +938,12 @@ Não há `vitest.config.ts` separado: o Vitest reaproveita a config do Vite (plu
 - **`renderizar.tsx`, opções de navegação** — `rota` aceita também `{ pathname, state }`, para simular quem chega por redirecionamento (`state.from` do `RequireAuth`), e `roteador: false` dispensa o `MemoryRouter` — é como se testa o `App`, que traz o próprio `BrowserRouter` (a URL inicial vai por `window.history.pushState` antes do render).
 - **`RotaAtual.tsx`** — sonda de navegação: posta como `<Route path="*" element={<RotaAtual />} />` ao lado da tela, mostra num `role="status"` (nome "Rota atual") para onde ela mandou o usuário e a origem de `state.from`. É como os testes conferem "vai para `rotaInicial(role)`" sem montar as telas de destino.
 - **`capturar.ts`** — `capturar(metodo, caminho, responder?)` registra um handler e devolve o **array das chamadas recebidas**, cada uma com `url`, `params` (a query já como objeto) e `corpo` (o JSON já lido). É como os testes de tela conferem o que foi enviado: `expect(criar[0].corpo).not.toHaveProperty('valor')`, `expect(lista.at(-1)?.params).toMatchObject({ pagina: '2' })`. `responderJson(dados)` e `responderErro(status, erros)` montam as respostas com o envelope.
-- **`suiteCatalogo.tsx`** — `testarCatalogo(config)`, a bateria dos quatro catálogos (`/postos`, `/tipos-combustivel`, `/tipos-despesa`, `/tipos-manutencao`): listar inclusive inativos, cadastrar e editar com o corpo conferido, 422 de nome duplicado, inativar pela linha, excluir com 422 de "em uso" e esconder tudo para quem não edita. Cada `XPage.test.tsx` continua ao lado da sua tela, chama a suíte com rótulos e corpos próprios e acrescenta o que só ela tem (CNPJ do posto, intervalo do tipo de manutenção).
+- **`suiteCatalogo.tsx`** — `testarCatalogo(config)`, a bateria dos cinco catálogos (`/categorias-veiculo`, `/postos`, `/tipos-combustivel`, `/tipos-despesa`, `/tipos-manutencao`): listar inclusive inativos, cadastrar e editar com o corpo conferido, 422 de nome duplicado, inativar pela linha, excluir com 422 de "em uso" e esconder tudo para quem não edita. Cada `XPage.test.tsx` continua ao lado da sua tela, chama a suíte com rótulos e corpos próprios e acrescenta o que só ela tem (CNPJ do posto, intervalo do tipo de manutenção).
 - **`consultas.ts`** — `porTextoCompleto(texto | regex)`, matcher para `getByText` que compara o texto **inteiro** do elemento, filhos incluídos ("37 lançamentos" com o número num `<strong>`), e fica com o elemento mais interno; e `normalizar`, que colapsa espaços — inclusive o não separável do `Intl` em "R$ 1,00".
 - **`googleMapsFalso.ts`** + **`mapaFalso.tsx`** — substitutos de `lib/googleMaps`, `CampoEndereco` e `MapaRota` para `vi.mock` (receita no topo do primeiro). `mapaDisponivel: false` tira o `APIProvider` e o SDK de cena; o `CampoEndereco` falso é um input com o botão "Escolher sugestão para Partida/Chegada", que entrega os `PONTOS_FALSOS`. O resto do `TrajetoRota` roda de verdade contra o MSW. São dois arquivos porque misturar componente e constante dispara o `only-export-components` do oxlint.
 - **`renderizar.tsx`** — `renderizar(ui, { rota, papel })` envolve o componente num `QueryClientProvider` com um **`QueryClient` novo por chamada** (queries e mutations com `retry: false`, para um erro aparecer na primeira tentativa) e num `MemoryRouter` com `initialEntries={[rota]}`. Com `papel`, grava a sessão pelo **próprio `tokenStorage.setSession`**, com uma `SessaoResponse` da fábrica — o `useSession` a lê como leria depois de um login. Devolve o resultado do `render` mais `user` (`userEvent.setup()`) e o `queryClient`.
 - **`fabricas.ts`** — `fabricarVeiculo`, `fabricarRota`, `fabricarManutencao`, `fabricarAbastecimento`, `fabricarDespesa`, `fabricarUsuario`, `fabricarMotorista`, `fabricarSessao`, `fabricarResumo` (`{ quantidade, valorTotal }` dos rodapés), `fabricarPerfil`, `fabricarLogAuditoria`, as de custo (`fabricarResumoCustos` — com o `total` somado das três origens, como no servidor —, `fabricarCustoPorVeiculo`, `fabricarCustoPorMes`, `fabricarLancamentoCusto`) e as dos catálogos (`fabricarTipoCombustivel`, `fabricarPosto`, `fabricarTipoManutencao`, `fabricarTipoDespesa`). Cada uma devolve o `*Response` completo de `types.ts` e aceita `Partial` para sobrescrever só o que o teste precisa; o id é sequencial por arquivo de teste. Os envelopes: `envelope(dados)` (sucesso), `envelopeDeErro(erros)` (o formato de um 422) e `paginado(itens, pagina, tamanhoPagina, total)` para as seis listas que devolvem `ResultadoPaginado<T>` — o `total` explícito simula uma página de uma lista maior, que é o que faz o rodapé de `Paginacao` aparecer. O `valor` do abastecimento é derivado de `litros × valorLitro`, como no servidor.
-- **`servidor.ts`** — `setupServer` com os handlers padrão dos catálogos que várias telas pedem: `GET /veiculo`, `/motorista`, `/tipocombustivel`, `/posto`, `/tipomanutencao` e `/tipodespesa`, mais `/manutencao` (vazia) e `/manutencao/resumo` (zerado), que o menu e a fila pedem em quase toda tela. Os quatro catálogos respeitam `?apenasAtivos=true` (o `catalogoPadrao` tem um item inativo em combustível e em posto, para o filtro ser observável). Exporta também `API` (a base URL) e o `catalogoPadrao`, para o teste conferir o que a tela mostra.
+- **`servidor.ts`** — `setupServer` com os handlers padrão dos catálogos que várias telas pedem: `GET /veiculo`, `/motorista`, `/categoriaveiculo`, `/tipocombustivel`, `/posto`, `/tipomanutencao` e `/tipodespesa`, mais `/manutencao` (vazia) e `/manutencao/resumo` (zerado), que o menu e a fila pedem em quase toda tela. Os cinco catálogos respeitam `?apenasAtivos=true` (o `catalogoPadrao` tem um item inativo em combustível e em posto, para o filtro ser observável). Exporta também `API` (a base URL) e o `catalogoPadrao`, para o teste conferir o que a tela mostra.
 
 ### 11.3 Regras ao escrever um teste
 

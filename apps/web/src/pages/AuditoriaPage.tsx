@@ -27,10 +27,12 @@ const ROTULO_ENTIDADE: Record<EntidadeAuditada, string> = {
   Despesa: 'Despesa',
   Documento: 'Documento',
   TipoDespesa: 'Tipo de despesa',
+  CategoriaVeiculo: 'Categoria de veículo',
   TipoCombustivel: 'Tipo de combustível',
   Posto: 'Posto',
   Usuario: 'Usuário',
   Convite: 'Convite',
+  Empresa: 'Empresa',
 }
 
 const ROTULO_ACAO: Record<AcaoAuditoria, string> = {

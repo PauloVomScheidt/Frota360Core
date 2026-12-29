@@ -17,6 +17,8 @@ const BAU = fabricarVeiculo({
   ultimoMotorista: 'João Pereira',
   dataUltimaViagem: '2026-11-10T00:00:00',
   capacidadeTanque: 300,
+  categoriaVeiculoId: 1,
+  categoriaNome: 'Caminhão pesado',
 })
 const TRUCK = fabricarVeiculo({ id: 2, nomeVeiculo: 'Truck', marcaVeiculo: 'Scania', placa: 'XYZ9K88', emRota: false })
 
@@ -33,6 +35,8 @@ async function preencher(user: UserEvent, dialogo: HTMLElement) {
   await user.type(within(dialogo).getByLabelText('Placa'), 'qwe1r23')
   await user.type(within(dialogo).getByLabelText('Quilometragem'), '1200')
   await user.type(within(dialogo).getByLabelText('Capacidade do tanque (L)'), '80')
+  await within(dialogo).findByRole('option', { name: 'Van e furgão' })
+  await user.selectOptions(within(dialogo).getByLabelText('Categoria'), 'Van e furgão')
 }
 
 describe('VeiculosPage — listagem', () => {
@@ -113,6 +117,7 @@ describe('VeiculosPage — cadastro e edição', () => {
       ultimoMotorista: null,
       dataUltimaViagem: null,
       capacidadeTanque: 80,
+      categoriaVeiculoId: 2,
     })
     await waitFor(() => expect(lista.length).toBeGreaterThan(1))
   })
@@ -137,6 +142,7 @@ describe('VeiculosPage — cadastro e edição', () => {
       ultimoMotorista: 'João Pereira',
       dataUltimaViagem: '2026-11-10T00:00:00',
       capacidadeTanque: 300,
+      categoriaVeiculoId: 1,
       ativo: true,
     })
   })
@@ -174,7 +180,7 @@ describe('VeiculosPage — exclusão', () => {
 })
 
 describe('VeiculosPage — inativar', () => {
-  const VENDIDO = fabricarVeiculo({ id: 3, nomeVeiculo: 'Vendido', placa: 'OLD1A11', ativo: false })
+  const VENDIDO = fabricarVeiculo({ categoriaVeiculoId: 3, categoriaNome: 'Reboque', id: 3, nomeVeiculo: 'Vendido', placa: 'OLD1A11', ativo: false })
 
   it('o inativo sai da lista e das contagens, e só aparece na pílula dele', async () => {
     const { user } = montar('Admin', [BAU, TRUCK, VENDIDO])
@@ -210,6 +216,7 @@ describe('VeiculosPage — inativar', () => {
       ultimoMotorista: null,
       dataUltimaViagem: null,
       capacidadeTanque: v.capacidadeTanque,
+      categoriaVeiculoId: v.categoriaVeiculoId,
       ativo,
     })
     await waitFor(() => {
@@ -230,5 +237,51 @@ describe('VeiculosPage — inativar', () => {
     montar('Operador')
     await linha('Truck')
     expect(screen.queryByRole('button', { name: 'Inativar' })).not.toBeInTheDocument()
+  })
+})
+
+describe('VeiculosPage — categoria', () => {
+  it('o aviso conta os ativos sem categoria e leva até eles', async () => {
+    const { user } = montar('Supervisor')
+    expect(await linha('Caminhão Baú')).toHaveTextContent('Caminhão pesado')
+    expect(screen.getByText('1 veículo ativo sem categoria.')).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Ver quais' }))
+    expect(screen.getByLabelText('Filtrar por categoria')).toHaveValue('sem')
+    expect(screen.queryByRole('row', { name: /Caminhão Baú/ })).not.toBeInTheDocument()
+    expect(await linha('Truck')).toBeInTheDocument()
+    expect(screen.queryByText(/sem categoria\.$/)).not.toBeInTheDocument()
+  })
+
+  it('o filtro vale para a lista e para as contagens', async () => {
+    const { user } = montar('Motorista')
+    await linha('Truck')
+    expect(screen.queryByRole('button', { name: 'Ver quais' })).not.toBeInTheDocument()
+    await user.selectOptions(screen.getByLabelText('Filtrar por categoria'), 'Caminhão pesado')
+    expect(screen.queryByRole('row', { name: /Truck/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Ativos/ })).toHaveTextContent('1')
+    await user.click(screen.getByRole('button', { name: /^Disponíveis/ }))
+    expect(screen.getByText('Nenhum veículo com estes filtros.')).toBeInTheDocument()
+  })
+
+  it('sem nenhuma categoria em uso, não há filtro nem aviso', async () => {
+    montar('Admin', [TRUCK])
+    await linha('Truck')
+    expect(screen.queryByLabelText('Filtrar por categoria')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Ver quais' })).not.toBeInTheDocument()
+  })
+
+  it('o formulário só oferece a categoria inativa a quem já a tem', async () => {
+    const { user } = montar('Admin', [{ ...BAU, categoriaVeiculoId: 3, categoriaNome: 'Reboque' }, TRUCK])
+    await user.click(await screen.findByRole('button', { name: 'Editar o veículo ABC1D01' }))
+    const edicao = screen.getByRole('dialog', { name: 'Editar veículo' })
+    await within(edicao).findByRole('option', { name: 'Reboque' })
+    expect(within(edicao).getByLabelText('Categoria')).toHaveValue('3')
+    await user.click(within(edicao).getByRole('button', { name: 'Cancelar' }))
+
+    await user.click(screen.getByRole('button', { name: 'Novo veículo' }))
+    const novo = screen.getByRole('dialog', { name: 'Novo veículo' })
+    await within(novo).findByRole('option', { name: 'Van e furgão' })
+    expect(within(novo).queryByRole('option', { name: 'Reboque' })).not.toBeInTheDocument()
   })
 })

@@ -109,7 +109,7 @@ export const SERIES_CUSTO: { chave: SerieCusto; rotulo: string; cor: string; val
   { chave: 'despesa', rotulo: 'Despesas', cor: 'var(--grafico-3)', valor: (m) => m.totalDespesa },
 ]
 
-export function nomeDoMes(m: CustoPorMesResponse): string {
+export function nomeDoMes(m: { ano: number; mes: number }): string {
   const nome = new Date(m.ano, m.mes - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   return nome.charAt(0).toUpperCase() + nome.slice(1)
 }
