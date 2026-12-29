@@ -188,7 +188,7 @@ namespace Frota360.Tests.UseCases.Abastecimentos
             await CriarGetAllHandler().HandleAsync(new GetAllAbastecimentosQuery(consulta));
 
             await _repository.Received(1).ConsultarAsync(1,
-                Arg.Is<FiltroAbastecimento>(f => f.Ids != null && f.Ids.SequenceEqual(new[] { 2 })));
+                Arg.Is<FiltroAbastecimento>(f => f.Ids != null && f.Ids.Single() == 2));
         }
 
         private GetConferenciaHandler CriarConferenciaHandler() =>

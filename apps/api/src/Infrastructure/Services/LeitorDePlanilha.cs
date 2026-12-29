@@ -18,8 +18,6 @@ namespace Frota360.Infrastructure.Services
         public const int LimiteDescompactado = 10 * 1024 * 1024;
         private const int LimiteDeColunas = 30;
         private const int LimiteDeCaracteres = 1_000;
-        private const string RelacoesDoDocumento = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-        private const string RelacoesDoDocumentoEstrito = "http://purl.oclc.org/ooxml/officeDocument/relationships";
 
         public PlanilhaLida Ler(byte[] conteudo, IReadOnlyCollection<string> abas, int limiteDeLinhas)
         {
@@ -76,10 +74,23 @@ namespace Frota360.Infrastructure.Services
                 else if (xml.LocalName == "sheet")
                     abas.Add(new AbaDeclarada(
                         xml.GetAttribute("name") ?? string.Empty,
-                        xml.GetAttribute("id", RelacoesDoDocumento) ?? xml.GetAttribute("id", RelacoesDoDocumentoEstrito) ?? string.Empty));
+                        LerRelacaoId(xml)));
             }
 
             return (abas, desde1904);
+        }
+
+        /// <summary>O namespace do <c>r:id</c> varia entre o formato comum e o estrito, então vale o nome local.</summary>
+        private static string LerRelacaoId(XmlReader xml)
+        {
+            var id = string.Empty;
+
+            while (xml.MoveToNextAttribute())
+                if (xml.LocalName == "id" && xml.NamespaceURI.Length > 0)
+                    id = xml.Value;
+
+            xml.MoveToElement();
+            return id;
         }
 
         private static Dictionary<string, string> LerRelacoes(Pacote pacote)

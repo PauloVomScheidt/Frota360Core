@@ -80,6 +80,8 @@ namespace Frota360.Tests.UseCases.Importacoes
                     .ToDictionary(x => x.Coluna, x => Celula(x.Valor!))))]));
         }
 
+        private static object? ComoNoExcel(string? digitado) => int.TryParse(digitado, out var numero) ? numero : digitado;
+
         private async Task<LinhaConferidaResponse> ConferirUma()
             => Assert.Single(Assert.Single((await Conferir()).Abas).Linhas);
 
@@ -188,7 +190,7 @@ namespace Frota360.Tests.UseCases.Importacoes
             Assert.Contains("linha 2", Assert.Single(linhas[1].Mensagens));
         }
 
-        public static TheoryData<string?, string?, object?, object?, object?, string> FeitasInvalidas => new()
+        public static TheoryData<string, string, int?, string, string?, string> FeitasInvalidas => new()
         {
             { "ZZZ9Z99", "Revisão", 1, "01/12/2026", null, "não está cadastrado" },
             { "OLD1234", "Revisão", 1, "01/12/2026", null, "está inativo" },
@@ -196,18 +198,18 @@ namespace Frota360.Tests.UseCases.Importacoes
             { "ABC1D23", "Antigo", 1, "01/12/2026", null, "está inativo" },
             { "ABC1D23", "Revisão", null, "01/12/2026", null, "Preencha a coluna Quilometragem" },
             { "ABC1D23", "Revisão", 1, "31/02/2026", null, "não é uma data" },
-            { "ABC1D23", "Revisão", 1, 9_999_999, null, "não é uma data" },
+            { "ABC1D23", "Revisão", 1, "9999999", null, "não é uma data" },
             { "ABC1D23", "Revisão", 1, Futuro, null, "futuro" },
             { "ABC1D23", "Revisão", 1, "01/01/1900", null, "parece inválida" },
             { "ABC1D23", "Revisão", 1, "01/12/2026", "caro", "não é um valor" },
-            { "ABC1D23", "Revisão", 1, "01/12/2026", -5, "custo parece inválido" }
+            { "ABC1D23", "Revisão", 1, "01/12/2026", "-5", "custo parece inválido" }
         };
 
         [Theory]
         [MemberData(nameof(FeitasInvalidas))]
-        public async Task ManutencaoFeita_ComDadoInvalido_DeveApontarOErro(string? placa, string? tipo, object? km, object? data, object? custo, string erro)
+        public async Task ManutencaoFeita_ComDadoInvalido_DeveApontarOErro(string placa, string tipo, int? km, string data, string? custo, string erro)
         {
-            Aba(LayoutDaPlanilha.ManutencoesFeitas, [placa, tipo, km, data, custo, null]);
+            Aba(LayoutDaPlanilha.ManutencoesFeitas, [placa, tipo, km, ComoNoExcel(data), ComoNoExcel(custo), null]);
             await DeveErrar(erro);
         }
 

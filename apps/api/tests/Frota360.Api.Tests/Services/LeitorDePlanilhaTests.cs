@@ -161,6 +161,15 @@ namespace Frota360.Api.Tests.Services
         }
 
         [Fact]
+        public void Ler_FormatoEstrito_DeveAcharAAba()
+        {
+            var partes = Partes("<row><c><v>1</v></c></row>");
+            partes["xl/workbook.xml"] = """<workbook xmlns:r="urn:outro-formato"><sheets><sheet name="Dados" sheetId="1" r:id="rId1"/></sheets></workbook>""";
+
+            Assert.Single(Ler(Zipar(partes)).Abas[0].Linhas);
+        }
+
+        [Fact]
         public void Ler_CelulaEnorme_DeveCortarOTexto()
         {
             var lida = Ler(Zipar(Partes($"<row><c t=\"inlineStr\"><is><t>{new string('x', 50_000)}</t></is></c></row>")));
