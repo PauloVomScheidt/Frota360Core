@@ -100,6 +100,13 @@ describe('LandingPage', () => {
       within(screen.getByRole('row', { name: new RegExp(`^${acao}`) })).getAllByRole('cell').map((c) => c.textContent)
     expect(celulas('Excluir registros')).toEqual(['Sim', 'Sim', 'Não', 'Não'])
     expect(celulas('Abrir e encerrar rotas')).toEqual(['Sim', 'Sim', 'Sim', 'Só as suas'])
+    expect(celulas('Definir metas e consultar a auditoria')).toEqual(['Sim', 'Não', 'Não', 'Não'])
+  })
+
+  it('toda âncora do topo leva a uma seção que existe', () => {
+    const { container } = renderizar(<LandingPage />)
+    const links = within(screen.getByRole('navigation', { name: 'Seções da página' })).getAllByRole('link')
+    for (const link of links) expect(container.querySelector(link.getAttribute('href')!)).toBeInTheDocument()
   })
 
   it('as seções aparecem conforme entram na tela, e cada uma só é observada até aparecer', () => {
