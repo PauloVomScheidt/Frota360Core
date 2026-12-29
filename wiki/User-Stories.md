@@ -245,6 +245,39 @@ Histórias de usuário por papel, com critérios de aceite e os requisitos ([RF/
 
 ---
 
+### US25 — Saber se posso confiar no número
+**Como** gestor, **quero** ver o que falta em cada número **para** corrigir antes de decidir por ele.
+
+* Ao lado dos custos e dos indicadores, vejo quantos pontos há para conferir.
+* Cada ponto explica o efeito no número e, quando dá para corrigir, abre a tela certa já filtrada.
+* Sem pendência conhecida, vejo "Nada a conferir".
+
+*Cobre:* RF46, RN38.
+
+---
+
+### US26 — Mostrar o histórico do veículo a quem vai comprá-lo
+**Como** gestor, **quero** um documento com a história do veículo **para** valorizar a revenda e prestar contas.
+
+* Escolho a versão para terceiros ou a interna e salvo em PDF.
+* A versão para terceiros traz odômetro, manutenções, atrasos e documentos, sem custos nem nomes.
+* O documento diz de que período são os registros e que não é laudo.
+
+*Cobre:* RF47, RN39.
+
+---
+
+### US27 — Saber em qual posto o combustível rende mais
+**Como** gestor, **quero** comparar o rendimento dos postos **para** não escolher só pelo preço.
+
+* Vejo, por combustível, se o posto rende mais, menos ou sem diferença relevante.
+* A comparação é de cada veículo com ele mesmo, então caminhão pesado não prejudica o posto que o atende.
+* Com poucos registros, a tela diz isso em vez de arriscar um número.
+
+*Cobre:* RF48, RN40.
+
+---
+
 ## Motorista (Roberto)
 
 ### US16 — Abrir e encerrar a minha rota

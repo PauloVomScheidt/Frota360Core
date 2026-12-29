@@ -58,6 +58,7 @@ Definido em [`apps/web/src/App.tsx`](../apps/web/src/App.tsx). Qualquer rota des
 | `/dashboard` | `DashboardPage` | Gestão (Admin / Supervisor / Operador) |
 | `/motoristas` | `MotoristasPage` | Gestão |
 | `/veiculos` | `VeiculosPage` | Todos (Motorista: leitura) |
+| `/veiculos/:id/dossie` | `DossieDoVeiculoPage` | Gestão |
 | `/rotas` | `RotasPage` | Gestão |
 | `/manutencoes` | `ManutencoesPage` | Todos (Motorista: leitura, sem custo) |
 | `/abastecimentos` | `AbastecimentosPage` | Todos — **leitura e escrita**; Motorista vê só o que é dele |
@@ -186,7 +187,7 @@ Somente leitura: responde **"o que está acontecendo agora e o que precisa de mi
 3. **Custo no tempo e por veículo** — o `PainelCustoMensal` e os 5 veículos que mais custaram no mês.
 4. **Rotas em andamento** — até 5. A rota aberta há `DIAS_ALERTA_ROTA_ABERTA` (2) dias ou mais vem **na frente**, com a tag "Há N dias": o servidor manda a mais recente primeiro, e a esquecida sumiria no corte.
 
-A lista "Precisa de atenção" deixou de existir, mas **nenhum alerta se perdeu**: manutenção está no bloco 2, rota esquecida no 4, e "veículo sem abastecimento" e "manutenção sem custo" ficam em `/custos` (§5.9.2).
+A lista "Precisa de atenção" deixou de existir, mas **nenhum alerta se perdeu**: manutenção está no bloco 2, rota esquecida no 4, e "veículo sem abastecimento" e "manutenção sem custo" são pontos para conferir em `/custos` (§5.9.2).
 
 **A fila vem de `useFilaDeManutencao`** (`lib/filaDeManutencao.ts`), usada aqui, em `/manutencoes` e em `/veiculos`. ⚠️ `GET /manutencao` ordena por **km previsto**, que não é urgência: um carro pode estar longe dos 20.000 e outro, a 10 km dos 90.000. O hook pede as pendentes em uma página de 100 (o teto da API), ordena no cliente por `ordenarPorUrgencia` (situação e, dentro dela, a menor fração da faixa de aviso: `min(kmRestantes / 500, diasRestantes / 15)`) e, acima de 100, mescla os `urgentes` de `/manutencao/resumo` para as piores não ficarem de fora. As contagens são as do servidor quando não há filtro de veículo.
 
@@ -225,11 +226,21 @@ Cadastro completo para a gestão; **leitura para o motorista**, que chega aqui p
 - **Onde o inativo aparece (RN23)**: os formulários de rota, abastecimento e manutenção usam `veiculosParaLancar` (`lib/veiculo.ts`), que só mantém o inativo se o registro em edição já for dele. Os **filtros** e o formulário de **despesa** usam `OpcoesDeVeiculo`, que o põe num grupo "Inativos" no fim. O dashboard conta só os ativos.
 - **Coluna "Próxima manutenção"**: a pendência mais urgente do veículo, com a barra "Quanto falta", de `useFilaDeManutencao` (§5.1). Sem pendência, "Nada agendado". Com mais de 100 pendentes a lista é parcial, e a tela não afirma "Nada agendado" para quem ficou de fora. Por isso salvar e excluir veículo também invalidam `['manutencoes']`.
 - **Categoria (RN33)**: aparece sob a marca. O filtro sai da própria lista (`categoriaNome`), porque o motorista não lê o catálogo, e só existe se algum veículo tiver categoria. A faixa "N veículos ativos sem categoria" é só para quem edita. Salvar invalida também `['custos']`.
-- Campos do formulário: nome, marca, placa (maiúsculas automáticas), categoria (opcional), quilometragem e capacidade do tanque (opcional; sem ela não há aviso de litros acima do tanque).
+- Campos do formulário: nome, marca, placa (maiúsculas automáticas), ano do modelo (opcional), categoria (opcional), quilometragem e capacidade do tanque (opcional; sem ela não há aviso de litros acima do tanque).
+- **Dossiê**: botão em cada linha, para toda a gestão, Operador incluído (§5.3.1).
 - **Detalhe importante**: `ultimoMotorista` e `dataUltimaViagem` não estão no formulário — são preenchidos pela operação de rotas. Como o `PUT` substitui o registro inteiro, a edição reenvia esses dois campos (e o `ativo`) intactos, e Inativar/Ativar reenvia também o `capacidadeTanque` e o `categoriaVeiculoId`, vindos do registro carregado. Alterar isso sem cuidado apaga o histórico do veículo.
 - A placa é aceita nos dois formatos (`ABC1234` e `ABC1D23`) e o servidor a grava sempre em maiúsculas — o `text-transform` da tela é conveniência, não a regra.
 - **Placa repetida na empresa é 422** (RN02, desde 13/11/2026): *"Já existe um veículo com a placa X nesta empresa."* aparece no formulário pelo caminho comum de `mensagensDeErro()`, sem tratamento próprio na tela.
 - **Excluir veículo com rota associada é 422** (RN08): a mensagem *"Não é possível excluir um veículo com rotas associadas…"* aparece dentro do próprio `ConfirmDialog`, que recebe `erros={errosExclusao}`. É o caso mais comum de exclusão recusada nesta tela.
+
+### 5.3.1 `/veiculos/:id/dossie` (gestão)
+
+O histórico do veículo em uma folha, que vira PDF pela **impressão do navegador** (`window.print()`, "Salvar como PDF"). Não há biblioteca de PDF.
+
+- **Duas versões.** "Para terceiros" é a que abre; "Uso interno" soma custos, observações e pontos para conferir, e sai marcada no papel e no nome do arquivo. A versão para terceiros nem pede os custos à API.
+- **O nome do arquivo é o `document.title`**, trocado enquanto a tela está aberta.
+- **Impressão em `design-system.css`** (`@media print`): some tudo o que é casca ou `.nao-imprimir`. ⚠️ Os tokens do tema escuro ficam em `@media screen`, para o papel ser sempre claro.
+- Chave `['veiculos', 'dossie', id, versao]`, com `staleTime: 0`; o botão espera a consulta terminar.
 
 ### 5.4 `/rotas`
 
@@ -301,6 +312,7 @@ A tela de manutenção preventiva. Um registro nasce **planejado** (veículo + t
 - **Exportar** leva o que está na tela: na fila, `status=Pendente` mais a `situacao` da pílula; no histórico, `status=Realizada` mais o período.
 - **Estado vazio explícito**: empresas provisionadas antes da manutenção preventiva não receberam o catálogo padrão. Sem nenhum tipo ativo, a tela mostra um painel com link para `/tipos-manutencao` (ou o pedido para procurar um gestor) e desabilita "Nova manutenção".
 - A resposta é desnormalizada (`veiculoNome`, `veiculoPlaca`, `tipoManutencaoNome`), então — ao contrário de `/rotas` — **não há cruzamento com outras listas** para montar a tabela. Veículos e tipos são buscados só para os selects do formulário e dos filtros.
+- **Filtro "Custo: Sem custo"** (gestão), só no histórico; vale também na exportação. É o destino do ponto a conferir de §5.9.2.
 
 ### 5.6 `/tipos-manutencao` (Admin / Supervisor)
 
@@ -373,16 +385,16 @@ São treze campos, o maior formulário do app — e por isso o modal os divide e
 - **"Motorista" e "Quem lançou" são pessoas diferentes** quando a gestão lança em nome de alguém: o gasto é do motorista, o registro é de quem digitou. O recorte do motorista é pelo **primeiro** — ele enxerga o que o supervisor lançou **para** ele.
 - **O campo motorista muda de natureza pelo papel**: para a gestão é um `<select required>` alimentado por `['motoristas']`; para a role Motorista é um `input disabled` com o próprio nome, e o corpo nem leva o campo — a API o resolve pelo token. O `useQuery` de motoristas é `enabled: !motorista`, porque `GET /motorista` é restrito à gestão e devolveria **403** para ele.
 - **Trava de veículo por rota aberta**: tendo o motorista uma rota ativa (`['rotas','minhas']`, `r.ativo` — a mesma derivação de `/minhas-rotas`), o select mostra **só o veículo da rota**, já pré-selecionado, e o formulário diz com qual carro ele está. Sem rota aberta, a lista completa. **A trava não é só visual**: mandar outro veículo devolve **422** do servidor.
-- O filtro de período é o mesmo `FiltroPeriodo` de `/manutencoes`, com o personalizado; ao lado dele, a gestão filtra por veículo e por motorista.
+- O filtro de período é o mesmo `FiltroPeriodo` de `/manutencoes`, com o personalizado; ao lado dele, a gestão filtra por veículo e por motorista. **Abre nos últimos 30 dias** (29/12/2026), e "Limpar filtros" volta para eles. Link da conferência sem datas abre o período todo.
 - ⚠️ **O valor total é readonly e não vai no corpo.** A tela calcula `litros × valor do litro` para o usuário conferir na hora, mas quem grava é o servidor, que recalcula e ignora qualquer `valor` recebido. O input é `readOnly` com `tabIndex={-1}` — espelho, não entrada. ⚠️ **O espelho arredonda como a API**: `valorTotalAbastecimento` (`lib/abastecimento.ts`) faz a conta em inteiros e leva o meio centavo para longe do zero, igual ao `decimal` + `MidpointRounding.AwayFromZero` do servidor. Em `double` puro, 20,5 L × R$ 5,39 mostrava R$ 110,49 contra os R$ 110,50 gravados.
 - ⚠️ **O abastecimento passou a mexer no odômetro do veículo.** É o **terceiro** caminho que o avança, ao lado de rota e manutenção, e como eles só anda para frente: um lançamento retroativo com km menor é aceito e não retrocede a ficha. Por isso a mutation invalida **quatro** chaves — `['abastecimentos']`, `['custos']`, `['veiculos']` e `['manutencoes']` (§6.4).
 - **Odômetro menor que a ficha do veículo dispara um aviso, não um erro.** O servidor aceita (pode ser lançamento retroativo — o caminhão rodou desde a data do abastecimento) e apenas não retrocede a quilometragem. Mas o mesmo formato tem cara de erro de digitação, e um número furado envenena o km/l daquele veículo depois — então a tela compara com `['veiculos']` e avisa em `var(--color-warning)`, **sem bloquear o envio**. Bloquear com 422 no servidor foi descartado: mataria o lançamento retroativo, que é caso comum e não exceção.
 - **Avisos de lançamento fora do padrão (RN29, 29/12/2026)**: litros acima do tanque, odômetro fora de ordem, salto de odômetro e consumo fora do habitual. A regra é toda da API; a tela só exibe os textos.
   - No formulário, `GET /abastecimento/conferencia` roda 400 ms depois da última tecla (`useValorAdiado`), para todos os papéis, inclusive o motorista. **Não bloqueia o envio.**
-  - Na lista, só para a gestão: etiqueta "Confira" ou "Conferido" na célula Abastecido, que abre os motivos. Entre os filtros e a tabela, a faixa "N abastecimentos para conferir" recorta a lista ("Ver quais" / "Ver todos"); a contagem é `/abastecimento/resumo` com `aConferir=true`, segue os filtros da tela, e a faixa some quando não há nada. Admin e Supervisor marcam como conferido (`pode.conferirAbastecimento`); o Operador só lê, com o `ConfirmDialog` sem ação (`onConfirmar` ausente mostra "Fechar").
+  - Na lista, só para a gestão: etiqueta "Confira" ou "Conferido" na célula Abastecido, que abre os motivos. Entre os filtros e a tabela, a faixa "N abastecimentos para conferir" recorta a lista ("Ver quais" / "Ver todos"); a contagem é `/abastecimento/resumo` com `aConferir=true`, segue os filtros da tela, **menos os 30 dias iniciais** (pendência antiga não pode sumir; "Ver quais" abre o período todo e "Ver todos" volta aos 30 dias), e a faixa some quando não há nada. Admin e Supervisor marcam como conferido (`pode.conferirAbastecimento`); o Operador só lê, com o `ConfirmDialog` sem ação (`onConfirmar` ausente mostra "Fechar").
   - Corrigir o lançamento devolve a etiqueta a "Confira".
 - **A tela estima o km/l enquanto a pessoa digita.** Assim que odômetro e litros fecham, aparece uma linha dizendo desde qual abastecimento a conta parte: `Desde o abastecimento de 28/08 (152.340 km): 500 km ÷ 48,5 L ≈ 10,3 km/l`. É o método tanque a tanque — os litros de agora repõem o que foi queimado no trecho. A referência é o abastecimento de **maior odômetro abaixo do digitado** (ordenar por odômetro e não por data é o que impede lançamento retroativo de virar km negativo), e em modo de correção o próprio registro fica de fora. Some no primeiro abastecimento do veículo, onde não há de onde partir.
-- A prévia usa uma query própria — `['abastecimentos', 'doVeiculo', id]`, **sem recorte de data**, porque o abastecimento anterior pode ser de qualquer época e o filtro da listagem (que abre no mês corrente) esconderia justamente a referência. Só busca com o formulário aberto; o prefixo `['abastecimentos']` faz o `invalidar()` já existente alcançá-la.
+- A prévia usa uma query própria — `['abastecimentos', 'doVeiculo', id]`, **sem recorte de data**, porque o abastecimento anterior pode ser de qualquer época e o filtro da listagem (que abre nos últimos 30 dias) esconderia justamente a referência. Só busca com o formulário aberto; o prefixo `['abastecimentos']` faz o `invalidar()` já existente alcançá-la.
 - ⚠️ **Para a role Motorista a prévia pode sair inflada, e é por isso que a referência aparece nomeada.** A lista dele vem recortada pelo servidor: se o abastecimento anterior daquele caminhão foi de outra pessoa, a conta vai pegar um lançamento mais antigo dele mesmo — km maior, litros do tanque errado. Mostrar a data e o odômetro da referência deixa isso visível em vez de silencioso; corrigir exigiria afrouxar o recorte, o que não vale a troca.
 - **Combustível e posto vêm dos catálogos** (`/tipos-combustivel` e `/postos`), carregados com `apenasAtivos: true` e **sem `enabled`**, ao contrário de `['motoristas']`: a API abre a leitura dos dois a todos os papéis justamente para o motorista conseguir lançar. Sem catálogo cadastrado o botão de novo lançamento fica desabilitado, com o motivo no `title` — mesma mecânica de "sem veículos"/"sem motoristas".
 - **Veículo e motorista não são editáveis na correção** — trocar qualquer um reatribuiria o gasto. Para isso, exclua e lance de novo; na correção a seção inteira "Veículo e motorista" some, e a `descricao` do modal diz o motivo. Todo o resto do apontamento é corrigível.
@@ -412,10 +424,15 @@ A tela tem, nesta ordem (22/12/2026):
 
 ⚠️ **Não há mais uma visão de "todos os lançamentos" sem escolher veículo.** É a troca consciente por uma tela de resumo limpa; o caminho para a lista crua de um período é o filtro da própria tela de origem (`/abastecimentos`, `/despesas`, `/manutencoes`).
 
-**Avisos que existem porque sem eles o número mente:**
+**Pontos para conferir (RN38)**, `components/PontosAConferir.tsx`, também nos cartões e detalhes de `/indicadores`. O botão "N pontos para conferir" conta **tipos** de ponto e abre a lista com o texto da API e o link para corrigir; sem pontos, "Nada a conferir" (nunca "dados completos").
 
-- **Veículo que rodou no período sem abastecimento lançado** — o sinal mais forte de lançamento faltando (veio do dashboard). Só sem filtro de motorista e de origem: com eles, a falta é do recorte.
-- **`N manutenções concluídas sem custo informado não entram neste total`** — `custo` é opcional em `ConcluirManutencaoRequest`, e quem concluiu sem preencher some da soma. A contagem vem do servidor (`manutencoesSemCustoInformado`).
+- **Os links saem de `lib/conferencia.ts`** (`destinoDaConferencia`) e levam veículo e período. `/manutencoes?semCusto=1` abre o histórico filtrado e `/abastecimentos?aConferir=1`, os pendentes; as duas telas leem `veiculo`, `de` e `ate` da URL só na abertura (`useRecorteDaUrl`). Valor inválido é ignorado. O filtro de categoria não vai no link.
+- `ManutencaoSemPrevisao` e `CombustivelEmUmPosto` só informam, sem link.
+- O período do link é o que o número cobre: três meses no custo por km (`meses` em `DefinicaoDoIndicador`).
+- **Com motorista no filtro de custos, some:** a falta seria do recorte.
+
+**Aviso que continua na tela:**
+
 - **`Manutenção não é atribuída a motorista`**, quando há filtro de motorista ativo. O recorte por pessoa devolve **abastecimentos e despesas** (multa tem dono), mas nunca manutenção — é a única das três origens que some inteira nesse filtro. Sem o aviso, "custo do motorista X = R$ 800" seria lido como se incluísse oficina.
 
 Outros detalhes que decidem se o número é confiável:
@@ -430,7 +447,7 @@ Outros detalhes que decidem se o número é confiável:
 - Filtros no servidor (veículo, motorista, origem, período); qualquer mudança **volta para a página 1**.
 - `formatCustoPorKm` (`lib/custo.ts`) usa até 4 casas: o valor costuma ficar abaixo de um real, e duas casas transformariam a diferença entre veículos em "R$ 0,50" para todo mundo.
 
-Cache: **`['custos', filtro]`** para a lista e **`['custos', 'resumo', recorte]`** para os totais — o recorte do resumo não carrega paginação, senão trocar de página refaria as somas. Ao contrário de `['auditoria']`, esta chave **é** invalidada de fora: ver a segunda cadeia longa em §6.4.
+Cache: **`['custos', filtro]`** para a lista e **`['custos', 'resumo', recorte]`** para os totais — o recorte do resumo não carrega paginação, senão trocar de página refaria as somas. A conferência é `['custos', 'conferencia', recorte]`, com `staleTime: 0`: rota e categoria também a mudam. Ao contrário de `['auditoria']`, esta chave **é** invalidada de fora: ver a segunda cadeia longa em §6.4.
 
 ### 5.9.2.1 `/indicadores` (gestão)
 
@@ -441,6 +458,7 @@ Painel com cinco cartões: manutenção no prazo (RN32), km sem rota (RN34), pre
 - **O mês vive na URL** (`?mes=2026-11`, `useMesDoIndicador`), vale para os cinco e acompanha a ida ao detalhe e a volta. São os últimos 13; valor inválido cai no corrente.
 - **Sem dado é "—"**, nunca zero, e o cartão diz o motivo.
 - "Alterar metas" (`MetasFormulario`, as cinco juntas) aparece só para o Admin (`pode.alterarMetas`), depois que os cinco carregam: o corpo leva todas.
+- **Rendimento por posto (RN40)** é o segundo bloco de `/indicadores/combustivel`, com o campo `rendimento` da API: seis meses, e não só o mês escolhido. "Rende X% mais/menos" só com registros suficientes. A união `SituacaoDoRendimento` espelha o enum.
 - O texto do combustível informa e não manda trocar de posto; o do custo por km diz "acima da média", nunca "ruim".
 - As chaves `['indicadores', x, ano, mes]` têm `staleTime: 0`: quase toda tela muda os números, e refazer ao abrir dispensa invalidá-los em cada uma. Só as metas as invalidam.
 
@@ -518,6 +536,7 @@ Traz veículos, manutenções e motoristas de um `.xlsx` (RN30). Três passos: b
 Trilha do que a equipe alterou. **Somente leitura** — não há botão "Novo" nem `RowActions`, porque a API não expõe caminho para alterar ou apagar uma linha (nem para o Admin).
 
 - **Filtros no servidor**, como em `/manutencoes`: o quê (entidade), ação, quem (select alimentado por `['usuarios']` — a tela é Admin, a query já existe) e período — o `FiltroPeriodo` das outras telas desde 28/09/2026, no lugar dos dois campos de data soltos que a tela tinha (o intervalo livre continua em "Personalizado…"). Qualquer mudança de filtro **volta para a página 1**; sem isso a tela abriria vazia ao filtrar estando na página 4.
+- **Abre nos últimos 30 dias** (29/12/2026), e "Limpar filtros" volta para eles, não para "Todo o período": a trilha só cresce, e contar um ano dela a cada abertura pesaria. O período completo continua no seletor.
 - Colunas: **Quando** (`formatDateTime`), **Quem** (nome + o papel *do momento da ação*, que vem gravado na linha e não é o papel atual), **Ação** (`tag`), **Registro** (`Entidade #id`) e **O que aconteceu** (a `descricao` pronta que vem do servidor — nunca montada no cliente).
 - A cor da tag sinaliza **consequência, não entidade** (§8.1): `tag-danger` para Excluiu/Desativou, `tag-warning` para AlterouPermissao/Cancelou, `tag-accent` para Criou, `tag-success` para Concluiu/Encerrou/Ativou/Aceitou. `Atualizou` fica neutro **de propósito** — é a ação mais comum da trilha, e colori-la afogaria o resto. ⚠️ `Calculou` (chamada cobrada à Routes API, desde 08/09/2026) entrou na união `AcaoAuditoria` e recebeu o rótulo "Calculou rota" em `ROTULO_ACAO` — **obrigatório, não opcional**: o `Record<AcaoAuditoria, string>` é exaustivo, e uma união ampliada sem a chave correspondente quebra o `tsc -b`. Cor própria ela não tem: cai no `tag-neutral`, como `Atualizou`. Numa tabela longa, colorir por entidade viraria arco-íris.
 - **Linha expansível** quando há diff: clicar abre uma sublinha com `campo · de → para`, mais o IP de origem. Sem diff (criação, exclusão) a seta nem aparece — não há o que abrir.
@@ -607,7 +626,7 @@ Cruzamentos que não são óbvios, conferidos no código:
 | | `POST /convite/consultar` (anônimo) | AcceptInvitePage — `{nomeEmpresa, email, nome, role, expiraEm}` sem consumir o convite; inválido/utilizado/expirado → **404** |
 | | `POST /convite/aceitar` (anônimo) | AcceptInvitePage — **já devolve sessão autenticada** (com `nomeEmpresa`); leva `cpf`/`dataNascimento` opcionais |
 | **auditoria** | `GET /auditoria?pagina=&tamanhoPagina=&entidade=&acao=&usuarioId=&de=&ate=` (Admin) | AuditoriaPage — paginado: `dados` é um `ResultadoPaginado<T>`, não um array |
-| **custo** | `GET /custo?pagina=&tamanhoPagina=&veiculoId=&motoristaId=&origem=&de=&ate=` · `GET /custo/resumo?veiculoId=&motoristaId=&origem=&de=&ate=` (gestão) | CustosPage — a lista é paginada (`ResultadoPaginado<T>`); o resumo é a **única agregação servida pela API** |
+| **custo** | `GET /custo?pagina=&tamanhoPagina=&veiculoId=&motoristaId=&origem=&de=&ate=` · `GET /custo/resumo?veiculoId=&motoristaId=&origem=&de=&ate=` · `GET /custo/conferencia`, com o mesmo filtro (gestão) | CustosPage — a lista é paginada (`ResultadoPaginado<T>`); o resumo é a **única agregação servida pela API** |
 | **indicador** | `GET /indicador/{manutencao,km-sem-rota,combustivel,uso,custo-por-km}?ano=&mes=` (gestão) · `PUT /indicador/metas` (Admin) | IndicadoresPage e as quatro páginas de detalhe |
 | **despesa** | `GET /despesa?pagina=&tamanhoPagina=&veiculoId=&tipoDespesaId=&motoristaId=&de=&ate=` · `GET /despesa/resumo?<mesmos filtros>` | DespesasPage |
 | **tipodespesa** | `GET /tipodespesa?apenasAtivos=`, `POST`, `PUT /{id}`, `DELETE /{id}` (gestão; escrita e DELETE Admin+Supervisor) | TiposDespesaPage e o seletor de DespesasPage |
@@ -628,7 +647,7 @@ Cruzamentos que não são óbvios, conferidos no código:
 | | `GET /abastecimento/conferencia?veiculoId=&odometro=&litros=&data=&ignorarId=` | avisos do que está sendo digitado, como lista de textos |
 | | `POST /abastecimento/{id}/conferir` (Admin, Supervisor) | marca os avisos como conferidos |
 | | `DELETE /abastecimento/{id}` (Admin, Supervisor) | exclusão |
-| **veiculo** | `GET/POST /veiculo`, `GET/PUT/DELETE /veiculo/{id}` | VeiculosPage, Dashboard — a resposta traz `emRota` derivado (existe rota aberta com o veículo); placa nos dois formatos, normalizada em maiúsculas pelo servidor; DELETE com histórico → **422** (RN08); o PUT leva `ativo` (RN23) |
+| **veiculo** | `GET/POST /veiculo`, `GET/PUT/DELETE /veiculo/{id}`, `GET /veiculo/{id}/dossie?interno=` (gestão) | VeiculosPage, DossieDoVeiculoPage, Dashboard — a resposta traz `emRota` derivado (existe rota aberta com o veículo); placa nos dois formatos, normalizada em maiúsculas pelo servidor; DELETE com histórico → **422** (RN08); o PUT leva `ativo` (RN23) |
 | **rota** | `GET /rota?pagina=&tamanhoPagina=&ativo=` · `GET /rota/minhas?<idem>` · `GET /rota/resumo?de=&ate=` · `POST /rota`, `GET/PUT/DELETE /rota/{id}` | RotasPage, Dashboard — o POST leva `kmInicial` e **pode avançar o odômetro do veículo**; o PUT não mexe em `kmInicial`, `ativo` nem `dataFim` |
 | | `GET /rota/resumo?de=&ate=` (**qualquer autenticado**) | Dashboard (frota inteira) e MinhasRotasPage — para o Motorista a API soma **só as rotas dele** |
 | | `GET /rota/condutor?veiculoId=&momento=` (gestão) | DespesasPage, no diálogo "Identificar condutor" — chave `['rotas','condutor',…]`, que cai junto com `['rotas']` |

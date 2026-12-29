@@ -74,7 +74,7 @@ namespace Frota360.IntegrationTests
             Assert.Equal((3, 300m), (total, itens.Sum(i => i.Valor)));
             Assert.Equal(300m, (await custos.SomarPorVeiculoAsync(empresa.Id, filtro)).Sum(v => v.Total));
             Assert.Equal(300m, (await custos.SomarPorMesAsync(empresa.Id, filtro)).Sum(m => m.Total));
-            Assert.Equal(1, await custos.ContarManutencoesSemCustoAsync(empresa.Id, filtro));
+            Assert.Equal((comVan.Id, 1), Assert.Single((await custos.ContarManutencoesSemCustoAsync(empresa.Id, filtro)).Select(s => (s.Key, s.Value))));
             Assert.Equal(comVan.Id, Assert.Single(await custos.SomarKmPorVeiculoAsync(empresa.Id, filtro)).VeiculoId);
             Assert.Equal(comVan.Id, Assert.Single(await custos.SomarConsumoPorVeiculoAsync(empresa.Id, filtro)).VeiculoId);
 

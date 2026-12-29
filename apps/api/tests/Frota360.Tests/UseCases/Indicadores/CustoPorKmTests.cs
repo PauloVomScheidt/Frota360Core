@@ -47,7 +47,7 @@ namespace Frota360.Tests.UseCases.Indicadores
                 [Custo(1, 10), Custo(2, 10), Custo(3, 10)], [Km(1, 10), Km(2, 10), Km(4, 10)]));
 
         [Fact]
-        public async Task Consulta_OlhaTresMeses_EContaOsSemCategoria()
+        public async Task Consulta_OlhaTresMeses_EConfereSoOsComparados()
         {
             var (custos, veiculos, empresas, usuario) = (Substitute.For<ICustoRepository>(), Substitute.For<IVeiculoRepository>(), Substitute.For<IEmpresaRepository>(), Substitute.For<ICurrentUserService>());
             usuario.EmpresaId.Returns(7);
@@ -57,11 +57,17 @@ namespace Frota360.Tests.UseCases.Indicadores
             custos.SomarPorVeiculoAsync(7, janela).Returns([Custo(1, 100), Custo(2, 300)]);
             custos.SomarKmPorVeiculoAsync(7, janela).Returns([Km(1, 100), Km(2, 100)]);
 
-            var resposta = await new GetCustoPorKmHandler(custos, veiculos, empresas, usuario)
+            custos.ContarManutencoesSemCustoAsync(7, janela).Returns(new Dictionary<int, int> { [1] = 2, [3] = 5 });
+            var (rotas, abastecimentos) = (Substitute.For<IRotaRepository>(), Substitute.For<IAbastecimentoRepository>());
+            rotas.ListarPontosAsync(7).Returns([]);
+            abastecimentos.ListarPontosAsync(7, Arg.Any<IReadOnlyCollection<int>>()).Returns([]);
+
+            var resposta = await new GetCustoPorKmHandler(custos, veiculos, rotas, abastecimentos, empresas, usuario)
                 .HandleAsync(new(new ConsultarIndicadorRequest { Ano = 2026, Mes = 1 }));
 
-            Assert.Equal((20, 1, null, 2, 1), (resposta.Meta, resposta.Acima, resposta.AcimaMesAnterior, resposta.Comparados, resposta.SemCategoria));
+            Assert.Equal((20, 1, null, 2), (resposta.Meta, resposta.Acima, resposta.AcimaMesAnterior, resposta.Comparados));
             Assert.Equal([(2, 50m, true), (1, -50m, false)], resposta.Veiculos.Select(v => (v.VeiculoId, v.Diferenca!.Value, v.Acima)));
+            Assert.Equal([("VeiculoSemCategoria", 1), ("ManutencaoSemCusto", 2)], resposta.PontosAConferir.Select(p => (p.Tipo, p.Quantidade)));
             Assert.Equal("Van", resposta.Veiculos[0].CategoriaNome);
         }
     }

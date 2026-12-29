@@ -195,6 +195,8 @@ export interface VeiculoRequest {
   quilometragem: number
   ultimoMotorista?: string | null
   dataUltimaViagem?: string | null
+  /** Do modelo. Opcional. ⚠️ Omitir no PUT apaga. */
+  ano?: number | null
   /** Em litros. ⚠️ O PUT substitui o registro: omitir apaga. Sem ela, os litros não são conferidos (RN29). */
   capacidadeTanque?: number | null
   /** Opcional. ⚠️ Como a capacidade, omitir no PUT apaga. */
@@ -217,6 +219,29 @@ export interface VeiculoResponse extends VeiculoRequest {
    * este veículo. **Não entra no `VeiculoRequest`** — quem move o estado é a rota.
    */
   emRota: boolean
+}
+
+/** `GET /veiculo/{id}/dossie` (RN39). Custo e observação vêm nulos na versão para terceiros. */
+export interface DossieDoVeiculoResponse {
+  nome: string
+  marca: string
+  placa: string
+  ano?: number | null
+  categoria?: string | null
+  quilometragem: number
+  /** Período coberto pelos registros; nulo quando não há nenhum. */
+  primeiroRegistro?: string | null
+  ultimoRegistro?: string | null
+  odometro: { ano: number; mes: number; quilometragem: number }[]
+  manutencoes: {
+    tipo: string
+    data?: string | null
+    quilometragem?: number | null
+    custo?: number | null
+    observacao?: string | null
+  }[]
+  atrasadas: { tipo: string; quilometragemPrevista?: number | null; dataPrevista?: string | null; prazo: string }[]
+  documentos: { tipo: TipoDocumento; descricao?: string | null; dataVencimento: string; vencido: boolean }[]
 }
 
 // ---------- Rota ----------
@@ -418,7 +443,7 @@ export interface LoteDeManutencoes {
 export type SituacaoPendenteApi = 'Atrasada' | 'Vencendo' | 'EmDia'
 
 /** `GET /manutencao/exportar`: a situação é filtro só da exportação; na tela ela é uma aba. */
-export interface ExportarManutencoesFiltro extends Pick<ManutencaoFiltro, 'veiculoId' | 'status' | 'de' | 'ate'> {
+export interface ExportarManutencoesFiltro extends Pick<ManutencaoFiltro, 'veiculoId' | 'status' | 'de' | 'ate' | 'semCusto'> {
   situacao?: SituacaoPendenteApi
 }
 
@@ -437,6 +462,8 @@ export interface ManutencaoFiltro {
    */
   de?: string
   ate?: string
+  /** Só as concluídas sem custo. A API o ignora para o motorista. */
+  semCusto?: boolean
 }
 
 /**
@@ -741,11 +768,6 @@ export interface ResumoCustosResponse {
    * então o mês corrente subestima o km e superestima o R$/km.
    */
   custoPorKm?: number | null
-  /**
-   * Manutenções concluídas no período sem custo informado. Ficam fora de toda soma — a tela
-   * mostra a contagem para o total não mentir por omissão.
-   */
-  manutencoesSemCustoInformado: number
   /** Litros da frota no período, já descontado o primeiro abastecimento de cada veículo. */
   litrosTotal: number
   /** Km pelo odômetro dos abastecimentos. **Não** é `kmTotal`, que sai das rotas encerradas. */
@@ -993,11 +1015,31 @@ export interface ManutencaoMedida {
   dataRealizacao?: string | null
 }
 
+/** Espelha o enum `TipoDePontoAConferir` da API (RN38). */
+export type TipoDePontoAConferir =
+  | 'ManutencaoSemCusto'
+  | 'VeiculoSemAbastecimento'
+  | 'RotaAberta'
+  | 'KmSemRota'
+  | 'AbastecimentoNaoConferido'
+  | 'PoucosAbastecimentos'
+  | 'ManutencaoSemPrevisao'
+  | 'CombustivelEmUmPosto'
+  | 'VeiculoSemCategoria'
+
+/** O que falta em um número. O texto vem pronto da API. */
+export interface PontoAConferir {
+  tipo: TipoDePontoAConferir
+  quantidade: number
+  texto: string
+}
+
 export interface IndicadorResponse {
   ano: number
   mes: number
   /** Em %, definida pela empresa. */
   meta: number
+  pontosAConferir: PontoAConferir[]
 }
 
 export interface IndicadorPercentualResponse extends IndicadorResponse {
@@ -1034,10 +1076,26 @@ export interface PrecoNoPosto {
   valorAMais?: number | null
 }
 
-/** `GET /indicador/combustivel` (RN35). */
+/** Espelha o enum `SituacaoDoRendimento` da API (RN40). */
+export type SituacaoDoRendimento = 'PoucosRegistros' | 'SemDiferenca' | 'RendeMais' | 'RendeMenos'
+
+export interface RendimentoNoPosto {
+  tipoCombustivelId: number
+  tipoCombustivelNome: string
+  postoId: number
+  postoNome: string
+  abastecimentosMedidos: number
+  /** Em %: positivo rende mais. Nulo com poucos registros. */
+  diferenca?: number | null
+  situacao: SituacaoDoRendimento
+}
+
+/** `GET /indicador/combustivel` (RN35 e RN40). */
 export interface PrecoDoCombustivelResponse extends IndicadorPercentualResponse {
   valorAMais: number
   postos: PrecoNoPosto[]
+  /** Dos seis meses até o escolhido, e não só dele. */
+  rendimento: RendimentoNoPosto[]
 }
 
 export interface UsoDoVeiculo {
@@ -1076,7 +1134,6 @@ export interface CustoPorKmResponse extends IndicadorResponse {
   acima?: number | null
   acimaMesAnterior?: number | null
   comparados: number
-  semCategoria: number
   veiculos: CustoPorKmDoVeiculo[]
 }
 

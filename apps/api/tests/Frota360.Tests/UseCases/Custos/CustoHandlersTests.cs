@@ -39,15 +39,14 @@ namespace Frota360.Tests.UseCases.Custos
                 valor, null);
 
         /// <summary>
-        /// O resumo consome cinco consultas; os testes que olham só uma delas ainda precisam
-        /// das outras quatro respondendo algo.
+        /// O resumo consome quatro consultas; os testes que olham só uma delas ainda precisam
+        /// das outras três respondendo algo.
         /// </summary>
         private void ConfigurarResumo(
             IEnumerable<TotalCustoPorVeiculo>? porVeiculo = null,
             IEnumerable<TotalCustoPorMes>? porMes = null,
             IEnumerable<KmPorVeiculo>? km = null,
-            IEnumerable<ConsumoPorVeiculo>? consumo = null,
-            int semCusto = 0)
+            IEnumerable<ConsumoPorVeiculo>? consumo = null)
         {
             _repository.SomarPorVeiculoAsync(Arg.Any<int>(), Arg.Any<FiltroCusto>())
                 .Returns(porVeiculo ?? []);
@@ -57,8 +56,6 @@ namespace Frota360.Tests.UseCases.Custos
                 .Returns(km ?? []);
             _repository.SomarConsumoPorVeiculoAsync(Arg.Any<int>(), Arg.Any<FiltroCusto>())
                 .Returns(consumo ?? []);
-            _repository.ContarManutencoesSemCustoAsync(Arg.Any<int>(), Arg.Any<FiltroCusto>())
-                .Returns(semCusto);
         }
 
         [Fact]
@@ -137,7 +134,6 @@ namespace Frota360.Tests.UseCases.Custos
             await _repository.Received(1).SomarPorVeiculoAsync(1, Arg.Any<FiltroCusto>());
             await _repository.Received(1).SomarPorMesAsync(1, Arg.Any<FiltroCusto>());
             await _repository.Received(1).SomarKmPorVeiculoAsync(1, Arg.Any<FiltroCusto>());
-            await _repository.Received(1).ContarManutencoesSemCustoAsync(1, Arg.Any<FiltroCusto>());
         }
 
         [Fact]
@@ -273,19 +269,6 @@ namespace Frota360.Tests.UseCases.Custos
             Assert.Equal(200m, resumo.PorMes[1].TotalAbastecimento);
             Assert.Equal(300m, resumo.PorMes[1].TotalManutencao);
             Assert.Equal(50m, resumo.PorMes[1].TotalDespesa);
-        }
-
-        [Fact]
-        public async Task Resumo_DeveRepassarAContagemDeManutencoesSemCustoInformado()
-        {
-            // Elas ficam fora de toda soma; sem a contagem, o total mentiria por omissão.
-            ConfigurarResumo(semCusto: 3);
-
-            var handler = CriarHandlerDeResumo();
-
-            var resumo = await handler.HandleAsync(new GetResumoCustosQuery(new ResumoCustosRequest()));
-
-            Assert.Equal(3, resumo.ManutencoesSemCustoInformado);
         }
 
         // ---------- Consumo (km/l) ----------

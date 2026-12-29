@@ -3,6 +3,8 @@ using FluentValidation;
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Custo.Request;
 using Frota360.Application.DTOs.Custo.Response;
+using Frota360.Application.DTOs.Conferencia;
+using Frota360.Application.UseCases.Custos.Queries.GetConferenciaDoCusto;
 using Frota360.Application.UseCases.Custos.Queries.GetCustos;
 using Frota360.Application.UseCases.Custos.Queries.GetResumoCustos;
 using Frota360.Application.DTOs.Exportacao;
@@ -98,6 +100,28 @@ namespace Frota360.Api.Controllers
 
             var resumo = await dispatcher.SendAsync(new GetResumoCustosQuery(request));
             return Ok(ApiResponse<ResumoCustosResponse>.Ok(resumo));
+        }
+
+        /// <summary>O que falta nos números do resumo, com o mesmo filtro (RN38). Vazia com motorista no filtro. (Gestão)</summary>
+        /// <response code="200">Pontos a conferir</response>
+        /// <response code="400">Filtro inválido</response>
+        /// <response code="403">Sem permissão</response>
+        [HttpGet("conferencia")]
+        [ProducesResponseType<ApiResponse<IReadOnlyList<PontoAConferirResponse>>>(StatusCodes.Status200OK)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status400BadRequest)]
+        [ProducesResponseType<ApiResponse<object>>(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> Conferir([FromQuery] ResumoCustosRequest request)
+        {
+            var validation = await resumoValidator.ValidateAsync(request);
+
+            if (!validation.IsValid)
+            {
+                var erros = validation.Errors.Select(e => $"{e.PropertyName}: {e.ErrorMessage}");
+                return BadRequest(ApiResponse<object>.Fail("Filtro inválido.", erros));
+            }
+
+            var pontos = await dispatcher.SendAsync(new GetConferenciaDoCustoQuery(request));
+            return Ok(ApiResponse<IReadOnlyList<PontoAConferirResponse>>.Ok(pontos));
         }
     }
 }

@@ -36,6 +36,7 @@ import {
 } from '../components/Table'
 import { useExportacao } from '../lib/exportacao'
 import { usePaginacao, usePaginacaoServidor } from '../lib/paginacao'
+import { useRecorteDaUrl } from '../lib/conferencia'
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { useFilaDeManutencao } from '../lib/filaDeManutencao'
 import { formatDate, formatKm, formatMoeda, formatMoedaInteira, hojeInputDate, paraInputDate } from '../lib/format'
@@ -573,9 +574,11 @@ function useManutencoesController() {
   const podeExcluir = pode.excluir(user?.role)
   const gestao = pode.verCustos(user?.role)
 
-  const [filtroVeiculo, setFiltroVeiculo] = useState('')
-  const [aba, setAba] = useState<Aba>('todas')
-  const [periodo, setPeriodo] = useState<FiltroDePeriodo>(filtroDePeriodo('todos'))
+  const daUrl = useRecorteDaUrl()
+  const [filtroVeiculo, setFiltroVeiculo] = useState(daUrl.veiculo)
+  const [semCusto, setSemCusto] = useState(daUrl.semCusto && gestao)
+  const [aba, setAba] = useState<Aba>(semCusto ? 'historico' : 'todas')
+  const [periodo, setPeriodo] = useState<FiltroDePeriodo>(daUrl.periodo)
 
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<ManutencaoResponse | null>(null)
@@ -600,11 +603,12 @@ function useManutencoesController() {
     status: 'Realizada',
     de,
     ate,
+    semCusto: semCusto || undefined,
     pagina: paginacao.pagina,
     tamanhoPagina: paginacao.tamanhoPagina,
   }
 
-  const temFiltro = filtroVeiculo !== '' || (aba === 'historico' && periodo.periodo !== 'todos')
+  const temFiltro = filtroVeiculo !== '' || (aba === 'historico' && (semCusto || periodo.periodo !== 'todos'))
 
   const filaDaFrota = useFilaDeManutencao()
   const fila = useFilaDeManutencao(filtro.veiculoId)
@@ -658,7 +662,7 @@ function useManutencoesController() {
     manutencoesApi.exportar({
       veiculoId: filtro.veiculoId,
       ...(aba === 'historico'
-        ? { status: 'Realizada', de, ate }
+        ? { status: 'Realizada', de, ate, semCusto: semCusto || undefined }
         : { status: 'Pendente', situacao: aba === 'todas' ? undefined : SITUACAO_NA_API[aba] }),
     }),
   )
@@ -850,6 +854,8 @@ function useManutencoesController() {
     historicoQuery,
     periodo,
     setPeriodo,
+    semCusto,
+    setSemCusto,
     aberto,
     editando,
     form,
@@ -1025,6 +1031,23 @@ export function ManutencoesPage() {
                 }}
               />
             )}
+            {c.aba === 'historico' && c.gestao && (
+              <div className="field w-[180px] max-w-full">
+                <label htmlFor="filtroCusto">Custo</label>
+                <select
+                  id="filtroCusto"
+                  className="input"
+                  value={c.semCusto ? 'semCusto' : ''}
+                  onChange={(e) => {
+                    c.setSemCusto(e.target.value !== '')
+                    c.paginacao.resetar()
+                  }}
+                >
+                  <option value="">Todos</option>
+                  <option value="semCusto">Sem custo</option>
+                </select>
+              </div>
+            )}
             {c.temFiltro && (
               <button
                 type="button"
@@ -1032,6 +1055,7 @@ export function ManutencoesPage() {
                 onClick={() => {
                   c.setFiltroVeiculo('')
                   c.setPeriodo(filtroDePeriodo('todos'))
+                  c.setSemCusto(false)
                   c.paginacao.resetar()
                 }}
               >

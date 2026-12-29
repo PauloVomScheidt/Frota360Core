@@ -17,6 +17,8 @@ import { filtroDePeriodo, intervaloDoFiltro, type FiltroDePeriodo } from '../lib
 
 const mutedText = 'var(--color-text-muted)'
 
+const PERIODO_INICIAL = filtroDePeriodo('30dias')
+
 /** Rótulos legíveis para o vocabulário fechado da API (§ Auditoria do contexto). */
 const ROTULO_ENTIDADE: Record<EntidadeAuditada, string> = {
   Veiculo: 'Veículo',
@@ -166,7 +168,7 @@ export function AuditoriaPage() {
   const [filtroEntidade, setFiltroEntidade] = useState('')
   const [filtroAcao, setFiltroAcao] = useState('')
   const [filtroUsuario, setFiltroUsuario] = useState('')
-  const [periodo, setPeriodo] = useState<FiltroDePeriodo>(filtroDePeriodo('todos'))
+  const [periodo, setPeriodo] = useState<FiltroDePeriodo>(PERIODO_INICIAL)
   const { de, ate } = intervaloDoFiltro(periodo)
 
   // Linhas com diff abrem sob demanda: a descrição resolve a maioria das consultas,
@@ -199,7 +201,7 @@ export function AuditoriaPage() {
   const logs = dados?.itens ?? []
   const usuarios = usuariosQuery.data ?? []
 
-  const temFiltro = filtroEntidade !== '' || filtroAcao !== '' || filtroUsuario !== '' || periodo.periodo !== 'todos'
+  const temFiltro = filtroEntidade !== '' || filtroAcao !== '' || filtroUsuario !== '' || periodo.periodo !== PERIODO_INICIAL.periodo
 
   /** Qualquer mudança de filtro volta para a primeira página — senão a tela abre vazia. */
   function resetarPaginacao() {
@@ -211,7 +213,7 @@ export function AuditoriaPage() {
     setFiltroEntidade('')
     setFiltroAcao('')
     setFiltroUsuario('')
-    setPeriodo(filtroDePeriodo('todos'))
+    setPeriodo(PERIODO_INICIAL)
     resetarPaginacao()
   }
 
@@ -330,7 +332,7 @@ export function AuditoriaPage() {
               textoVazio={
                 temFiltro
                   ? 'Nenhum registro para os filtros escolhidos.'
-                  : 'Nada registrado ainda. A trilha começa na próxima alteração feita no sistema.'
+                  : 'Nada registrado nos últimos 30 dias. Para ver antes disso, mude o período.'
               }
             />
             {logs.map((log) => (

@@ -23,6 +23,7 @@ const DADOS: ManutencaoNoPrazoResponse = {
   ano: 2026,
   mes: 12,
   meta: 90,
+  pontosAConferir: [],
   noPrazo: 1,
   total: 3,
   percentual: 33.3,

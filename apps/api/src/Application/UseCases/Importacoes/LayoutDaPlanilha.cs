@@ -25,6 +25,7 @@ namespace Frota360.Application.UseCases.Importacoes
         public const string Marca = "Marca";
         public const string Quilometragem = "Quilometragem";
         public const string CapacidadeDoTanque = "Capacidade do tanque (L)";
+        public const string Ano = "Ano do modelo";
         public const string Categoria = "Categoria";
         public const string Tipo = "Tipo de manutenção";
         public const string Data = "Data";
@@ -52,7 +53,8 @@ namespace Frota360.Application.UseCases.Importacoes
                 new(Marca, FormatoDeCelula.Texto, true, "Exemplo: Fiat"),
                 new(Quilometragem, FormatoDeCelula.Inteiro, true, "O que o odômetro marca hoje. Exemplo: 52000"),
                 new(CapacidadeDoTanque, FormatoDeCelula.Inteiro, false, "De 1 a 2000. Some os tanques, se houver mais de um", 26),
-                new(Categoria, FormatoDeCelula.Texto, false, "Igual à cadastrada no sistema. Copie da aba \"Consulta de categorias\"", 28)
+                new(Categoria, FormatoDeCelula.Texto, false, "Igual à cadastrada no sistema. Copie da aba \"Consulta de categorias\"", 28),
+                new(Ano, FormatoDeCelula.Inteiro, false, "Exemplo: 2022", 16)
             ],
             [ManutencoesFeitas] =
             [

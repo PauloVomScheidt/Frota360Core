@@ -26,12 +26,6 @@ namespace Frota360.Application.DTOs.Custo.Response
         /// </summary>
         public decimal? CustoPorKm { get; set; }
 
-        /// <summary>
-        /// Manutenções concluídas no período sem custo informado. Elas não entram em soma
-        /// nenhuma — a tela mostra a contagem para o total não mentir por omissão.
-        /// </summary>
-        public int ManutencoesSemCustoInformado { get; set; }
-
         /// <summary>Litros abastecidos no período pela frota inteira, já descontado o primeiro de cada veículo.</summary>
         public decimal LitrosTotal { get; set; }
 

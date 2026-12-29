@@ -56,7 +56,7 @@ namespace Frota360.Infrastructure.Repositories
             => await context.Abastecimentos.AsNoTracking()
                 .Where(a => a.EmpresaId == empresaId && (veiculoIds == null || veiculoIds.Contains(a.VeiculoId)))
                 .Select(a => new PontoDeAbastecimento(a.Id, a.VeiculoId, a.DataAbastecimento, a.Odometro, a.Litros,
-                    a.Veiculo!.CapacidadeTanque, a.ConferidoEm != null))
+                    a.Veiculo!.CapacidadeTanque, a.ConferidoEm != null, a.TipoCombustivelId, a.PostoId))
                 .ToListAsync();
 
         /// <summary>

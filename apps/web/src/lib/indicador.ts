@@ -10,6 +10,7 @@ import type {
   UsoDaFrotaResponse,
 } from '../api/types'
 import { formatDate, formatKm, formatMoeda } from './format'
+import { paraIso } from './periodo'
 
 export const SITUACAO_NO_PRAZO: Record<SituacaoNoPrazo, { rotulo: string; classe: string }> = {
   NoPrazo: { rotulo: 'No prazo', classe: 'tag tag-success' },
@@ -61,6 +62,13 @@ export interface DefinicaoDoIndicador<T extends IndicadorResponse> {
   rotuloDaMeta: string
   buscar: (ano: number, mes: number) => Promise<T>
   ler: (dados: T) => LeituraDoIndicador
+  /** Quantos meses o resultado cobre, contando o escolhido. */
+  meses?: number
+}
+
+/** Os dias que o resultado cobre, para os links da conferência. */
+export function periodoDoIndicador({ meses = 1 }: Pick<DefinicaoDoIndicador<IndicadorResponse>, 'meses'>, { ano, mes }: Mes) {
+  return { de: paraIso(new Date(ano, mes - meses, 1)), ate: paraIso(new Date(ano, mes, 0)) }
 }
 
 const plural = (n: number, um: string, varios: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`
@@ -135,6 +143,7 @@ export const CUSTO_POR_KM: DefinicaoDoIndicador<CustoPorKmResponse> = {
   titulo: 'Custo por km',
   nota: 'Custo por km de cada veículo nos últimos três meses, comparado à média da categoria dele. A comparação precisa de pelo menos dois veículos com custo e km na mesma categoria.',
   rotuloDaMeta: 'Limite acima da média',
+  meses: 3,
   buscar: indicadoresApi.custoPorKm,
   ler: ({ acima, acimaMesAnterior, comparados }) => ({
     valor: acima == null ? '—' : String(acima),

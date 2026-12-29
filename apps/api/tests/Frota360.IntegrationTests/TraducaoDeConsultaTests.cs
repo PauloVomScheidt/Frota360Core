@@ -209,6 +209,7 @@ namespace Frota360.IntegrationTests
             var ponto = Assert.Single(await repositorio.ListarPontosAsync(c.EmpresaId));
             Assert.Equal(300, ponto.CapacidadeTanque);
             Assert.True(ponto.Conferido);
+            Assert.Equal((conferido.TipoCombustivelId, conferido.PostoId), (ponto.TipoCombustivelId, ponto.PostoId));
             Assert.Single(await repositorio.ListarPontosAsync(c.EmpresaId, [ponto.VeiculoId]));
             Assert.Empty(await repositorio.ListarPontosAsync(outra.EmpresaId, [ponto.VeiculoId]));
         }
@@ -599,7 +600,7 @@ namespace Frota360.IntegrationTests
             var km = await repositorio.SomarKmPorVeiculoAsync(minha.EmpresaId, filtro);
             Assert.Equal(1_000, km.Sum(k => k.Km));
 
-            Assert.Equal(0, await repositorio.ContarManutencoesSemCustoAsync(minha.EmpresaId, filtro));
+            Assert.Empty(await repositorio.ContarManutencoesSemCustoAsync(minha.EmpresaId, filtro));
         }
 
         [Fact]
@@ -656,7 +657,11 @@ namespace Frota360.IntegrationTests
             Assert.Equal((2026, 7, 100m), (meses[0].Ano, meses[0].Mes, meses[0].Total));
             Assert.Equal((2026, 8, 500m), (meses[1].Ano, meses[1].Mes, meses[1].Total));
 
-            Assert.Equal(2, await repositorio.ContarManutencoesSemCustoAsync(c.EmpresaId, filtro));
+            Assert.Equal(2, Assert.Single(await repositorio.ContarManutencoesSemCustoAsync(c.EmpresaId, filtro)).Value);
+
+            var (semCusto, total) = await new ManutencaoRepository(contexto).ConsultarAsync(c.EmpresaId, new FiltroManutencao(1, 50, SemCusto: true));
+            Assert.Equal(2, total);
+            Assert.All(semCusto, m => Assert.Null(m.Custo));
         }
 
         [Fact]

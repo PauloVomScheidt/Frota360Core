@@ -4,6 +4,8 @@ namespace Frota360.Application.UseCases.Veiculos
 {
     public static class RegrasDeVeiculo
     {
+        public const int AnoMinimo = 1950;
+
         /// <summary>
         /// RN23: veículo inativo não recebe rota, abastecimento nem manutenção nova. A despesa
         /// fica de fora de propósito: multa e IPVA chegam depois de o carro sair da frota.

@@ -62,6 +62,7 @@ namespace Frota360.Tests.UseCases.Indicadores
                 .HandleAsync(new(new ConsultarIndicadorRequest { Ano = 2026, Mes = 11 }));
 
             Assert.Equal((2026, 11, 8, 1, 50, 150), (resposta.Ano, resposta.Mes, resposta.Meta, resposta.Intervalos, resposta.KmSemExplicacao, resposta.KmTotal));
+            Assert.Empty(resposta.PontosAConferir);
             Assert.Equal((33.3m, 0m), (resposta.Percentual, resposta.PercentualMesAnterior));
         }
     }

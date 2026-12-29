@@ -29,8 +29,9 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// <summary>
         /// Manutenções concluídas no período cujo custo não foi informado. Elas ficam de fora
         /// de toda soma, então a tela precisa dizer quantas são — senão o total mente por omissão.
+        /// A chave é o veículo.
         /// </summary>
-        Task<int> ContarManutencoesSemCustoAsync(int empresaId, FiltroCusto filtro);
+        Task<IReadOnlyDictionary<int, int>> ContarManutencoesSemCustoAsync(int empresaId, FiltroCusto filtro);
 
         /// <summary>Km apurado por veículo no período — denominador do custo por km.</summary>
         Task<IEnumerable<KmPorVeiculo>> SomarKmPorVeiculoAsync(int empresaId, FiltroCusto filtro);

@@ -142,10 +142,10 @@ namespace Frota360.Infrastructure.Repositories
             return totais;
         }
 
-        public async Task<int> ContarManutencoesSemCustoAsync(int empresaId, FiltroCusto filtro)
+        public async Task<IReadOnlyDictionary<int, int>> ContarManutencoesSemCustoAsync(int empresaId, FiltroCusto filtro)
         {
             if (!IncluirManutencoes(filtro))
-                return 0;
+                return new Dictionary<int, int>();
 
             var consulta = context.Manutencoes.AsNoTracking()
                 .Where(m => m.EmpresaId == empresaId
@@ -171,7 +171,10 @@ namespace Frota360.Infrastructure.Repositories
                 consulta = consulta.Where(m => m.DataRealizacao < fim);
             }
 
-            return await consulta.CountAsync();
+            return await consulta
+                .GroupBy(m => m.VeiculoId)
+                .Select(g => new { VeiculoId = g.Key, Quantidade = g.Count() })
+                .ToDictionaryAsync(g => g.VeiculoId, g => g.Quantidade);
         }
 
         /// <summary>

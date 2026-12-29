@@ -24,7 +24,7 @@ namespace Frota360.Application.UseCases.Manutencoes.Queries.GetAllManutencoes
             if (f.De is not null && f.Ate is not null && f.Ate < f.De)
                 throw new InvalidOperationException("A data final do período não pode ser anterior à inicial.");
 
-            var filtro = new FiltroManutencao(f.Pagina, f.TamanhoPagina, f.VeiculoId, f.Status, f.De, f.Ate);
+            var filtro = new FiltroManutencao(f.Pagina, f.TamanhoPagina, f.VeiculoId, f.Status, f.De, f.Ate, f.SemCusto && !currentUser.EhMotorista());
 
             var (itens, total) = await repository.ConsultarAsync(currentUser.EmpresaId, filtro);
 

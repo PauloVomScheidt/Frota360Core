@@ -4,6 +4,7 @@ import type { LogAuditoriaResponse } from '../api/types'
 import { capturar, responderErro, responderJson } from '../test/capturar'
 import { fabricarLogAuditoria, fabricarUsuario, paginado } from '../test/fabricas'
 import { renderizar } from '../test/renderizar'
+import { intervaloDoPeriodo } from '../lib/periodo'
 import { AuditoriaPage } from './AuditoriaPage'
 
 const COM_DIFF = fabricarLogAuditoria({
@@ -89,7 +90,7 @@ describe('AuditoriaPage — leitura', () => {
 
   it('trilha vazia', async () => {
     montar([])
-    expect(await screen.findByText(/Nada registrado ainda/)).toBeInTheDocument()
+    expect(await screen.findByText(/Nada registrado nos últimos 30 dias/)).toBeInTheDocument()
   })
 
   it('falha ao carregar', async () => {
@@ -101,6 +102,20 @@ describe('AuditoriaPage — leitura', () => {
 })
 
 describe('AuditoriaPage — filtros e páginas', () => {
+  it('abre nos últimos 30 dias, e "Limpar filtros" volta para eles', async () => {
+    const { user, consultas } = montar()
+    await linha('Excluiu a despesa')
+    const trintaDias = intervaloDoPeriodo('30dias')
+    expect(consultas[0].params).toMatchObject(trintaDias)
+    expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
+
+    await user.selectOptions(screen.getByLabelText('Período'), 'Todo o período')
+    await waitFor(() => expect(consultas.at(-1)?.params.de).toBeUndefined())
+
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.getByLabelText('Período')).toHaveValue('30dias')
+  })
+
   it('filtrar por entidade, ação e pessoa vai para o servidor e volta para a página 1', async () => {
     const { user, consultas } = montar([COM_DIFF, EXCLUSAO], 40)
     await screen.findByText('1–15 de 40')
@@ -118,7 +133,7 @@ describe('AuditoriaPage — filtros e páginas', () => {
 
   it('com filtro e nada encontrado, diz isso; "Limpar filtros" desfaz', async () => {
     const { user, consultas } = montar([])
-    await screen.findByText(/Nada registrado ainda/)
+    await screen.findByText(/Nada registrado nos últimos 30 dias/)
     await user.selectOptions(screen.getByLabelText('Ação'), 'Calculou rota')
     expect(await screen.findByText('Nenhum registro para os filtros escolhidos.')).toBeInTheDocument()
 

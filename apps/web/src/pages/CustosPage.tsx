@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { categoriasVeiculoApi } from '../api/categoriasVeiculo'
 import { custosApi } from '../api/custos'
@@ -19,6 +19,7 @@ import { BotaoExportar } from '../components/BotaoExportar'
 import { BarraDeComposicao, Bloco, ColunaDoResumo } from '../components/Blocos'
 import { OpcoesDeVeiculo } from '../components/OpcoesDeVeiculo'
 import { PainelCustoMensal } from '../components/PainelCustoMensal'
+import { PontosAConferir } from '../components/PontosAConferir'
 import { FiltroPeriodo, PainelDialog, Paginacao, TableStates } from '../components/Table'
 import { useExportacao } from '../lib/exportacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
@@ -163,9 +164,11 @@ function FiltrosCustos({
 
 function ResumoDosCustos({
   resumo,
+  conferencia,
   anterior,
 }: {
   resumo?: ResumoCustosResponse
+  conferencia?: ReactNode
   /** Só nos períodos que têm um anterior equivalente ("Este mês" e "Mês passado"). */
   anterior?: { intervalo: Intervalo; resumo?: ResumoCustosResponse }
 }) {
@@ -216,6 +219,7 @@ function ResumoDosCustos({
           />
         </div>
       </div>
+      {conferencia && <div className="bloco-nota">{conferencia}</div>}
     </div>
   )
 }
@@ -537,13 +541,15 @@ export function CustosPage() {
     enabled: intervaloAnterior !== null,
   })
 
-  const resumo = resumoQuery.data
-  // Com motorista ou origem no filtro, a falta de abastecimento é do recorte, não do lançamento.
-  const semAbastecimento =
-    filtroMotorista === '' && filtroOrigem === ''
-      ? (resumo?.porVeiculo ?? []).filter((v) => v.km > 0 && v.totalAbastecimento === 0)
-      : []
+  const conferenciaQuery = useQuery({
+    queryKey: ['custos', 'conferencia', recorte],
+    queryFn: () => custosApi.conferencia(recorte),
+    // Rota, km explicado e categoria também a mudam, e as telas deles não invalidam os custos.
+    staleTime: 0,
+    enabled: filtroMotorista === '',
+  })
 
+  const resumo = resumoQuery.data
   const { de, ate, ...filtroDoGrafico } = recorte
   const veiculoFiltrado = (veiculosQuery.data ?? []).find((v) => v.id === recorte.veiculoId)
   const categoriaFiltrada = (categoriasQuery.data ?? []).find((c) => c.id === recorte.categoriaVeiculoId)
@@ -627,10 +633,15 @@ export function CustosPage() {
 
       <ResumoDosCustos
         resumo={resumo}
+        conferencia={
+          filtroMotorista === '' &&
+          conferenciaQuery.data && (
+            <PontosAConferir pontos={conferenciaQuery.data} numero="Custos do período" recorte={recorte} />
+          )
+        }
         anterior={intervaloAnterior ? { intervalo: intervaloAnterior, resumo: anteriorQuery.data } : undefined}
       />
 
-      {/* Os avisos existem porque, sem eles, o número da tela mente. */}
       {filtroMotorista !== '' && (
         <div className="aviso">
           <p className="m-0">Manutenção não é atribuída a motorista — este recorte mostra abastecimentos e despesas.</p>
@@ -640,23 +651,6 @@ export function CustosPage() {
             O consumo fica superestimado por motorista — o odômetro conta trechos abastecidos por outras pessoas.
           </p>
         </div>
-      )}
-
-      {resumo !== undefined && resumo.manutencoesSemCustoInformado > 0 && (
-        <p className="aviso">
-          {resumo.manutencoesSemCustoInformado}{' '}
-          {resumo.manutencoesSemCustoInformado === 1
-            ? 'manutenção concluída sem custo informado não entra'
-            : 'manutenções concluídas sem custo informado não entram'}{' '}
-          neste total.
-        </p>
-      )}
-
-      {semAbastecimento.length > 0 && (
-        <p className="aviso">
-          {semAbastecimento.length === 1 ? 'Rodou sem abastecimento lançado: ' : 'Rodaram sem abastecimento lançado: '}
-          {semAbastecimento.map((v) => `${v.veiculoPlaca} (${formatKm(v.km)})`).join(', ')}.
-        </p>
       )}
 
       <CustoPorMes filtro={filtroDoGrafico} descricao={veiculoFiltrado?.nomeVeiculo ?? categoriaFiltrada?.nome ?? 'Toda a frota'} />

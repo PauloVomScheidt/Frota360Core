@@ -37,6 +37,8 @@ export const pode = {
   verRotas: gestao,
   /** Leitura da frota: o motorista escolhe o veículo ao abrir rota e consulta o odômetro. */
   verVeiculos: (role?: Role) => role !== undefined,
+  /** Dossiê do veículo (RN39), nas duas versões. */
+  verDossie: gestao,
   /** Leitura do plano de manutenção: ele precisa saber o estado do veículo que vai pegar. */
   verManutencoes: (role?: Role) => role !== undefined,
   /** Tela `/minhas-rotas`: a única exclusiva do motorista. */

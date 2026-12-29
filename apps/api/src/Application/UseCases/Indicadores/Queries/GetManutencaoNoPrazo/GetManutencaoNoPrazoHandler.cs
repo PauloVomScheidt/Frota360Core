@@ -1,6 +1,7 @@
 using Frota360.Application.Abstractions.Messaging;
 using Frota360.Application.DTOs.Indicador.Response;
 using Frota360.Application.Interfaces;
+using Frota360.Application.UseCases.Conferencia;
 using Frota360.Domain.Entities;
 using Frota360.Domain.Enums;
 using Frota360.Domain.Interfaces.Repositories;
@@ -38,6 +39,7 @@ namespace Frota360.Application.UseCases.Indicadores.Queries.GetManutencaoNoPrazo
                 Total = medidas.Count,
                 Percentual = ManutencaoNoPrazo.Percentual(medidas),
                 PercentualMesAnterior = ManutencaoNoPrazo.Percentual(anteriores),
+                PontosAConferir = PontosAConferir.Reunir(PontosAConferir.ManutencaoSemPrevisao(manutencoes, inicio, inicio.AddMonths(1))),
                 Manutencoes =
                 [
                     .. medidas

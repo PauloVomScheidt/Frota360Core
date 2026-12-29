@@ -45,6 +45,8 @@ namespace Frota360.Tests.UseCases.Indicadores
             abastecimentos.SomarPorPostoAsync(7, new(2026, 1, 1), new(2026, 2, 1)).Returns([Gasto(1, 2, 3, 20), Gasto(1, 1, 3, 10)]);
             abastecimentos.SomarPorPostoAsync(7, new(2025, 12, 1), new(2026, 1, 1)).Returns([Gasto(1, 1, 1, 6), Gasto(1, 2, 1, 6)]);
 
+            abastecimentos.ListarPontosAsync(7).Returns([]);
+
             var resposta = await new GetPrecoDoCombustivelHandler(abastecimentos, empresas, usuario)
                 .HandleAsync(new(new ConsultarIndicadorRequest { Ano = 2026, Mes = 1 }));
 

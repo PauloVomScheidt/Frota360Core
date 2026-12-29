@@ -6,6 +6,7 @@ import { capturar, responderErro, responderJson } from '../test/capturar'
 import { normalizar, porTextoCompleto } from '../test/consultas'
 import { fabricarAbastecimento, fabricarResumo, fabricarRota, paginado } from '../test/fabricas'
 import { renderizar } from '../test/renderizar'
+import { intervaloDoPeriodo } from '../lib/periodo'
 import { AbastecimentosPage } from './AbastecimentosPage'
 
 const LANCAMENTOS = [
@@ -40,7 +41,7 @@ interface Cenario {
   aConferir?: number
 }
 
-function montar({ papel = 'Admin', rotaAtiva = null, totalNoServidor = LANCAMENTOS.length, aConferir = 0 }: Cenario = {}) {
+function montar({ papel = 'Admin', rotaAtiva = null, totalNoServidor = LANCAMENTOS.length, aConferir = 0, rota = '/abastecimentos' }: Cenario & { rota?: string } = {}) {
   const lista = capturar('get', '/abastecimento', ({ params }) =>
     responderJson(paginado(LANCAMENTOS, Number(params.pagina), Number(params.tamanhoPagina), totalNoServidor))(),
   )
@@ -51,7 +52,7 @@ function montar({ papel = 'Admin', rotaAtiva = null, totalNoServidor = LANCAMENT
   const conferencia = capturar('get', '/abastecimento/conferencia', responderJson([]))
   const minhasRotas = capturar('get', '/rota/minhas', responderJson(paginado(rotaAtiva ? [rotaAtiva] : [])))
 
-  const tela = renderizar(<AbastecimentosPage />, { rota: '/abastecimentos', papel })
+  const tela = renderizar(<AbastecimentosPage />, { rota, papel })
   return { ...tela, lista, resumo, anterior, conferencia, minhasRotas }
 }
 
@@ -430,6 +431,19 @@ describe('AbastecimentosPage — conferência (RN29)', () => {
     expect(await screen.findByText(porTextoCompleto('37 lançamentos'))).toBeInTheDocument()
   })
 
+  it('a faixa conta também o que é anterior aos 30 dias, e "Ver quais" abre o período todo', async () => {
+    const { user, lista, resumo } = montar({ aConferir: 3 })
+    await screen.findByText('3 abastecimentos para conferir.')
+    expect(resumo.find((r) => r.params.aConferir)?.params).not.toHaveProperty('de')
+
+    await user.click(screen.getByRole('button', { name: 'Ver quais' }))
+    await waitFor(() => expect(lista.at(-1)?.params.aConferir).toBe('true'))
+    expect(lista.at(-1)?.params).not.toHaveProperty('de')
+
+    await user.click(screen.getByRole('button', { name: 'Ver todos' }))
+    expect(screen.getByLabelText('Período')).toHaveValue('30dias')
+  })
+
   it('a contagem da faixa acompanha os filtros da tela', async () => {
     const { user, resumo } = montar({ aConferir: 1 })
     expect(await screen.findByText('1 abastecimento para conferir.')).toBeInTheDocument()
@@ -453,5 +467,44 @@ describe('AbastecimentosPage — conferência (RN29)', () => {
     await screen.findByText('NF 000123')
     expect(screen.queryByText(/para conferir/)).not.toBeInTheDocument()
     expect(resumo.some((r) => r.params.aConferir)).toBe(false)
+  })
+})
+
+describe('AbastecimentosPage — período inicial', () => {
+  it.each(['Supervisor', 'Motorista'] as const)('%s: abre nos últimos 30 dias, lista e total', async (papel) => {
+    const { lista, resumo } = montar({ papel })
+    await screen.findByText('NF 000123')
+    expect(lista[0].params).toMatchObject(intervaloDoPeriodo('30dias'))
+    expect(resumo.find((r) => !r.params.aConferir)?.params).toMatchObject(intervaloDoPeriodo('30dias'))
+    expect(screen.queryByRole('button', { name: 'Limpar filtros' })).not.toBeInTheDocument()
+  })
+
+  it('"Limpar filtros" volta para os 30 dias', async () => {
+    const { user, lista } = montar()
+    await user.selectOptions(await screen.findByLabelText('Período'), 'Todo o período')
+    await waitFor(() => expect(lista.at(-1)?.params).not.toHaveProperty('de'))
+    await user.click(screen.getByRole('button', { name: 'Limpar filtros' }))
+    expect(screen.getByLabelText('Período')).toHaveValue('30dias')
+  })
+})
+
+describe('AbastecimentosPage — link da conferência', () => {
+  it('link sem datas pede o período todo', async () => {
+    const { lista } = montar({ aConferir: 2, rota: '/abastecimentos?aConferir=1' })
+    await waitFor(() => expect(lista[0]?.params.aConferir).toBe('true'))
+    expect(lista[0].params).not.toHaveProperty('de')
+  })
+
+  it('abre só com os que faltam conferir, no período do número', async () => {
+    const { lista } = montar({ aConferir: 2, rota: '/abastecimentos?aConferir=1&de=2026-11-01&ate=2026-11-30' })
+    await waitFor(() => expect(lista[0]?.params).toMatchObject({ aConferir: 'true', de: '2026-11-01', ate: '2026-11-30' }))
+    expect(await screen.findByText('Mostrando só 2 abastecimentos para conferir.')).toBeInTheDocument()
+  })
+
+  it('valor inválido na URL é ignorado', async () => {
+    const { lista } = montar({ rota: '/abastecimentos?veiculo=abc&de=ontem' })
+    await waitFor(() => expect(lista).not.toHaveLength(0))
+    expect(lista[0].params).not.toHaveProperty('de')
+    expect(lista[0].params).not.toHaveProperty('veiculoId')
   })
 })

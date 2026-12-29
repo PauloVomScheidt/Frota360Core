@@ -16,6 +16,7 @@ const BAU = fabricarVeiculo({
   emRota: true,
   ultimoMotorista: 'João Pereira',
   dataUltimaViagem: '2026-11-10T00:00:00',
+  ano: 2019,
   capacidadeTanque: 300,
   categoriaVeiculoId: 1,
   categoriaNome: 'Caminhão pesado',
@@ -35,6 +36,7 @@ async function preencher(user: UserEvent, dialogo: HTMLElement) {
   await user.type(within(dialogo).getByLabelText('Placa'), 'qwe1r23')
   await user.type(within(dialogo).getByLabelText('Quilometragem'), '1200')
   await user.type(within(dialogo).getByLabelText('Capacidade do tanque (L)'), '80')
+  await user.type(within(dialogo).getByLabelText('Ano do modelo'), '2022')
   await within(dialogo).findByRole('option', { name: 'Van e furgão' })
   await user.selectOptions(within(dialogo).getByLabelText('Categoria'), 'Van e furgão')
 }
@@ -94,6 +96,9 @@ describe('VeiculosPage — listagem', () => {
     expect(screen.queryAllByRole('button', { name: /^Editar o veículo/ })).toHaveLength(editar ? 2 : 0)
     expect(screen.queryAllByRole('button', { name: /^Excluir o veículo/ })).toHaveLength(excluir ? 2 : 0)
     expect(!!screen.queryByRole('button', { name: 'Novo veículo' })).toBe(editar)
+    const dossie = screen.queryByRole('link', { name: 'Dossiê do veículo XYZ9K88' })
+    if (papel === 'Motorista') expect(dossie).not.toBeInTheDocument()
+    else expect(dossie).toHaveAttribute('href', '/veiculos/2/dossie')
   })
 })
 
@@ -116,6 +121,7 @@ describe('VeiculosPage — cadastro e edição', () => {
       quilometragem: 1200,
       ultimoMotorista: null,
       dataUltimaViagem: null,
+      ano: 2022,
       capacidadeTanque: 80,
       categoriaVeiculoId: 2,
     })
@@ -141,6 +147,7 @@ describe('VeiculosPage — cadastro e edição', () => {
       quilometragem: 51_000,
       ultimoMotorista: 'João Pereira',
       dataUltimaViagem: '2026-11-10T00:00:00',
+      ano: 2019,
       capacidadeTanque: 300,
       categoriaVeiculoId: 1,
       ativo: true,
@@ -215,6 +222,7 @@ describe('VeiculosPage — inativar', () => {
       quilometragem: v.quilometragem,
       ultimoMotorista: null,
       dataUltimaViagem: null,
+      ano: v.ano,
       capacidadeTanque: v.capacidadeTanque,
       categoriaVeiculoId: v.categoriaVeiculoId,
       ativo,

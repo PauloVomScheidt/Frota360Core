@@ -130,6 +130,7 @@ A sessão **não** é revogada (diferente da troca de papel): mudar o próprio n
   - As pendências de manutenção dele somem da listagem, do resumo e do dashboard, mas não são apagadas: aparecem ao filtrar por aquele veículo e voltam se ele for reativado. O filtro fica em `ManutencaoRepository`.
   - `GET /veiculo` devolve todos, com `ativo`; quem separa é o front, porque os filtros de histórico precisam dos inativos.
 - **Capacidade do tanque (29/12/2026).** `Veiculo.CapacidadeTanque` (`int?`, 1 a 2.000 L) é opcional e só serve ao aviso da RN29. ⚠️ O `PUT` substitui o registro: corpo sem `capacidadeTanque` a apaga.
+- **Ano do modelo (29/12/2026).** `Veiculo.Ano` (`int?`, de 1950 ao ano que vem) é opcional e aparece no dossiê; também é coluna opcional da importação. ⚠️ `PUT` sem `ano` o apaga.
 
 ### 5. Manutenção — a parte mais interessante do domínio
 - Nasce **Pendente** com `QuilometragemPrevista`, `DataPrevista` ou as duas; vence no que vier primeiro. **O que é obrigatório sai do intervalo do tipo (RN24, 23/12/2026)**, em `VencimentoDaManutencao.Exigir`, aplicado no cadastro, na edição e na próxima ao concluir (422): só meses exige a data; só km exige o km; os dois exigem os dois; sem intervalo, ao menos um. Pendência antiga fora da regra continua válida e só é cobrada quando editada. ⚠️ Sem km, `KmRestantes` é nulo **mesmo pendente**: use o `Status` para saber se está pendente.
@@ -380,7 +381,7 @@ O DTO carrega um discriminador `origem` desde o primeiro dia justamente para que
 
 - **Manutenção não é atribuída a motorista.** Filtrar por `motoristaId` descarta a perna de manutenção inteira — deduzi-la pela rota do veículo seria um chute. O recorte impossível (`motoristaId` + `origem=Manutencao`) devolve lista vazia, não erro.
 - **O recorte por motorista distorce o consumo.** Filtrar por `motoristaId` deixa só os abastecimentos daquela pessoa, mas o odômetro continua saltando os dos outros — o km passa a cobrir trechos que ela não abasteceu, e o km/l sai **superestimado**. A tela avisa; o número não é corrigível sem atribuir cada trecho a um motorista, o que o modelo não faz.
-- **`Custo` é opcional ao concluir manutenção.** Concluída sem valor informado, ela fica fora de toda soma. Daí `ManutencoesSemCustoInformado` no resumo: a tela mostra a contagem para o total não mentir por omissão. O custo que faltou entra depois pela correção da conclusão (§5).
+- **`Custo` é opcional ao concluir manutenção.** Concluída sem valor informado, ela fica fora de toda soma. Por isso ela é um dos pontos a conferir (§8.7): a tela avisa, para o total não mentir por omissão. O custo que faltou entra depois pela correção da conclusão (§5).
 - **Rota aberta não tem `KmPercorrido`.** O período corrente subestima o km e, portanto, **superestima** o R$/km.
 
 **Custo por km** sai de `Rota.KmPercorrido` das rotas **encerradas** no período, recortadas por `DataFim` (o momento em que a quilometragem foi apurada — mesmo critério do KPI do dashboard). É nulo quando o km é zero: sem denominador não existe métrica, e devolver zero afirmaria que a frota rodou de graça. A origem do custo é ignorada nessa soma — o km rodado é o mesmo, seja qual for o gasto dividido por ele.
@@ -540,7 +541,7 @@ Cinco consultas, uma por indicador, todas com `?ano=&mes=` (sem parâmetros, o m
 | Km sem rota (RN34), `KmSemRota` | km sem explicação ÷ (km das rotas encerradas no mês + todos os intervalos dele). Usa os intervalos da RN31; o intervalo é do mês em que a rota **seguinte** abriu, e o trecho depois da última rota é do mês corrente | até 5% |
 | Preço do combustível (RN35), `PrecoDoCombustivel` | valor pago acima do posto mais barato **usado no mês**, por combustível, ÷ o custo no mais barato. Preço médio ponderado pelos litros. Combustível de um posto só fica fora | até 3% |
 | Uso da frota (RN36), `UsoDaFrota` | dias com rota ÷ dias de segunda a sexta, por veículo ativo. Feriado não é descontado; o mês corrente vai até ontem; rota aberta conta só o dia da abertura; o veículo conta desde o cadastro ou a primeira rota, o que vier antes | mínimo 70% |
-| Custo por km (RN37), `CustoPorKm` | R$/km de três meses contra a média da categoria (custo somado ÷ km somado, com o próprio veículo dentro). Exige dois veículos com custo e km na categoria; o resultado é **quantos** passam do limite. Sem categoria fica fora, e `SemCategoria` diz quantos | até 20% acima |
+| Custo por km (RN37), `CustoPorKm` | R$/km de três meses contra a média da categoria (custo somado ÷ km somado, com o próprio veículo dentro). Exige dois veículos com custo e km na categoria; o resultado é **quantos** passam do limite. Sem categoria fica fora e vira ponto a conferir (§8.7) | até 20% acima |
 
 ⚠️ Uso, km sem rota e custo por km olham os veículos ativos e as categorias **de hoje**: inativar ou recategorizar um veículo muda também os meses passados.
 
@@ -551,6 +552,17 @@ Cinco consultas, uma por indicador, todas com `?ano=&mes=` (sem parâmetros, o m
 - **Mês passado é reconstruído.** O odômetro não tem histórico, então `ListarOdometrosAteAsync` usa a maior leitura até o fim do mês entre rotas, abastecimentos e manutenções. Uma manutenção feita depois conta como atrasada no mês em que ainda estava vencida. No mês corrente vale o odômetro atual.
 - **Limites:** a atrasada pesa em todo mês até ser feita; replanejar ou excluir uma pendente melhora o número, mas fica na auditoria; pendente só existe para o indicador a partir da `DataInclusao`.
 - **Meta inicial:** 90%.
+
+#### Rendimento por posto (RN40)
+
+Campo `Rendimento` de `/indicador/combustivel`, sem meta nem comparação com o mês anterior. `RendimentoPorPosto.Medir` olha os **seis meses** até o escolhido.
+
+- **O trecho é do posto do primeiro abastecimento**, de onde saiu o combustível: km até o seguinte ÷ litros do seguinte.
+- **Cada veículo é comparado só com ele mesmo nos outros postos**, combustível por combustível. O km/l puro apontaria como pior o posto que atende os caminhões mais pesados.
+- **Mínimo de 10 trechos dos dois lados.** Por veículo, vale o lado com menos trechos: 20 no posto contra 1 fora contam 1. Abaixo disso, `PoucosRegistros` e diferença nula.
+- **Menos de 5% é `SemDiferenca`.** Os 10 trechos e os 5% são escolhas nossas, a rever com dados reais.
+- **Fora da conta:** troca de combustível no trecho, abastecimento com aviso da RN29 em qualquer ponta (mesmo conferido) e posto que recebeu menos de meio tanque. Sem capacidade cadastrada, esta última não se aplica.
+- **Limites:** trajeto e carga também mudam o consumo, e o sistema não sabe se o tanque foi enchido. O texto nunca fala em combustível adulterado. Queda de mais de 30% vira aviso da RN29 e sai daqui.
 
 ### 8.6 Categoria de veículo (RN33, 29/12/2026)
 
@@ -563,6 +575,37 @@ Cinco consultas, uma por indicador, todas com `?ano=&mes=` (sem parâmetros, o m
 - `GetByIdAsync` **não** faz `Include` da categoria: o `UpdateAsync` marcaria as duas entidades como alteradas. O nome vai por parâmetro no `ToResponse`.
 - **Custos:** `categoriaVeiculoId` filtra a lista, o resumo e a exportação. Vale a categoria **atual** do veículo, também para o passado.
 - **Planilha:** coluna opcional "Categoria" na aba Veículos e aba "Consulta de categorias" no modelo; nome desconhecido ou inativo é erro da linha.
+
+### 8.7 Pontos a conferir (RN38, 29/12/2026)
+
+Cada número da gestão diz o que o sistema sabe que falta nele. A regra fica só em `UseCases/Conferencia/PontosAConferir`; `GET /custo/conferencia` e o campo `PontosAConferir` dos cinco indicadores a usam. Cada ponto é `{tipo, quantidade, texto}`, com o texto pronto. Calculado na leitura, nada é gravado.
+
+| Tipo | Quando aparece | Onde |
+|---|---|---|
+| `ManutencaoSemCusto` | concluída sem custo | custos, custo por km |
+| `VeiculoSemAbastecimento` | rodou e não tem abastecimento lançado | custos, custo por km |
+| `RotaAberta` | aberta **antes de hoje**: a de hoje é operação normal | custos, km sem rota, uso, custo por km |
+| `KmSemRota` | intervalo da RN31 sem explicação | custos, custo por km |
+| `AbastecimentoNaoConferido` | aviso da RN29 sem conferência | custos, combustível, custo por km |
+| `PoucosAbastecimentos` | um só no período, fora do km/l | custos |
+| `ManutencaoSemPrevisao` | feita sem km nem data prevista | manutenção no prazo |
+| `CombustivelEmUmPosto` | sem outro posto para comparar | combustível |
+| `VeiculoSemCategoria` | ativo e sem categoria | custo por km |
+
+- **Não há nota nem percentual de confiança**, e lista vazia não garante o número completo: gasto que ninguém lançou não deixa sinal.
+- **Com motorista no filtro de custos a lista é vazia:** a falta seria do recorte. Com origem no filtro, a falta de abastecimento não é acusada.
+- **Endpoint próprio**, e não campo do resumo, porque o dashboard chama `/custo/resumo` várias vezes e não mostra os pontos.
+- `semCusto=true` em `GET /manutencao` e na exportação lista só as concluídas sem custo. Para o motorista, que não vê custo, é ignorado.
+
+### 8.8 Dossiê do veículo (RN39, 29/12/2026)
+
+`GET /veiculo/{id}/dossie?interno=` reúne o histórico do veículo para revenda ou prestação de contas. Vale também para veículo inativo, que é o caso comum da venda. **O PDF é do navegador**: a API não gera arquivo.
+
+- **O padrão é a versão para terceiros.** Custo e observação da manutenção só saem com `interno=true`; a observação é texto livre e pode citar pessoas. Nenhuma versão traz nome de motorista.
+- **Totais de custo e pontos a conferir não estão aqui:** a versão interna os lê de `/custo/resumo` e `/custo/conferencia` com `veiculoId`.
+- **Odômetro mês a mês** (`ListarOdometroPorMesAsync`): a maior leitura entre rotas, abastecimentos e manutenções, a mesma base de `ListarOdometrosAteAsync`. O período coberto é o da primeira à última leitura.
+- **Atrasadas aparecem para terceiros e no inativo**, embora a RN23 as tire da fila: esconder seria enganar o comprador.
+- **Documento vence no dia seguinte à data**, sem olhar se o veículo está ativo.
 
 ### 9. Auditoria — quem alterou o quê
 
@@ -716,13 +759,15 @@ Base: `api/v1/{controller}` (versão também aceita via header `api-version` ou 
 | GET | `/custo?pagina=&tamanhoPagina=&veiculoId=&categoriaVeiculoId=&motoristaId=&origem=&de=&ate=` — paginado; read model das duas origens, sem tabela própria | Admin, Supervisor, Operador |
 | GET | `/custo/resumo?veiculoId=&categoriaVeiculoId=&motoristaId=&origem=&de=&ate=` — **a única agregação da API**: totais por origem, por veículo (com R$/km **e km/l**) e por mês | Admin, Supervisor, Operador |
 | GET | `/indicador/manutencao?ano=&mes=` — manutenção no prazo no mês (RN32) | Admin, Supervisor, Operador |
-| GET | `/indicador/km-sem-rota`, `/combustivel`, `/uso`, `/custo-por-km`, com `?ano=&mes=` (RN34 a RN37) | Admin, Supervisor, Operador |
+| GET | `/indicador/km-sem-rota`, `/combustivel`, `/uso`, `/custo-por-km`, com `?ano=&mes=` (RN34 a RN37; o combustível traz também o rendimento por posto, RN40) | Admin, Supervisor, Operador |
 | PUT | `/indicador/metas` — `{ manutencaoNoPrazo, kmSemRota, precoDoCombustivel, usoDaFrota, custoPorKm }`, de 1 a 100 | Admin |
+| GET | `/veiculo/{id}/dossie?interno=` — histórico para o dossiê (RN39); custo e observação só com `interno=true` | Admin, Supervisor, Operador |
+| GET | `/custo/conferencia` — o que falta nos números do resumo (RN38), com o mesmo filtro dele | Admin, Supervisor, Operador |
 | GET | `/custo/exportar`, `/abastecimento/exportar`, `/despesa/exportar`, `/manutencao/exportar?…&situacao=` — `.xlsx` com o filtro inteiro (§ Exportação) | Admin, Supervisor, Operador |
 | GET | `/importacao/modelo` — o `.xlsx` em branco, com os tipos de manutenção da empresa | Admin, Supervisor |
 | POST | `/importacao/conferir`, `/importacao` — `{arquivo}` em base64; a primeira só confere, a segunda grava (§ Importação) | Admin, Supervisor (motoristas, só Admin) |
 | GET | `/veiculo` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**) — a resposta traz `emRota` derivado e `ativo` |
-| GET | `/manutencao?veiculoId=&status=&de=&ate=` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**, sem `custo`) |
+| GET | `/manutencao?veiculoId=&status=&de=&ate=&semCusto=` (+ `/{id}`) | qualquer autenticado (**inclui Motorista**, sem `custo`) |
 | GET/POST/PUT | `/abastecimento?veiculoId=&motoristaId=&de=&ate=&aConferir=` (+ `/{id}`) — apontamento fiscal; `valor` **não** entra no corpo, é derivado de litros × R$/l | qualquer autenticado — o Motorista só alcança o que é dele, e `motoristaId` é ignorado para ele |
 | GET/POST/PUT | `/despesa?veiculoId=&motoristaId=&tipoDespesaId=&de=&ate=` (+ `/{id}`) — custo avulso; DELETE Admin+Supervisor | Admin, Supervisor, Operador |
 | GET | `/tipodespesa?apenasAtivos=` (+ `/{id}`) — catálogo; POST/PUT/DELETE Admin+Supervisor | Admin, Supervisor, Operador |

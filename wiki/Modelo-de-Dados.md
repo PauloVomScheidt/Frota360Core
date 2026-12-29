@@ -71,6 +71,7 @@ erDiagram
         string MarcaVeiculo
         string Placa "única por empresa"
         int Quilometragem "odômetro, só avança"
+        int Ano "do modelo, opcional"
         int CapacidadeTanque "litros, opcional"
         int CategoriaVeiculoId FK "opcional"
         string UltimoMotorista

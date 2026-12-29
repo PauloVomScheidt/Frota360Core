@@ -57,7 +57,7 @@ namespace Frota360.Domain.Interfaces.Repositories
         /// </summary>
         Task GravarLoteAsync(IReadOnlyCollection<Manutencao> novas);
 
-        /// <summary>Todas as manutenções, em qualquer situação, dos veículos pedidos.</summary>
+        /// <summary>Todas as manutenções, em qualquer situação, dos veículos pedidos, com veículo e tipo.</summary>
         Task<IReadOnlyList<Manutencao>> ListarDosVeiculosAsync(int empresaId, IReadOnlyCollection<int> veiculoIds);
 
         /// <summary>Veículos e manutenções novos, mais o odômetro já alterado nos veículos rastreados, num único SaveChanges.</summary>

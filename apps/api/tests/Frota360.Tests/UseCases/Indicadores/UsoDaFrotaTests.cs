@@ -68,12 +68,13 @@ namespace Frota360.Tests.UseCases.Indicadores
             var parado = Carro();
             parado.Id = 2;
             veiculos.GetAllAsync(7).Returns([Carro(), parado]);
-            rotas.ListarPontosAsync(7).Returns([Rota(new(2026, 11, 2), new(2026, 11, 30))]);
+            rotas.ListarPontosAsync(7).Returns([Rota(new(2026, 11, 2), new(2026, 11, 30)), Rota(new(2026, 11, 30), null), Rota(new(2026, 12, 1), null)]);
 
             var resposta = await new GetUsoDaFrotaHandler(rotas, veiculos, empresas, usuario)
                 .HandleAsync(new(new ConsultarIndicadorRequest { Ano = 2026, Mes = 11 }));
 
             Assert.Equal((70, 21, 42, 50m, 0m), (resposta.Meta, resposta.DiasComRota, resposta.DiasUteis, resposta.Percentual, resposta.PercentualMesAnterior));
+            Assert.Equal(("RotaAberta", 1), Assert.Single(resposta.PontosAConferir.Select(p => (p.Tipo, p.Quantidade))));
             Assert.Equal([(2, 0m), (1, 100m)], resposta.Veiculos.Select(v => (v.VeiculoId, v.Percentual!.Value)));
         }
     }

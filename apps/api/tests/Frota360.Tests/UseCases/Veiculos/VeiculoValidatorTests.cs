@@ -48,6 +48,23 @@ namespace Frota360.Tests.UseCases.Veiculos
         }
 
         [Theory]
+        [InlineData(null, true)]
+        [InlineData(0, true)]
+        [InlineData(1, true)]
+        [InlineData(2, false)]
+        [InlineData(-200, false)]
+        public void Ano_EhOpcional_EVaiAteOModeloDoAnoQueVem(int? diferenca, bool valido)
+        {
+            var ano = DateTime.Now.Year + diferenca;
+            var criacao = ComPlaca("ABC1D23");
+            criacao.Ano = ano;
+            var edicao = new UpdateVeiculoRequest { NomeVeiculo = "Strada", MarcaVeiculo = "Fiat", Placa = "ABC1D23", Ano = ano };
+
+            Assert.Equal(valido, new CreateVeiculoValidator().Validate(criacao).IsValid);
+            Assert.Equal(valido, new UpdateVeiculoValidator().Validate(edicao).IsValid);
+        }
+
+        [Theory]
         [InlineData("ABCD123")]   // quatro letras
         [InlineData("AB1234")]    // duas letras
         [InlineData("ABC-1234")]  // com separador

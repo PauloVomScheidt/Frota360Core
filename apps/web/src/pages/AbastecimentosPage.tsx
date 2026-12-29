@@ -32,6 +32,7 @@ import {
   SecaoCampos,
   TableStates,
 } from '../components/Table'
+import { useRecorteDaUrl } from '../lib/conferencia'
 import { useAcaoDeNavegacao } from '../lib/acaoDeNavegacao'
 import { useExportacao } from '../lib/exportacao'
 import { usePaginacaoServidor } from '../lib/paginacao'
@@ -395,6 +396,8 @@ function AbastecimentoFormulario({
   )
 }
 
+const PERIODO_INICIAL = filtroDePeriodo('30dias')
+
 function FaixaAConferir({
   quantidade,
   filtrando,
@@ -558,7 +561,7 @@ function TabelaAbastecimentos({
               textoVazio={
                 temFiltro
                   ? 'Nenhum abastecimento encontrado com esses filtros.'
-                  : 'Nenhum abastecimento lançado ainda.'
+                  : 'Nenhum abastecimento nos últimos 30 dias. Para ver antes disso, mude o período.'
               }
             />
             {abastecimentos.map((a) => (
@@ -648,11 +651,12 @@ export function AbastecimentosPage() {
   const podeExcluir = pode.excluir(user?.role)
   const motorista = pode.verMinhasRotas(user?.role)
 
-  const [filtroVeiculo, setFiltroVeiculo] = useState('')
+  const daUrl = useRecorteDaUrl(PERIODO_INICIAL)
+  const [filtroVeiculo, setFiltroVeiculo] = useState(daUrl.veiculo)
   const [filtroMotorista, setFiltroMotorista] = useState('')
-  const [periodo, setPeriodo] = useState<FiltroDePeriodo>(filtroDePeriodo('todos'))
+  const [periodo, setPeriodo] = useState<FiltroDePeriodo>(daUrl.periodo)
 
-  const [aConferir, setAConferir] = useState(false)
+  const [aConferir, setAConferir] = useState(daUrl.aConferir && !motorista)
 
   const [aberto, setAberto] = useState(false)
   const [editando, setEditando] = useState<AbastecimentoResponse | null>(null)
@@ -665,6 +669,7 @@ export function AbastecimentosPage() {
 
   // O período vira `de`/`ate` aqui: a API não conhece "últimos 7 dias".
   const { de, ate } = intervaloDoFiltro(periodo)
+  const noPeriodoInicial = periodo.periodo === PERIODO_INICIAL.periodo
 
   const paginacao = usePaginacaoServidor()
 
@@ -683,7 +688,7 @@ export function AbastecimentosPage() {
     tamanhoPagina: paginacao.tamanhoPagina,
   }
 
-  const temFiltroNaBarra = filtroVeiculo !== '' || filtroMotorista !== '' || periodo.periodo !== 'todos'
+  const temFiltroNaBarra = filtroVeiculo !== '' || filtroMotorista !== '' || !noPeriodoInicial
   const temFiltro = temFiltroNaBarra || aConferir
 
   const abastecimentosQuery = useQuery({
@@ -700,7 +705,13 @@ export function AbastecimentosPage() {
     queryKey: ['abastecimentos', 'resumo', recorte],
     queryFn: () => abastecimentosApi.resumo(recorte),
   })
-  const recorteAConferir = { ...recorte, aConferir: true }
+  // No período inicial a faixa conta a frota toda: uma pendência antiga não pode sumir só porque
+  // a tela abre nos últimos 30 dias.
+  const recorteAConferir = {
+    ...recorte,
+    ...(noPeriodoInicial && { de: undefined, ate: undefined }),
+    aConferir: true,
+  }
   const aConferirQuery = useQuery({
     queryKey: ['abastecimentos', 'resumo', recorteAConferir],
     queryFn: () => abastecimentosApi.resumo(recorteAConferir),
@@ -1046,7 +1057,7 @@ export function AbastecimentosPage() {
           setAConferir(false)
           setFiltroVeiculo('')
           setFiltroMotorista('')
-          setPeriodo(filtroDePeriodo('todos'))
+          setPeriodo(PERIODO_INICIAL)
           paginacao.resetar()
         }}
       />
@@ -1057,6 +1068,8 @@ export function AbastecimentosPage() {
           filtrando={aConferir}
           onAlternar={() => {
             setAConferir(!aConferir)
+            if (!aConferir && noPeriodoInicial) setPeriodo(filtroDePeriodo('todos'))
+            if (aConferir && periodo.periodo === 'todos') setPeriodo(PERIODO_INICIAL)
             paginacao.resetar()
           }}
         />

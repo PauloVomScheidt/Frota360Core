@@ -39,6 +39,7 @@ namespace Frota360.Application.UseCases.Veiculos.Commands.CreateVeiculo
                     NomeVeiculo = request.NomeVeiculo,
                     MarcaVeiculo = request.MarcaVeiculo,
                     Placa = placa,
+                    Ano = request.Ano,
                     Quilometragem = request.Quilometragem,
                     UltimoMotorista = request.UltimoMotorista,
                     DataUltimaViagem = request.DataUltimaViagem,
